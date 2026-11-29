@@ -115,6 +115,7 @@ struct Torrent: Codable, Sendable, Identifiable, Equatable {
     let errorCode: Int
     let doneDate: Double
     let activityDate: Double
+    let secondsSeeding: Int?
     let metadataPercentComplete: Double?
     let reportedDownloadedEver: Int64?
     var downloadedEver: Int64 { reportedDownloadedEver ?? 0 }
@@ -151,6 +152,7 @@ struct Torrent: Codable, Sendable, Identifiable, Equatable {
         case errorCode = "error"
         case doneDate
         case activityDate
+        case secondsSeeding
         case metadataPercentComplete
         case reportedDownloadedEver = "downloadedEver"
         case uploadedEver
@@ -195,6 +197,7 @@ struct Torrent: Codable, Sendable, Identifiable, Equatable {
         peersGettingFromUs = try c.decodeIfPresent(Int.self, forKey: .peersGettingFromUs) ?? 0
         doneDate = try c.decodeIfPresent(Double.self, forKey: .doneDate) ?? 0
         activityDate = try c.decodeIfPresent(Double.self, forKey: .activityDate) ?? 0
+        secondsSeeding = try c.decodeIfPresent(Int.self, forKey: .secondsSeeding)
         metadataPercentComplete = try c.decodeIfPresent(Double.self, forKey: .metadataPercentComplete)
         reportedDownloadedEver = try c.decodeIfPresent(Int64.self, forKey: .reportedDownloadedEver)
         uploadedEver = try c.decodeIfPresent(Int64.self, forKey: .uploadedEver) ?? 0
@@ -388,8 +391,7 @@ struct Torrent: Codable, Sendable, Identifiable, Equatable {
     }
 
     /// Field groups the regular poll can request. Each one is asked for only while
-    /// the UI that shows it is on screen (see `MainWindowController.requiredFieldGroups`),
-    /// so a hidden column or a closed Info tab costs nothing on the wire.
+    /// the UI needs it for a visible column, a retained sort, or a detail tab.
     struct FieldGroups: OptionSet, Sendable {
         let rawValue: Int
         /// Seeds and Peers columns: connected counts plus the tracker scrape totals.
@@ -404,7 +406,11 @@ struct Torrent: Codable, Sendable, Identifiable, Equatable {
         static let info = FieldGroups(rawValue: 1 << 4)
         /// Completed column (`doneDate`).
         static let completed = FieldGroups(rawValue: 1 << 5)
-        static let all: FieldGroups = [.seedsAndPeers, .uploaded, .ratioLimit, .added, .info, .completed]
+        /// Seeding Time and Last Activity are independent of the heavier Info group.
+        static let seedingTime = FieldGroups(rawValue: 1 << 6)
+        static let lastActivity = FieldGroups(rawValue: 1 << 7)
+        static let all: FieldGroups = [.seedsAndPeers, .uploaded, .ratioLimit, .added, .info, .completed,
+                                       .seedingTime, .lastActivity]
     }
 
     /// Always requested: identity, sidebar and filter inputs (`trackers`,
@@ -424,23 +430,27 @@ struct Torrent: Codable, Sendable, Identifiable, Equatable {
         case .ratioLimit: return ["seedRatioLimit", "seedRatioMode"]
         case .added: return ["addedDate"]
         case .completed: return ["doneDate"]
+        case .seedingTime: return ["secondsSeeding"]
+        case .lastActivity: return ["activityDate"]
         case .info: return ["peersConnected", "peersSendingToUs", "peersGettingFromUs", "addedDate",
                             "comment", "doneDate", "activityDate", "downloadedEver", "uploadedEver"]
         default: return []
         }
     }
 
-    /// The `torrent-get` field list for the given groups: the base fields plus each
-    /// requested group's fields, de-duplicated in first-seen order.
-    static func fields(for groups: FieldGroups) -> [String] {
-        let all = baseFields + [FieldGroups.seedsAndPeers, .uploaded, .ratioLimit, .added, .info, .completed]
-            .filter { groups.contains($0) }
+    /// Add required fields in first-seen order. Keep the first paint slim apart
+    /// from these cheap scalars when their columns or sort keys need them.
+    static func fields(for groups: FieldGroups, firstFetch: Bool = false) -> [String] {
+        let base = firstFetch ? firstFetchFields : baseFields
+        let candidates: [FieldGroups] = firstFetch ? [.seedingTime, .lastActivity]
+            : [.seedsAndPeers, .uploaded, .ratioLimit, .added, .info, .completed, .seedingTime, .lastActivity]
+        let all = base + candidates.filter { groups.contains($0) }
             .flatMap(groupFields)
         var seen = Set<String>()
         return all.filter { seen.insert($0).inserted }
     }
 
-    /// Every field the UI can read; equal to the list the app used before groups.
+    /// Every field the UI can read.
     static let requestedFields = fields(for: .all)
 
     /// A slimmer field set for the very first poll after a fresh connect, so the

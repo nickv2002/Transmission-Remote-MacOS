@@ -90,7 +90,7 @@ final class RefreshController {
     var freeSpaceDir: String? { freeSpacePath ?? defaultDownloadDir }
     private var loopTask: Task<Void, Never>?
     private var pollDelay: Task<Void, Never>?
-    private var fullRefreshRequested = false
+    private var fullRefreshRequest: UUID?
     private var paused = false
     private var downloadNotificationsAuthorized = false
     private var completionDetector = DownloadCompletionDetector()
@@ -198,7 +198,7 @@ final class RefreshController {
         loopTask = nil
         pollDelay?.cancel()
         pollDelay = nil
-        fullRefreshRequested = false
+        fullRefreshRequest = nil
         completionDetector = DownloadCompletionDetector()
     }
 
@@ -224,7 +224,7 @@ final class RefreshController {
     /// Request one list refresh, including while the window is hidden.
     func refreshNow() {
         guard client != nil, loopTask != nil else { return }
-        fullRefreshRequested = true
+        fullRefreshRequest = UUID()
         pollDelay?.cancel()
     }
 
@@ -302,10 +302,11 @@ final class RefreshController {
     private func runLoop() async {
         while !Task.isCancelled {
             let background = paused && downloadNotificationsEnabled
-            if !paused || fullRefreshRequested {
+            if !paused || fullRefreshRequest != nil {
+                let request = fullRefreshRequest
                 await withFetchingSpan { await poll(background: false) }
-                guard !Task.isCancelled else { return }
-                fullRefreshRequested = false
+                // Keep newer requests and requests interrupted by a polling-mode change.
+                if !Task.isCancelled, fullRefreshRequest == request { fullRefreshRequest = nil }
             } else if background {
                 await poll(background: true)
             } else if client == nil {
@@ -313,7 +314,7 @@ final class RefreshController {
                 await withFetchingSpan { await resolveReachableClient() }
             }
             guard !Task.isCancelled else { return }
-            if fullRefreshRequested { continue }
+            if fullRefreshRequest != nil { continue }
             let normalInterval = config.refreshSeconds
             let seconds = background ? max(30, normalInterval * 2) : normalInterval
             let delay = Task<Void, Never> { _ = try? await Task.sleep(for: .seconds(seconds)) }
@@ -479,7 +480,7 @@ final class RefreshController {
         // columns or tab are on screen.
         let firstFetch = !hasFetchedTorrentsOnce
         let checkCompletion = downloadNotificationsEnabled
-        let baseFields = firstFetch ? Torrent.firstFetchFields : Torrent.fields(for: fieldGroups)
+        let baseFields = Torrent.fields(for: fieldGroups, firstFetch: firstFetch)
         let fields = checkCompletion
             ? baseFields + TorrentCompletionSample.fields.filter { !baseFields.contains($0) }
             : baseFields
