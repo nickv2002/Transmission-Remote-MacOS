@@ -24,9 +24,12 @@ enum AddRequest: Equatable {
 }
 
 private struct AddOptions {
+    enum DestinationOrigin { case fallback, rule, manual }
+
     var downloadDir: String
     let paused: Bool
     let removal: TorrentFileRemoval
+    var destinationOrigin: DestinationOrigin = .fallback
     var link: String? = nil
     var fileSelection: (wanted: [Int], unwanted: [Int])? = nil
     var wasConfirmed = false
@@ -39,7 +42,7 @@ private enum AddDecision {
 }
 
 private enum AddProgress {
-    case added(String)
+    case added(String, AddOptions.DestinationOrigin)
     case next
     case stop
 }
@@ -245,8 +248,8 @@ extension MainWindowController {
                     guard isCurrentAddTarget(target) else { showChangedAddTarget(); break }
                     switch await addWithFilePreview(url, target: target, defaults: defaults,
                                                     progress: (index + 1, files.count)) {
-                    case .added(let destination):
-                        defaults.downloadDir = destination
+                    case .added(let destination, let origin):
+                        if origin != .rule { defaults.downloadDir = destination }
                     case .next:
                         continue
                     case .stop:
@@ -266,12 +269,12 @@ extension MainWindowController {
     private func addWithFilePreview(_ url: URL, target: ServerConfig, defaults: AddOptions? = nil,
                                     progress: (index: Int, count: Int)? = nil) async -> AddProgress {
         let data: Data
-        let preview: TorrentMetainfo.Preview
+        let inspection: TorrentMetainfo.Inspection
         do {
-            (data, preview) = try await Task.detached {
+            (data, inspection) = try await Task.detached {
                 let data = try Self.readTorrentFile(url)
                 do {
-                    return (data, try TorrentMetainfo.preview(data))
+                    return (data, try TorrentMetainfo.inspect(data))
                 } catch {
                     throw AddFileError.malformed(url)
                 }
@@ -281,21 +284,22 @@ extension MainWindowController {
             await showAddMessage("Couldn’t Add Torrent", detail: error.localizedDescription, style: .warning)
             return .next
         }
+        let suggestion = DownloadFolderRule.firstMatch(in: target.downloadFolderRules,
+                                                       filenames: inspection.payloadFilenames)?.folder
         let decision = await presentAddOptions(files: [url], link: nil, target: target,
-                                               preview: preview, defaults: defaults, progress: progress)
+                                               preview: inspection.preview, defaults: defaults,
+                                               suggestedFolder: suggestion, progress: progress)
         guard case .add(let options) = decision else { return .stop }
         return await performAdd(data: data, sourceFileURL: url, options: options, target: target)
     }
 
-    /// "Show options" off: add to the daemon's default folder, started, with the
-    /// Settings default for the `.torrent` file — like the legacy app with
-    /// `ShowAddTorrentWindow` unchecked.
+    /// Without options, use each file's rule or the daemon's default folder.
     private func addWithoutOptions(_ request: AddRequest, target: ServerConfig) async {
         let dest = daemonAddDestination(for: target) ?? ""
         switch request {
         case .files(let urls):
             await addFromFiles(urls, options: AddOptions(downloadDir: dest, paused: false,
-                               removal: removeTorrentFileMethod), target: target)
+                               removal: removeTorrentFileMethod), target: target, useFolderRules: true)
         case .link(let link), .clipboardLink(let link):
             await performAdd(options: AddOptions(downloadDir: dest, paused: false, removal: .none, link: link),
                              target: target)
@@ -315,6 +319,7 @@ extension MainWindowController {
     private func presentAddOptions(files: [URL], link: String?, target: ServerConfig,
                                    preview: TorrentMetainfo.Preview? = nil,
                                    defaults: AddOptions? = nil,
+                                   suggestedFolder: String? = nil,
                                    progress: (index: Int, count: Int)? = nil) async -> AddDecision {
         guard isCurrentAddTarget(target) else { showChangedAddTarget(); return .cancel }
 
@@ -357,12 +362,17 @@ extension MainWindowController {
         // useful the first time, not just after using Add once.
         let remembered = addDestinationPreferences.folder(for: target.id)
         let daemonDefault = daemonAddDestination(for: target)
+        let usesManualDefault = defaults?.destinationOrigin == .manual
+        let suggestion = usesManualDefault ? nil : suggestedFolder
+        let initialDestination = suggestion ?? defaults?.downloadDir ?? remembered ?? daemonDefault ?? ""
         let candidates = RecentFolders.candidates(
-            extra: torrents.map(\.normalizedDownloadDir) + [daemonDefault, remembered].compactMap { $0 }
+            extra: torrents.map(\.normalizedDownloadDir) + [daemonDefault, remembered, suggestedFolder].compactMap { $0 }
         )
         let destField = NSComboBox()
-        destField.stringValue = defaults?.downloadDir ?? remembered ?? daemonDefault ?? ""
+        destField.stringValue = initialDestination
         destField.placeholderString = "Server download directory"
+        destField.setAccessibilityIdentifier("add-download-directory")
+        destField.setAccessibilityLabel("Destination folder on the server")
         destField.lineBreakMode = .byTruncatingHead
         destField.addItems(withObjectValues: candidates)
         destField.completes = true
@@ -446,9 +456,13 @@ extension MainWindowController {
         guard filePicker?.selectedIndices.isEmpty != true else { return .cancel }
 
         destField.validateEditing()
-        let dest = destField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        let typed = destField.stringValue
+        let valueChanged = !typed.utf8.elementsEqual(initialDestination.utf8)
+        let dest = valueChanged ? typed.trimmingCharacters(in: .whitespacesAndNewlines) : initialDestination
         var options = AddOptions(downloadDir: dest, paused: startCheck.state != .on,
                                  removal: removeMethodPopup?.selectedCase(default: TorrentFileRemoval.none) ?? .none)
+        if valueChanged || freeSpaceUpdater.fieldWasEdited || usesManualDefault { options.destinationOrigin = .manual }
+        else if suggestion != nil { options.destinationOrigin = .rule }
         if response == .alertThirdButtonReturn { return .chooseFiles(options) }
         if let linkField {
             let text = linkField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -474,12 +488,26 @@ extension MainWindowController {
         catch { throw AddFileError.unreadable(url) }
     }
 
-    private func addFromFiles(_ files: [URL], options: AddOptions, target: ServerConfig) async {
+    private func addFromFiles(_ files: [URL], options: AddOptions, target: ServerConfig,
+                              useFolderRules: Bool = false) async {
+        let rules = useFolderRules ? target.downloadFolderRules : []
         for url in files {
             guard isCurrentAddTarget(target) else { showChangedAddTarget(); return }
             do {
-                let data = try await Task.detached { try Self.readTorrentFile(url) }.value
-                if case .stop = await performAdd(data: data, sourceFileURL: url, options: options,
+                let (data, suggestedFolder) = try await Task.detached {
+                    let data = try Self.readTorrentFile(url)
+                    let inspection = rules.isEmpty ? nil : try? TorrentMetainfo.inspect(data)
+                    let folder = inspection.flatMap {
+                        DownloadFolderRule.firstMatch(in: rules, filenames: $0.payloadFilenames)?.folder
+                    }
+                    return (data, folder)
+                }.value
+                var fileOptions = options
+                if let suggestedFolder {
+                    fileOptions.downloadDir = suggestedFolder
+                    fileOptions.destinationOrigin = .rule
+                }
+                if case .stop = await performAdd(data: data, sourceFileURL: url, options: fileOptions,
                                                  target: target) { return }
             } catch {
                 guard isCurrentAddTarget(target) else { showChangedAddTarget(); return }
@@ -512,7 +540,7 @@ extension MainWindowController {
                 await showAddMessage("Already Added", detail: "“\(outcome.name)” is already in Transmission.",
                                      style: .informational)
             } else if options.wasConfirmed {
-                addDestinationPreferences.record(destination, for: target.id)
+                if options.destinationOrigin != .rule { addDestinationPreferences.record(destination, for: target.id) }
             } else {
                 showToast("Added “\(outcome.name)”")
             }
@@ -530,7 +558,7 @@ extension MainWindowController {
                                          detail: error.localizedDescription, style: .warning)
                 }
             }
-            return outcome.duplicate ? .next : .added(destination)
+            return outcome.duplicate ? .next : .added(destination, options.destinationOrigin)
         } catch {
             await showAddMessage("Couldn’t Add Torrent", detail: error.localizedDescription, style: .warning)
             return .next
@@ -610,6 +638,8 @@ private final class FreeSpaceLabelUpdater: NSObject {
     private let field: NSComboBox
     private let label: NSTextField
     private let client: TransmissionClient?
+    private let initialPath: String
+    private(set) var fieldWasEdited = false
     private var task: Task<Void, Never>?
     nonisolated(unsafe) private var observers: [NSObjectProtocol] = []
 
@@ -617,11 +647,15 @@ private final class FreeSpaceLabelUpdater: NSObject {
         self.field = field
         self.label = label
         self.client = client
+        initialPath = field.stringValue
         super.init()
         let center = NotificationCenter.default
         for name in [NSControl.textDidChangeNotification, NSComboBox.selectionDidChangeNotification] {
             observers.append(center.addObserver(forName: name, object: field, queue: .main) { [weak self] _ in
-                MainActor.assumeIsolated { self?.refresh() }
+                MainActor.assumeIsolated {
+                    self?.fieldWasEdited = true
+                    self?.refresh()
+                }
             })
         }
     }
@@ -637,7 +671,7 @@ private final class FreeSpaceLabelUpdater: NSObject {
         // A picked combo item isn't in `stringValue` until the selection settles.
         let index = field.indexOfSelectedItem
         let typed = index >= 0 ? (field.itemObjectValue(at: index) as? String ?? field.stringValue) : field.stringValue
-        let path = typed.trimmingCharacters(in: .whitespacesAndNewlines)
+        let path = typed.utf8.elementsEqual(initialPath.utf8) ? initialPath : typed.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !path.isEmpty else { label.isHidden = true; return }
         task = Task { @MainActor [weak self] in
             try? await Task.sleep(nanoseconds: 300_000_000)

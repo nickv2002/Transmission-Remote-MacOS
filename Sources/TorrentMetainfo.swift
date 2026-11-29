@@ -12,19 +12,37 @@ enum TorrentMetainfo {
         case previewUnavailable
     }
 
+    struct Inspection: Sendable {
+        let preview: Preview
+        let payloadFilenames: [String]
+
+        fileprivate static let unsupported = Inspection(preview: .unsupported, payloadFilenames: [])
+    }
+
     static func preview(_ data: Data) throws -> Preview {
+        try inspect(data).preview
+    }
+
+    static func inspect(_ data: Data) throws -> Inspection {
         // Limit preview work independently of the ordinary add flow.
-        guard data.count <= 32 * 1024 * 1024 else { return .unsupported }
+        guard data.count <= 32 * 1024 * 1024 else { return Inspection.unsupported }
         do {
             return try data.withUnsafeBytes { bytes in
                 var decoder = Decoder(bytes: bytes)
                 let value = try decoder.readValue()
                 // Transmission ends parsing once the top-level value is complete.
                 guard case .dictionary(let root) = value else { throw ParseError.invalidMetainfo }
-                return .available(try decoder.files(in: root))
+                let preview: Preview
+                do {
+                    preview = .available(try decoder.files(in: root))
+                } catch ParseError.previewUnavailable {
+                    preview = .unsupported
+                }
+                let filenames = (try? decoder.payloadFilenames(in: root)) ?? []
+                return Inspection(preview: preview, payloadFilenames: filenames)
             }
         } catch ParseError.previewUnavailable {
-            return .unsupported
+            return Inspection.unsupported
         }
     }
 
@@ -169,6 +187,39 @@ enum TorrentMetainfo {
                 }
             }
             return files
+        }
+
+        /// Leaf names have no RPC index dependency. For example, names are
+        /// still known when an empty file makes the index preview unavailable.
+        /// A partial list could let a lower-priority folder rule win.
+        func payloadFilenames(in root: Dictionary) throws -> [String] {
+            guard case .dictionary(let info) = root[key("info")]?.value,
+                  case .bytes = info[key("pieces")]?.value else { return [] }
+            if let entry = info[key("files")] {
+                guard info[key("length")] == nil, case .list(let items) = entry.value else { return [] }
+                var filenames: [String] = []
+                for item in items {
+                    guard case .dictionary(let file) = item else { return [] }
+                    guard try isPayload(file) else { continue }
+                    guard let name = try path(in: file).last else { return [] }
+                    filenames.append(name)
+                }
+                return filenames
+            }
+            guard try isPayload(info) else { return [] }
+            return [try rootName(in: info)]
+        }
+
+        private func isPayload(_ file: Dictionary) throws -> Bool {
+            if let attribute = file[key("attr")]?.value {
+                guard case .bytes(let range) = attribute else { throw ParseError.previewUnavailable }
+                // BEP 47 marks padding with the ASCII p flag in any position.
+                if bytes[range].contains(UInt8(ascii: "p")) { return false }
+            }
+            guard case .number(let length) = file[key("length")]?.value, length >= 0 else {
+                throw ParseError.invalidMetainfo
+            }
+            return true
         }
 
         private func rootName(in info: Dictionary) throws -> String {

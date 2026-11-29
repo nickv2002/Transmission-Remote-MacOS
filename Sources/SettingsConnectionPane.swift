@@ -28,6 +28,7 @@ final class SettingsConnectionPane: NSObject, NSTextFieldDelegate, NSTextViewDel
     let downPresetsField = NSTextField()
     let upPresetsField = NSTextField()
     let pathMappingsView = PlaceholderTextView()   // multi-line: one `remote=local` per line
+    private let downloadFolderRules = DownloadFolderRulesView()
     let headersTable = CustomHeadersTable()
     /// Under Host: names any host the form reaches over plain HTTP across a
     /// network, i.e. anything but this Mac (`ServerConfig.plainHTTPNetworkHosts`).
@@ -178,6 +179,15 @@ final class SettingsConnectionPane: NSObject, NSTextFieldDelegate, NSTextViewDel
         mappings.yPlacement = .top
         mappings.rowAlignment = .none
         grid.addRow(with: [NSView(), caption("Remote→local, one per line.\ne.g.  /video=/Volumes/Video\nLocal side also accepts smb://host/share/path, resolved to wherever that share is currently mounted.")])
+        let rules = grid.addRow(with: [label("Download Folder Rules"), downloadFolderRules.view])
+        rules.topPadding = 10
+        rules.yPlacement = .top
+        rules.rowAlignment = .none
+        grid.addRow(with: [NSView(), caption("For local .torrent files, the first rule that matches a file suggests a folder on this server. You can choose a different folder when adding the torrent.")])
+        downloadFolderRules.onChange = { [weak self] in
+            guard let self, !isLoading else { return }
+            onEdit?(currentServer(rawName: true), false)
+        }
         updateSectionVisibility()
         // Scrolls like the server tabs, so the form never forces the window taller
         // than its minimum size.
@@ -514,6 +524,7 @@ final class SettingsConnectionPane: NSObject, NSTextFieldDelegate, NSTextViewDel
         usernameField.stringValue = server?.username ?? ""
         passwordField.stringValue = server?.password ?? ""
         pathMappingsView.string = server.map { PathMapping.format($0.pathMappings) } ?? ""
+        downloadFolderRules.load(server?.downloadFolderRules ?? [], enabled: server != nil)
         downPresetsField.stringValue = server.map { SpeedPresets.format($0.downSpeedPresets) } ?? ""
         upPresetsField.stringValue = server.map { SpeedPresets.format($0.upSpeedPresets) } ?? ""
         updatePlainHTTPWarning()
@@ -566,7 +577,8 @@ final class SettingsConnectionPane: NSObject, NSTextFieldDelegate, NSTextViewDel
             upSpeedPresets: SpeedPresets.parse(upPresetsField.stringValue),
             headers: headersTable.headers,
             useCustomHeaders: useCustomHeaders,
-            useCloudflareAccess: useCloudflareAccess)
+            useCloudflareAccess: useCloudflareAccess,
+            downloadFolderRules: downloadFolderRules.rules)
     }
 
     @objc private func fieldEnded() {

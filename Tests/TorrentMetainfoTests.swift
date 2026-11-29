@@ -7,6 +7,7 @@ struct TorrentMetainfoTests {
         let files = try previewFiles(torrent)
         #expect(files == [TorrentFile(index: 0, name: "фильм.mkv", length: 10,
                                       bytesCompleted: 0, wanted: true, priorityRaw: 0)])
+        #expect(try TorrentMetainfo.inspect(torrent).payloadFilenames == ["фильм.mkv"])
     }
 
     @Test func preservesListIndicesThroughNestedUnicodeNamesAndDisplaySorting() throws {
@@ -36,6 +37,30 @@ struct TorrentMetainfoTests {
         let files = try previewFiles(torrent)
         #expect(files.map(\.name) == ["Hybrid/a.bin", "Hybrid/.pad/15360", "Hybrid/z.bin"])
         #expect(files.map(\.index) == [0, 1, 2])
+        let inspected = try TorrentMetainfo.inspect(torrent)
+        #expect(inspected.preview == .available(files))
+        #expect(inspected.payloadFilenames == ["a.bin", "z.bin"])
+    }
+
+    @Test func ignoresPaddingAndUsesLeafNamesForFolderRules() throws {
+        let torrent = metainfo([
+            ("files", list([
+                entry(2, ["episode.SRT"]), entry(3, [".pad", "padding.mkv"], attribute: "xp"),
+                entry(4, ["Subfolder", "episode.MP4"], attribute: "h"),
+            ])),
+            ("name", string("Collection")),
+        ])
+        let inspected = try TorrentMetainfo.inspect(torrent)
+        let pad = DownloadFolderRule(kind: .fileExtension, pattern: "mkv", folder: "/wrong")
+        let video = DownloadFolderRule(kind: .filename, pattern: "episod?.*.mp4", folder: "/does not match")
+        let subtitle = DownloadFolderRule(kind: .fileExtension, pattern: "srt", folder: "/subtitles")
+        let anyVideo = DownloadFolderRule(kind: .fileExtension, pattern: "mp4", folder: "/video")
+        #expect(inspected.payloadFilenames == ["episode.SRT", "episode.MP4"])
+        #expect(DownloadFolderRule.firstMatch(in: [pad, video, anyVideo, subtitle],
+                                            filenames: inspected.payloadFilenames) == anyVideo)
+
+        let paddingOnly = metainfo([("length", number(1)), ("name", string("synthetic.mp4")), ("attr", string("ph"))])
+        #expect(try TorrentMetainfo.inspect(paddingOnly).payloadFilenames.isEmpty)
     }
 
     @Test func leavesV2OnlyAndLegacyMagnetMetainfoToTheDaemon() throws {
@@ -46,6 +71,8 @@ struct TorrentMetainfoTests {
         let magnet = dictionary([("magnet-info", dictionary([("info_hash", string(Data(repeating: 0xff, count: 20)))]))])
         #expect(try TorrentMetainfo.preview(v2) == .unsupported)
         #expect(try TorrentMetainfo.preview(magnet) == .unsupported)
+        #expect(try TorrentMetainfo.inspect(v2).payloadFilenames.isEmpty)
+        #expect(try TorrentMetainfo.inspect(magnet).payloadFilenames.isEmpty)
     }
 
     @Test func leavesIncompatibleZeroLengthAndAmbiguousPathOrderingToTheDaemon() throws {
@@ -57,6 +84,26 @@ struct TorrentMetainfoTests {
         let aliases = metainfo([("files", list([noncanonical])), ("name", string("Root"))])
         #expect(try TorrentMetainfo.preview(emptyEntry) == .unsupported)
         #expect(try TorrentMetainfo.preview(aliases) == .unsupported)
+        #expect(try TorrentMetainfo.inspect(emptyEntry).payloadFilenames == ["empty", "data"])
+        #expect(try TorrentMetainfo.inspect(aliases).payloadFilenames.isEmpty)
+    }
+
+    @Test func unreliablePayloadNameSuppressesAllFolderRuleMatches() throws {
+        let ambiguous = dictionary([
+            ("length", number(1)),
+            ("path.utf-8", list([string("Video.mkv")])),
+            ("path", list([string("Unknown")])),
+        ])
+        let torrent = metainfo([
+            ("files", list([entry(1, ["Notes.txt"]), ambiguous])),
+            ("name", string("Root")),
+        ])
+        let inspected = try TorrentMetainfo.inspect(torrent)
+        let video = DownloadFolderRule(kind: .fileExtension, pattern: "mkv", folder: "/video")
+        let notes = DownloadFolderRule(kind: .fileExtension, pattern: "txt", folder: "/notes")
+        #expect(inspected.preview == .unsupported)
+        #expect(inspected.payloadFilenames.isEmpty)
+        #expect(DownloadFolderRule.firstMatch(in: [video, notes], filenames: inspected.payloadFilenames) == nil)
     }
 
     @Test func acceptsLegacyTopLevelPieceLengthAndUsesTheLastIntegerInStreamOrder() throws {
