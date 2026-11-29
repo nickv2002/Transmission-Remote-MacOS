@@ -50,6 +50,7 @@ final class SettingsConnectionPane: NSObject, NSTextFieldDelegate, NSTextViewDel
     let proxyDisclosure = NSButton()
     private(set) var proxyExpanded = false
     private var shownServerID: UUID?
+    private var shownImportOriginName: String?
     private static let proxyExpandedKey = "ConnectionProxyExpandedServers"
     /// The shown server's Cloudflare Access setting, edited by `accessCheckbox`.
     private(set) var useCloudflareAccess = false
@@ -508,6 +509,7 @@ final class SettingsConnectionPane: NSObject, NSTextFieldDelegate, NSTextViewDel
         headersCheckbox.state = useCustomHeaders ? .on : .off
         headersCheckbox.isEnabled = server != nil
         shownServerID = server?.id
+        shownImportOriginName = server?.profileImportOriginName
         let remembered = server.map { shown in
             Self.remembersExpansion
                 && (UserDefaults.standard.stringArray(forKey: Self.proxyExpandedKey) ?? []).contains(shown.id.uuidString)
@@ -578,7 +580,8 @@ final class SettingsConnectionPane: NSObject, NSTextFieldDelegate, NSTextViewDel
             headers: headersTable.headers,
             useCustomHeaders: useCustomHeaders,
             useCloudflareAccess: useCloudflareAccess,
-            downloadFolderRules: downloadFolderRules.rules)
+            downloadFolderRules: downloadFolderRules.rules,
+            profileImportOriginName: shownImportOriginName)
     }
 
     @objc private func fieldEnded() {
