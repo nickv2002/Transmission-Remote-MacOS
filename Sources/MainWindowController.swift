@@ -324,7 +324,8 @@ final class MainWindowController: NSWindowController {
     override func showWindow(_ sender: Any?) {
         super.showWindow(sender)
         window?.makeKeyAndOrderFront(sender)
-        refresh.start()
+        updatePollingVisibility()
+        if refresh.state == .idle { refresh.start() }
     }
 
     /// Apply a freshly reloaded config without rebuilding the window.
@@ -1134,12 +1135,19 @@ final class MainWindowController: NSWindowController {
     private func observeWindow() {
         let nc = NotificationCenter.default
         nc.addObserver(self, selector: #selector(windowHidden), name: NSWindow.didMiniaturizeNotification, object: window)
-        nc.addObserver(self, selector: #selector(windowShown), name: NSWindow.didDeminiaturizeNotification, object: window)
+        nc.addObserver(self, selector: #selector(windowHidden), name: NSWindow.willCloseNotification, object: window)
+        nc.addObserver(self, selector: #selector(updatePollingVisibility), name: NSWindow.didDeminiaturizeNotification, object: window)
+        nc.addObserver(self, selector: #selector(updatePollingVisibility), name: NSWindow.didBecomeKeyNotification, object: window)
         nc.addObserver(self, selector: #selector(appBecameActive), name: NSApplication.didBecomeActiveNotification, object: nil)
     }
 
     @objc private func windowHidden() { refresh.setPaused(true) }
-    @objc private func windowShown() { refresh.setPaused(false); refresh.refreshNow() }
+
+    @objc func updatePollingVisibility() {
+        let paused = NSApp.isHidden || window?.isVisible != true || window?.isMiniaturized == true
+        refresh.setPaused(paused)
+    }
+
     @objc private func appBecameActive() { checkClipboardForLink() }
 }
 

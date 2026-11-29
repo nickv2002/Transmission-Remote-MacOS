@@ -17,6 +17,13 @@ final class SettingsGeneralPane: NSObject, NSTextFieldDelegate {
     let refreshField = NSTextField()
     private let refreshStepper = NSStepper()
     private let autoCheckBox = NSButton(checkboxWithTitle: "Automatically check for updates", target: nil, action: nil)
+    private let downloadNotificationsBox = NSButton(checkboxWithTitle: "Notify when downloads finish", target: nil, action: nil)
+    private let downloadNotificationStatus = NSTextField(wrappingLabelWithString: "")
+    private let downloadNotificationAction = NSButton()
+    private lazy var downloadNotificationRow = stack([downloadNotificationStatus, downloadNotificationAction])
+    var downloadNotifications: DownloadNotifications? {
+        didSet { reloadDownloadNotificationStatus() }
+    }
     private let removeFileMethodPopup = NSPopUpButton()
     private let showAddOptionsBox = NSButton(checkboxWithTitle: "Show options when adding torrents", target: nil, action: nil)
     private let foldersFirstBox = NSButton(checkboxWithTitle: "List folders before files in the Files tab", target: nil, action: nil)
@@ -54,6 +61,24 @@ final class SettingsGeneralPane: NSObject, NSTextFieldDelegate {
         refreshStepper.valueWraps = false
         autoCheckBox.target = self
         autoCheckBox.action = #selector(autoCheckChanged)
+        downloadNotificationsBox.target = self
+        downloadNotificationsBox.action = #selector(downloadNotificationsChanged)
+        let notificationHelp = "Get notifications for the active server while Transmission Remote is running. "
+            + "macOS may ask for permission when you turn this on."
+        downloadNotificationsBox.setAccessibilityIdentifier("settings-notify-download-completion")
+        downloadNotificationsBox.toolTip = notificationHelp
+        downloadNotificationsBox.setAccessibilityHelp(notificationHelp)
+        downloadNotificationStatus.setAccessibilityIdentifier("settings-download-notification-status")
+        downloadNotificationStatus.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
+        downloadNotificationStatus.textColor = .secondaryLabelColor
+        downloadNotificationStatus.preferredMaxLayoutWidth = 235
+        downloadNotificationStatus.maximumNumberOfLines = 2
+        downloadNotificationAction.target = self
+        downloadNotificationAction.action = #selector(downloadNotificationPermissionAction)
+        downloadNotificationAction.setAccessibilityIdentifier("settings-download-notification-permission")
+        downloadNotificationAction.controlSize = .small
+        downloadNotificationAction.bezelStyle = .push
+        downloadNotificationRow.isHidden = true
         removeFileMethodPopup.target = self
         removeFileMethodPopup.action = #selector(removeFileMethodChanged)
         removeFileMethodPopup.configure(for: TorrentFileRemoval.self)
@@ -92,6 +117,8 @@ final class SettingsGeneralPane: NSObject, NSTextFieldDelegate {
             sectionHeader("General"),
             stack([label("Refresh every:"), refreshField, refreshStepper, label("seconds")]),
             autoCheckBox,
+            downloadNotificationsBox,
+            downloadNotificationRow,
             foldersFirstBox,
             pieceMapBox,
         ]
@@ -204,6 +231,7 @@ final class SettingsGeneralPane: NSObject, NSTextFieldDelegate {
         refreshField.stringValue = String(format: "%g", editor.refreshSeconds)
         refreshStepper.doubleValue = editor.refreshSeconds
         autoCheckBox.state = editor.autoCheckForUpdates ? .on : .off
+        downloadNotificationsBox.state = editor.notifyOnDownloadCompletion ? .on : .off
         removeFileMethodPopup.select(editor.removeTorrentFileMethod)
         showAddOptionsBox.state = editor.showAddOptions ? .on : .off
         foldersFirstBox.state = editor.filesFoldersFirst ? .on : .off
@@ -212,6 +240,44 @@ final class SettingsGeneralPane: NSObject, NSTextFieldDelegate {
         peerCountryBox.state = editor.showPeerCountry ? .on : .off
         reloadPeerCountryStatus()
         reloadHandlerStatus()
+        reloadDownloadNotificationStatus()
+    }
+
+    func reloadDownloadNotificationStatus() {
+        guard read().notifyOnDownloadCompletion else {
+            downloadNotificationRow.isHidden = true
+            return
+        }
+        switch downloadNotifications?.authorization {
+        case .denied:
+            downloadNotificationStatus.stringValue = "Allow notifications for Transmission Remote in System Settings."
+            downloadNotificationAction.title = "Open Notification Settings"
+        case .notDetermined:
+            downloadNotificationStatus.stringValue = "macOS hasn’t granted notification permission yet."
+            downloadNotificationAction.title = "Allow Notifications…"
+        case .unavailable:
+            downloadNotificationStatus.stringValue = "Couldn’t request notification permission."
+            downloadNotificationAction.title = "Allow Notifications…"
+        case .allowed, nil:
+            downloadNotificationRow.isHidden = true
+            return
+        }
+        downloadNotificationRow.isHidden = false
+    }
+
+    @objc private func downloadNotificationsChanged() {
+        let enabled = downloadNotificationsBox.state == .on
+        apply { $0.setNotifyOnDownloadCompletion(enabled) }
+        if enabled { downloadNotifications?.refreshAuthorization(requestIfNeeded: true) }
+        reloadDownloadNotificationStatus()
+    }
+
+    @objc private func downloadNotificationPermissionAction() {
+        if downloadNotifications?.authorization == .denied {
+            downloadNotifications?.openSettings()
+        } else {
+            downloadNotifications?.refreshAuthorization(requestIfNeeded: true)
+        }
     }
 
     /// Refresh the "Magnet links / .torrent files: <app>" rows from Launch Services.

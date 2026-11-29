@@ -241,6 +241,19 @@ final class SettingsEditorTests: XCTestCase {
         XCTAssertFalse(e.isDirty)   // still not dirty: it's already the baseline
     }
 
+    func testDownloadNotificationsApplyWithoutSavingPendingServerEdits() {
+        var editor = SettingsEditor(sample())
+        var pending = editor.servers[0]
+        pending.host = "changed.local"
+        editor.updateServer(at: 0, to: pending, normalizeName: true)
+        let applied = editor.setNotifyOnDownloadCompletion(true)
+        XCTAssertTrue(applied.notifyOnDownloadCompletion)
+        XCTAssertTrue(editor.normalized().notifyOnDownloadCompletion)
+        XCTAssertTrue(SettingsEditor(applied).notifyOnDownloadCompletion)
+        XCTAssertEqual(applied.servers[0].host, "a.local")
+        XCTAssertTrue(editor.isDirty)
+    }
+
     func testSetRemoveTorrentFileSettingsAppliesImmediately() {
         var e = SettingsEditor(sample())
         XCTAssertEqual(e.removeTorrentFileMethod, .none)

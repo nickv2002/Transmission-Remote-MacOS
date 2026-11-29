@@ -115,7 +115,9 @@ struct Torrent: Codable, Sendable, Identifiable, Equatable {
     let errorCode: Int
     let doneDate: Double
     let activityDate: Double
-    let downloadedEver: Int64
+    let metadataPercentComplete: Double?
+    let reportedDownloadedEver: Int64?
+    var downloadedEver: Int64 { reportedDownloadedEver ?? 0 }
     let uploadedEver: Int64
     let seedRatioLimit: Double
     let seedRatioModeRaw: Int
@@ -149,7 +151,8 @@ struct Torrent: Codable, Sendable, Identifiable, Equatable {
         case errorCode = "error"
         case doneDate
         case activityDate
-        case downloadedEver
+        case metadataPercentComplete
+        case reportedDownloadedEver = "downloadedEver"
         case uploadedEver
         case seedRatioLimit
         case seedRatioModeRaw = "seedRatioMode"
@@ -192,7 +195,8 @@ struct Torrent: Codable, Sendable, Identifiable, Equatable {
         peersGettingFromUs = try c.decodeIfPresent(Int.self, forKey: .peersGettingFromUs) ?? 0
         doneDate = try c.decodeIfPresent(Double.self, forKey: .doneDate) ?? 0
         activityDate = try c.decodeIfPresent(Double.self, forKey: .activityDate) ?? 0
-        downloadedEver = try c.decodeIfPresent(Int64.self, forKey: .downloadedEver) ?? 0
+        metadataPercentComplete = try c.decodeIfPresent(Double.self, forKey: .metadataPercentComplete)
+        reportedDownloadedEver = try c.decodeIfPresent(Int64.self, forKey: .reportedDownloadedEver)
         uploadedEver = try c.decodeIfPresent(Int64.self, forKey: .uploadedEver) ?? 0
         seedRatioLimit = try c.decodeIfPresent(Double.self, forKey: .seedRatioLimit) ?? 0
         seedRatioModeRaw = try c.decodeIfPresent(Int.self, forKey: .seedRatioModeRaw) ?? 0
@@ -200,6 +204,12 @@ struct Torrent: Codable, Sendable, Identifiable, Equatable {
     }
 
     var status: TorrentStatus { TorrentStatus(rawValue: statusRaw) ?? .stopped }
+
+    var completionSample: TorrentCompletionSample {
+        TorrentCompletionSample(name: name, hashString: hashString, status: statusRaw,
+                                metadataPercentComplete: metadataPercentComplete, sizeWhenDone: sizeWhenDone,
+                                leftUntilDone: leftUntilDone, downloadedEver: reportedDownloadedEver)
+    }
 
     /// Stopped by the daemon because a seed limit was reached, as opposed to stopped
     /// by the user. The legacy app showed these as "Finished".
@@ -818,6 +828,26 @@ struct RPCResponse<Arguments: Decodable>: Decodable {
 /// Decoded `arguments` for `torrent-get`.
 struct TorrentListArguments: Decodable, Sendable {
     let torrents: [Torrent]
+}
+
+/// The small torrent-get payload needed while the main window is hidden.
+struct TorrentCompletionSample: Decodable, Sendable {
+    let name: String
+    let hashString: String
+    let status: Int
+    let metadataPercentComplete: Double?
+    let sizeWhenDone: Int64
+    let leftUntilDone: Int64
+    let downloadedEver: Int64?
+
+    static let fields = [
+        "name", "hashString", "status", "metadataPercentComplete",
+        "sizeWhenDone", "leftUntilDone", "downloadedEver",
+    ]
+
+    struct Arguments: Decodable, Sendable {
+        let torrents: [TorrentCompletionSample]
+    }
 }
 
 // MARK: - Files RPC decoding

@@ -1,5 +1,6 @@
 import AppKit
 import Sparkle
+import UserNotifications
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
@@ -15,6 +16,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// The one Settings window (General + per-server settings), created lazily on first open.
     private var settingsController: SettingsWindowController?
     private var statisticsController: ServerStatisticsWindowController?
+    private var downloadNotifications: DownloadNotifications?
     /// The live app config (servers + poll interval), kept in sync with the
     /// preferences store and the Settings window.
     private var config = AppConfig.default
@@ -89,6 +91,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         controller.onConnectionStateChanged = { [weak self] in
             self?.statisticsController?.synchronizeConnection()
         }
+        configureDownloadNotifications(for: controller.refresh)
         controller.showWindow(nil)
         rebuildServerMenu()
 
@@ -147,11 +150,34 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidHide(_ notification: Notification) {
+        windowController?.updatePollingVisibility()
         statisticsController?.synchronizeConnection()
     }
 
     func applicationDidUnhide(_ notification: Notification) {
+        windowController?.updatePollingVisibility()
         statisticsController?.synchronizeConnection()
+    }
+
+    func applicationDidBecomeActive(_ notification: Notification) {
+        downloadNotifications?.refreshAuthorization()
+    }
+
+    private func configureDownloadNotifications(for refresh: RefreshController) {
+        guard !TestIsolation.isActive else { return }
+        let center = UNUserNotificationCenter.current()
+        center.delegate = self
+        let notifications = DownloadNotifications(environment: .system(center))
+        notifications.onChange = { [weak self, weak notifications, weak refresh] in
+            refresh?.setDownloadNotificationsAuthorized(notifications?.canDeliver == true)
+            self?.settingsController?.generalPane.reloadDownloadNotificationStatus()
+        }
+        refresh.onDownloadCompleted = { [weak notifications] names in
+            let count = names.count
+            Task { await notifications?.deliver(completedCount: count) }
+        }
+        downloadNotifications = notifications
+        notifications.setEnabled(config.notifyOnDownloadCompletion)
     }
 
     /// Clicked `magnet:` links, and Dock drop / "Open With" of `.torrent` files.
@@ -207,6 +233,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             existing.reopen(with: config)   // keeps unsaved edits, even if minimized
         } else {
             controller = SettingsWindowController(config: config)
+            controller.downloadNotifications = downloadNotifications
             controller.onChange = { [weak self] updated in
                 guard let self else { return }
                 self.config = updated
@@ -216,6 +243,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     NSLog("Failed to save preferences: \(error.localizedDescription)")
                 }
                 self.windowController?.applyConfig(updated)
+                self.downloadNotifications?.setEnabled(updated.notifyOnDownloadCompletion)
                 self.rebuildServerMenu()
                 self.updaterController?.updater.automaticallyChecksForUpdates = updated.autoCheckForUpdates
             }
@@ -663,6 +691,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard let name = sender.representedObject as? String else { return }
         windowController?.selectServer(name)
         rebuildServerMenu()
+    }
+}
+
+extension AppDelegate: UNUserNotificationCenterDelegate {
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter,
+                                            willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
+        await MainActor.run {
+            let window = windowController?.window
+            let mainWindowIsVisible = NSApp.isActive && !NSApp.isHidden
+                && window?.isVisible == true && window?.isMiniaturized == false
+            return mainWindowIsVisible ? [.list] : [.list, .banner]
+        }
     }
 }
 

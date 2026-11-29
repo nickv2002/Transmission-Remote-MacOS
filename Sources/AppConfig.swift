@@ -179,6 +179,8 @@ struct AppConfig: Codable, Sendable, Equatable {
     /// most, gated by its own last-check time). Defaults to `true`; the app asks
     /// the user to confirm this once on first launch (`AppDelegate`).
     var autoCheckForUpdates: Bool
+    /// Opt in to local notifications for downloads completed on the active server.
+    var notifyOnDownloadCompletion: Bool
     /// Default disposition of a `.torrent` file added via the file route, once
     /// the daemon accepts it (including when it reports the torrent was already
     /// present). The Add dialog seeds its per-add dropdown from this and lets
@@ -206,7 +208,7 @@ struct AppConfig: Codable, Sendable, Equatable {
     var toolbarLayout: ToolbarLayout
 
     enum CodingKeys: String, CodingKey {
-        case servers, refreshSeconds, currentServer, autoCheckForUpdates
+        case servers, refreshSeconds, currentServer, autoCheckForUpdates, notifyOnDownloadCompletion
         case removeTorrentFileMethod, showAddOptions, addLinksFromClipboard, filesFoldersFirst
         case showPieceMap, showPeerCountry
         case titleBar, toolbarLabels
@@ -215,6 +217,7 @@ struct AppConfig: Codable, Sendable, Equatable {
 
     init(servers: [ServerConfig], refreshSeconds: Double, currentServer: String? = nil,
          autoCheckForUpdates: Bool = true,
+         notifyOnDownloadCompletion: Bool = false,
          removeTorrentFileMethod: TorrentFileRemoval = .none,
          showAddOptions: Bool = true,
          addLinksFromClipboard: Bool = false,
@@ -226,6 +229,7 @@ struct AppConfig: Codable, Sendable, Equatable {
         self.refreshSeconds = max(1, refreshSeconds)
         self.currentServer = currentServer
         self.autoCheckForUpdates = autoCheckForUpdates
+        self.notifyOnDownloadCompletion = notifyOnDownloadCompletion
         self.removeTorrentFileMethod = removeTorrentFileMethod
         self.showAddOptions = showAddOptions
         self.addLinksFromClipboard = addLinksFromClipboard
@@ -283,6 +287,7 @@ struct AppConfig: Codable, Sendable, Equatable {
         currentServer = try c.decodeIfPresent(String.self, forKey: .currentServer)
         // Backward-compatible: configs written before this feature have no key.
         autoCheckForUpdates = try c.decodeIfPresent(Bool.self, forKey: .autoCheckForUpdates) ?? true
+        notifyOnDownloadCompletion = try c.decodeIfPresent(Bool.self, forKey: .notifyOnDownloadCompletion) ?? false
         // Decode via the raw string (not the enum directly) so an unrecognized
         // value from a future version — or a downgrade — falls back to the safe
         // default instead of failing the whole config decode. Also covers configs
@@ -314,6 +319,7 @@ struct AppConfig: Codable, Sendable, Equatable {
         try c.encode(refreshSeconds, forKey: .refreshSeconds)
         try c.encodeIfPresent(currentServer, forKey: .currentServer)
         try c.encode(autoCheckForUpdates, forKey: .autoCheckForUpdates)
+        try c.encode(notifyOnDownloadCompletion, forKey: .notifyOnDownloadCompletion)
         try c.encode(removeTorrentFileMethod, forKey: .removeTorrentFileMethod)
         try c.encode(showAddOptions, forKey: .showAddOptions)
         try c.encode(addLinksFromClipboard, forKey: .addLinksFromClipboard)

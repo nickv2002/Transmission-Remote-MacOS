@@ -289,6 +289,12 @@ actor TransmissionClient: ServerOptionsService, TorrentPropertiesService {
         return response.arguments?.torrents ?? []
     }
 
+    func fetchTorrentCompletionSamples() async throws -> [TorrentCompletionSample] {
+        let args: [String: Any] = ["fields": TorrentCompletionSample.fields]
+        let response: RPCResponse<TorrentCompletionSample.Arguments> = try await send(method: "torrent-get", arguments: args)
+        return response.arguments?.torrents ?? []
+    }
+
     /// An RPC call that just takes a list of torrent ids and returns nothing.
     private func idsAction(_ method: String, ids: [Int]) async throws {
         try await sendIgnoringResult(method: method, arguments: ["ids": ids])

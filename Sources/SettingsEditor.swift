@@ -29,6 +29,7 @@ struct SettingsEditor: Equatable {
                                    refreshSeconds: config.refreshSeconds,
                                    currentServer: config.currentServer,
                                    autoCheckForUpdates: config.autoCheckForUpdates,
+                                   notifyOnDownloadCompletion: config.notifyOnDownloadCompletion,
                                    removeTorrentFileMethod: config.removeTorrentFileMethod,
                                    showAddOptions: config.showAddOptions,
                                    addLinksFromClipboard: config.addLinksFromClipboard,
@@ -48,6 +49,7 @@ struct SettingsEditor: Equatable {
     var currentServer: String? { working.currentServer }
     var refreshSeconds: Double { working.refreshSeconds }
     var autoCheckForUpdates: Bool { working.autoCheckForUpdates }
+    var notifyOnDownloadCompletion: Bool { working.notifyOnDownloadCompletion }
     var removeTorrentFileMethod: TorrentFileRemoval { working.removeTorrentFileMethod }
     var showAddOptions: Bool { working.showAddOptions }
     var addLinksFromClipboard: Bool { working.addLinksFromClipboard }
@@ -66,6 +68,7 @@ struct SettingsEditor: Equatable {
                   refreshSeconds: working.refreshSeconds,
                   currentServer: working.currentServer,
                   autoCheckForUpdates: working.autoCheckForUpdates,
+                  notifyOnDownloadCompletion: working.notifyOnDownloadCompletion,
                   removeTorrentFileMethod: working.removeTorrentFileMethod,
                   showAddOptions: working.showAddOptions,
                   addLinksFromClipboard: working.addLinksFromClipboard,
@@ -136,7 +139,8 @@ struct SettingsEditor: Equatable {
 
     private static func normalize(_ c: AppConfig) -> AppConfig {
         AppConfig(servers: c.servers, refreshSeconds: c.refreshSeconds, currentServer: c.currentServer,
-                  autoCheckForUpdates: c.autoCheckForUpdates, removeTorrentFileMethod: c.removeTorrentFileMethod,
+                  autoCheckForUpdates: c.autoCheckForUpdates, notifyOnDownloadCompletion: c.notifyOnDownloadCompletion,
+                  removeTorrentFileMethod: c.removeTorrentFileMethod,
                   showAddOptions: c.showAddOptions, addLinksFromClipboard: c.addLinksFromClipboard,
                   filesFoldersFirst: c.filesFoldersFirst, showPieceMap: c.showPieceMap, showPeerCountry: c.showPeerCountry,
                   toolbarLayout: c.toolbarLayout)
@@ -301,6 +305,11 @@ struct SettingsEditor: Equatable {
     @discardableResult
     mutating func setAutoCheckForUpdates(_ enabled: Bool) -> AppConfig {
         applyImmediately(\.autoCheckForUpdates, enabled)
+    }
+
+    @discardableResult
+    mutating func setNotifyOnDownloadCompletion(_ enabled: Bool) -> AppConfig {
+        applyImmediately(\.notifyOnDownloadCompletion, enabled)
     }
 
     @discardableResult

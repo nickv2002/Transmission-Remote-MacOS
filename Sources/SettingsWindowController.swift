@@ -36,6 +36,9 @@ final class SettingsWindowController: NSWindowController {
     var onChange: ((AppConfig) -> Void)?
     /// After an Apply: refresh the live session and the speed menus.
     var onApplied: ((UUID) -> Void)?
+    var downloadNotifications: DownloadNotifications? {
+        didSet { generalPane.downloadNotifications = downloadNotifications }
+    }
     /// The main window's active server, for the header and routing.
     var activeServerID: () -> UUID? = { nil }
     /// Builds a session-settings service for a server. Defaults to resolving its
