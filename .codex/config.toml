@@ -1,0 +1,9 @@
+# Shared settings for the Transmission Remote macOS team.
+[agents]
+enabled = true
+
+# Up to ten subagent threads can be open at once, excluding the primary agent.
+max_concurrent_threads_per_session = 10
+
+# The model and reasoning effort are intentionally omitted here.
+# Subagents inherit both from the primary agent unless another override applies.

@@ -4,6 +4,10 @@ A native macOS app (Swift + AppKit) that talks to Transmission daemons over JSON
 
 History lives in `CHANGELOG.md`, git, and `.context/` (numbered plans `01`–`08`). Feature docs: `docs/SERVER_SETTINGS.md`, `docs/CLOUDFLARE_ACCESS.md`.
 
+## Team Workflow
+
+Read the instructions in [`.codex/CREW.md`](.codex/CREW.md) before starting work.
+
 ## What exists
 
 Verified against the owner's real server (~1040 torrents, Transmission 4.1.2):
