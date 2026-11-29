@@ -23,6 +23,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var settingsController: SettingsWindowController?
     private var statisticsController: ServerStatisticsWindowController?
     private var downloadNotifications: DownloadNotifications?
+    private var watchFolderProcessor: WatchFolderProcessor?
+    private var watchFolderRevision: UInt64 = 0
+    private var isStoppingWatchFolder = false
+    private var watchFolderReceiptAvailable = true
     /// The live app config (servers + poll interval), kept in sync with the
     /// preferences store and the Settings window.
     private var config = AppConfig.default
@@ -98,6 +102,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self?.statisticsController?.synchronizeConnection()
         }
         configureDownloadNotifications(for: controller.refresh)
+        updateWatchFolder()
         controller.showWindow(nil)
         rebuildServerMenu()
 
@@ -125,21 +130,58 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         let properties = windowController?.propertiesPane
         guard properties?.hasUnsavedEdits == true || properties?.applying == true
-                || settingsController?.hasPendingEdits == true else { return .terminateNow }
+                || settingsController?.hasPendingEdits == true else {
+            guard watchFolderProcessor != nil else { return .terminateNow }
+            DispatchQueue.main.async { self.finishTermination(true) }
+            return .terminateLater
+        }
         // Apply / Discard / Cancel; Apply is a server round trip, so answer later.
         // The Properties tab is asked first, then Settings.
-        DispatchQueue.main.async { [weak self] in
+        DispatchQueue.main.async { [self] in
             let afterProperties: @MainActor (Bool) -> Void = { ok in
-                guard ok else { NSApp.reply(toApplicationShouldTerminate: false); return }
-                guard let settings = self?.settingsController, settings.hasPendingEdits else {
-                    NSApp.reply(toApplicationShouldTerminate: true)
+                guard ok else { self.finishTermination(false); return }
+                guard let settings = self.settingsController, settings.hasPendingEdits else {
+                    self.finishTermination(true)
                     return
                 }
-                settings.confirmQuit { NSApp.reply(toApplicationShouldTerminate: $0) }
+                settings.confirmQuit { self.finishTermination($0) }
             }
             if let properties { properties.confirmQuit(afterProperties) } else { afterProperties(true) }
         }
         return .terminateLater
+    }
+
+    private func finishTermination(_ approved: Bool) {
+        guard approved, let processor = watchFolderProcessor else {
+            NSApp.reply(toApplicationShouldTerminate: approved)
+            return
+        }
+        guard !isStoppingWatchFolder else { return }
+        isStoppingWatchFolder = true
+        watchFolderRevision += 1
+        let revision = watchFolderRevision
+        Task {
+            await processor.stop(revision: revision)
+            NSApp.reply(toApplicationShouldTerminate: true)
+        }
+    }
+
+    private func updateWatchFolder() {
+        guard !isStoppingWatchFolder else { return }
+        if watchFolderProcessor == nil, config.watchFolder.enabled {
+            watchFolderProcessor = WatchFolderProcessor(onReceiptAvailabilityChanged: { [weak self] available in
+                DispatchQueue.main.async { [weak self] in
+                    guard let self, !isStoppingWatchFolder else { return }
+                    watchFolderReceiptAvailable = available
+                    settingsController?.generalPane.watchFolderReceiptAvailable = available
+                }
+            })
+        }
+        guard let processor = watchFolderProcessor else { return }
+        watchFolderRevision += 1
+        let revision = watchFolderRevision
+        let snapshot = config
+        Task { await processor.update(config: snapshot, revision: revision) }
     }
 
     private static func launchArgument(_ name: String) -> String? {
@@ -240,6 +282,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         } else {
             controller = SettingsWindowController(config: config)
             controller.downloadNotifications = downloadNotifications
+            controller.generalPane.watchFolderReceiptAvailable = watchFolderReceiptAvailable
             controller.onChange = { [weak self] updated in
                 guard let self else { return }
                 self.config = updated
@@ -250,6 +293,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 }
                 self.windowController?.applyConfig(updated)
                 self.downloadNotifications?.setEnabled(updated.notifyOnDownloadCompletion)
+                self.updateWatchFolder()
                 self.rebuildServerMenu()
                 self.updaterController?.updater.automaticallyChecksForUpdates = updated.autoCheckForUpdates
             }
@@ -292,7 +336,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc private func revealPreferences(_ sender: Any?) {
-        NSWorkspace.shared.activateFileViewerSelecting([PreferencesStore.storeURL])
+        NSWorkspace.shared.activateFileViewerSelecting([PreferencesStore.overrideStoreURL ?? PreferencesStore.storeURL])
     }
 
     @objc private func findInList(_ sender: Any?) {

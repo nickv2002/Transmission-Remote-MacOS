@@ -97,7 +97,7 @@ final class RedirectRefuser: NSObject, URLSessionTaskDelegate, Sendable {
 
 /// Talks to a single Transmission daemon over JSON-RPC. Handles HTTP Basic auth
 /// and the CSRF `X-Transmission-Session-Id` 409 dance (see `rpc.pas`).
-actor TransmissionClient: ServerOptionsService, TorrentPropertiesService, TorrentLabelService {
+actor TransmissionClient: ServerOptionsService, TorrentPropertiesService, TorrentLabelService, WatchFolderClient {
     private let endpoint: URL
     private let authHeader: String?
     private let session: URLSession
@@ -455,7 +455,31 @@ actor TransmissionClient: ServerOptionsService, TorrentPropertiesService, Torren
     func addTorrent(metainfoBase64: String?, filename: String?,
                     downloadDir: String?, paused: Bool,
                     wantedFileIndices: [Int]? = nil, unwantedFileIndices: [Int]? = nil) async throws -> AddOutcome {
-        var args: [String: Any] = ["paused": paused]
+        let arguments = try await submitTorrentAdd(metainfoBase64: metainfoBase64, filename: filename,
+                                                   downloadDir: downloadDir, paused: paused,
+                                                   wantedFileIndices: wantedFileIndices, unwantedFileIndices: unwantedFileIndices)
+        if let duplicate = arguments?.duplicate {
+            return AddOutcome(name: duplicate.name ?? "torrent", duplicate: true)
+        }
+        return AddOutcome(name: arguments?.added?.name ?? "torrent", duplicate: false)
+    }
+
+    func addWatchedTorrent(_ metainfo: Data, infoHash: String, downloadDir: String) async throws {
+        let arguments = try await submitTorrentAdd(metainfoBase64: metainfo.base64EncodedString(), filename: nil,
+                                                   downloadDir: downloadDir, paused: nil)
+        guard let arguments, (arguments.added == nil) != (arguments.duplicate == nil),
+              let acknowledgement = arguments.added ?? arguments.duplicate,
+              let id = acknowledgement.id, id > 0,
+              acknowledgement.hashString?.lowercased() == infoHash else {
+            throw TransmissionError.decodingFailed("missing or mismatched watch folder acknowledgement")
+        }
+    }
+
+    private func submitTorrentAdd(metainfoBase64: String?, filename: String?, downloadDir: String?, paused: Bool?,
+                                  wantedFileIndices: [Int]? = nil, unwantedFileIndices: [Int]? = nil) async throws
+        -> AddArguments? {
+        var args: [String: Any] = [:]
+        if let paused { args["paused"] = paused }
         if let metainfoBase64 { args["metainfo"] = metainfoBase64 }
         if let filename { args["filename"] = filename }
         if let downloadDir, !downloadDir.isEmpty { args["download-dir"] = downloadDir }
@@ -463,10 +487,7 @@ actor TransmissionClient: ServerOptionsService, TorrentPropertiesService, Torren
         if let unwantedFileIndices, !unwantedFileIndices.isEmpty { args["files-unwanted"] = unwantedFileIndices }
 
         let response: RPCResponse<AddArguments> = try await send(method: "torrent-add", arguments: args)
-        if let dup = response.arguments?.duplicate {
-            return AddOutcome(name: dup.name ?? "torrent", duplicate: true)
-        }
-        return AddOutcome(name: response.arguments?.added?.name ?? "torrent", duplicate: false)
+        return response.arguments
     }
 
     /// Free space (bytes) for a server path. Returns nil if the daemon can't

@@ -177,6 +177,25 @@ struct ToolbarLayout: Equatable, Sendable {
     var showsToolTips: Bool { !showsLabels }
 }
 
+/// Opt-in local watch tied to a saved profile instead of the active toolbar server.
+struct WatchFolderSettings: Codable, Equatable, Sendable {
+    var enabled = false
+    var localFolder = ""
+    var serverID: UUID? = nil
+    var downloadDir = ""
+
+    var hasValidPaths: Bool {
+        localFolder.hasPrefix("/") && !localFolder.utf8.contains(0)
+            && RemoteDownloadPath.isAbsolute(downloadDir)
+    }
+
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.enabled == rhs.enabled && lhs.serverID == rhs.serverID
+            && lhs.localFolder.utf8.elementsEqual(rhs.localFolder.utf8)
+            && lhs.downloadDir.utf8.elementsEqual(rhs.downloadDir.utf8)
+    }
+}
+
 /// App configuration: the list of named servers, the active one, and the poll
 /// interval. Persisted natively as JSON under Application Support by
 /// `PreferencesStore` (migrated from the legacy JSONC file on first run) and
@@ -218,6 +237,7 @@ struct AppConfig: Codable, Sendable, Equatable {
     var showPeerCountry: Bool
     /// Title bar shown/hidden and toolbar button labels shown/hidden.
     var toolbarLayout: ToolbarLayout
+    var watchFolder: WatchFolderSettings
 
     enum CodingKeys: String, CodingKey {
         case servers, refreshSeconds, currentServer, autoCheckForUpdates, notifyOnDownloadCompletion
@@ -225,6 +245,7 @@ struct AppConfig: Codable, Sendable, Equatable {
         case showPieceMap, showPeerCountry
         case titleBar, toolbarLabels
         case toolbarLayout   // legacy single "default"/"compact" setting, decode-only
+        case watchFolder
     }
 
     init(servers: [ServerConfig], refreshSeconds: Double, currentServer: String? = nil,
@@ -236,7 +257,8 @@ struct AppConfig: Codable, Sendable, Equatable {
          filesFoldersFirst: Bool = true,
          showPieceMap: Bool = true,
          showPeerCountry: Bool = false,
-         toolbarLayout: ToolbarLayout = .default) {
+         toolbarLayout: ToolbarLayout = .default,
+         watchFolder: WatchFolderSettings = .init()) {
         self.servers = Self.normalizedServers(servers.isEmpty ? [.localhost] : servers)
         self.refreshSeconds = max(1, refreshSeconds)
         self.currentServer = currentServer
@@ -249,6 +271,7 @@ struct AppConfig: Codable, Sendable, Equatable {
         self.showPieceMap = showPieceMap
         self.showPeerCountry = showPeerCountry
         self.toolbarLayout = toolbarLayout
+        self.watchFolder = watchFolder
     }
 
     /// Makes every server's id unique: a later entry repeating an earlier id (a
@@ -323,6 +346,7 @@ struct AppConfig: Codable, Sendable, Equatable {
            let style = TitleBarStyle(rawValue: raw) { layout.titleBar = style }
         layout.showsLabels = try c.decodeIfPresent(Bool.self, forKey: .toolbarLabels) ?? layout.showsLabels
         toolbarLayout = layout
+        watchFolder = (try? c.decode(WatchFolderSettings.self, forKey: .watchFolder)) ?? .init()
     }
 
     func encode(to encoder: Encoder) throws {
@@ -340,6 +364,7 @@ struct AppConfig: Codable, Sendable, Equatable {
         try c.encode(showPeerCountry, forKey: .showPeerCountry)
         try c.encode(toolbarLayout.titleBar, forKey: .titleBar)
         try c.encode(toolbarLayout.showsLabels, forKey: .toolbarLabels)
+        try c.encode(watchFolder, forKey: .watchFolder)
     }
 
     /// The display names of all configured servers, in file order.

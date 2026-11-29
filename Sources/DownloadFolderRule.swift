@@ -14,7 +14,7 @@ struct DownloadFolderRule: Codable, Equatable, Sendable {
     var folder: String
 
     var validationIssue: ValidationIssue? {
-        if !hasValidFolder { return .folder }
+        if !RemoteDownloadPath.isAbsolute(folder) { return .folder }
         return matchingPattern == nil ? .pattern : nil
     }
 
@@ -34,7 +34,7 @@ struct DownloadFolderRule: Codable, Equatable, Sendable {
             return leaf.lowercased()
         }
         return rules.first { rule in
-            guard rule.hasValidFolder, let pattern = rule.matchingPattern else { return false }
+            guard RemoteDownloadPath.isAbsolute(rule.folder), let pattern = rule.matchingPattern else { return false }
             switch rule.kind {
             case .filename:
                 let mask = Array(pattern)
@@ -59,16 +59,6 @@ struct DownloadFolderRule: Codable, Equatable, Sendable {
         return value.lowercased()
     }
 
-    /// Check only the path form because the server's platform is unknown here.
-    private var hasValidFolder: Bool {
-        guard !folder.utf8.contains(0) else { return false }
-        if folder.hasPrefix("/") || (folder.hasPrefix("\\\\") && folder.utf8.count > 2) { return true }
-        let prefix = Array(folder.utf8.prefix(3))
-        guard prefix.count >= 2, (65...90).contains(prefix[0]) || (97...122).contains(prefix[0]),
-              prefix[1] == UInt8(ascii: ":") else { return false }
-        return prefix.count == 2 || prefix[2] == UInt8(ascii: "/") || prefix[2] == UInt8(ascii: "\\")
-    }
-
     /// A single star checkpoint handles backtracking without recursion or regex.
     private static func wildcardMatches(_ name: [Character], mask: [Character]) -> Bool {
         var filenameIndex = 0
@@ -90,5 +80,17 @@ struct DownloadFolderRule: Codable, Equatable, Sendable {
             }
         }
         return mask[maskIndex...].allSatisfy { $0 == "*" }
+    }
+}
+
+enum RemoteDownloadPath {
+    /// Check only the path form because the server's platform is unknown here.
+    static func isAbsolute(_ path: String) -> Bool {
+        guard !path.utf8.contains(0) else { return false }
+        if path.hasPrefix("/") || (path.hasPrefix("\\\\") && path.utf8.count > 2) { return true }
+        let prefix = Array(path.utf8.prefix(3))
+        guard prefix.count >= 2, (65...90).contains(prefix[0]) || (97...122).contains(prefix[0]),
+              prefix[1] == UInt8(ascii: ":") else { return false }
+        return prefix.count == 2 || prefix[2] == UInt8(ascii: "/") || prefix[2] == UInt8(ascii: "\\")
     }
 }

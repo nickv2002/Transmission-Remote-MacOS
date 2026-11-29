@@ -67,6 +67,26 @@ final class SettingsEditorTests: XCTestCase {
         XCTAssertFalse(editor.isDirty)
     }
 
+    func testWatchFolderWritesThroughWithoutApplyingPendingServerEdits() throws {
+        let config = sample()
+        var editor = SettingsEditor(config)
+        var pending = config.servers[1]
+        pending.host = "unsaved.local"
+        editor.updateServer(at: 1, to: pending, normalizeName: true)
+        let settings = WatchFolderSettings(enabled: true, localFolder: "/tmp/Incoming Torrents",
+                                           serverID: pending.id, downloadDir: "/data/Downloads ")
+
+        let saved = editor.setWatchFolder(settings)
+        XCTAssertEqual(saved.watchFolder, settings)
+        XCTAssertEqual(saved.server(id: pending.id)?.host, config.servers[1].host)
+        XCTAssertTrue(editor.isServerDirty(pending.id))
+        XCTAssertEqual(SettingsEditor(saved).watchFolder, settings)
+
+        let updated = editor.setShowAddOptions(false)
+        XCTAssertEqual(updated.watchFolder, settings)
+        XCTAssertEqual(try XCTUnwrap(updated.watchFolder.serverID), pending.id)
+    }
+
     func testResetRevertsToBaseline() {
         var e = SettingsEditor(sample())
         e.updateServer(at: 0, to: server("A", host: "x"), normalizeName: true)
