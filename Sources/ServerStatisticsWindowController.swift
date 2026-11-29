@@ -22,6 +22,9 @@ final class ServerStatisticsWindowController: NSWindowController, NSWindowDelega
 
     private let refresh: RefreshController
     private let status = NSTextField(wrappingLabelWithString: "")
+    private static let verticalInset: CGFloat = 22
+    private static let statusSpacing: CGFloat = 20
+    private var gridHeight: CGFloat = 0
     private var values: [(current: NSTextField, cumulative: NSTextField)] = []
     private var profileID: UUID?
     private var client: TransmissionClient?
@@ -30,7 +33,7 @@ final class ServerStatisticsWindowController: NSWindowController, NSWindowDelega
     init(refresh: RefreshController) {
         self.refresh = refresh
         let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 508, height: 230),
+            contentRect: NSRect(x: 0, y: 0, width: 508, height: 0),
             styleMask: [.titled, .closable, .miniaturizable],
             backing: .buffered,
             defer: false
@@ -40,6 +43,7 @@ final class ServerStatisticsWindowController: NSWindowController, NSWindowDelega
         super.init(window: window)
         window.delegate = self
         window.contentView = makeContent()
+        displayStatus("")
         window.center()
     }
 
@@ -85,7 +89,7 @@ final class ServerStatisticsWindowController: NSWindowController, NSWindowDelega
             renderDisconnectedStatus()
             return
         }
-        status.stringValue = "Loading statistics…"
+        displayStatus("Loading statistics…")
         let id = profile.id
         pollTask = Task { [weak self] in
             while await self?.poll(client: activeClient, profileID: id) == true {
@@ -107,9 +111,9 @@ final class ServerStatisticsWindowController: NSWindowController, NSWindowDelega
 
     private func renderDisconnectedStatus() {
         if case .failed(let message) = refresh.state {
-            status.stringValue = "Couldn’t load statistics.\n\(message)"
+            displayStatus("Couldn’t load statistics.\n\(message)")
         } else {
-            status.stringValue = "Connect to the server to see its statistics."
+            displayStatus("Connect to the server to see its statistics.")
         }
     }
 
@@ -125,7 +129,7 @@ final class ServerStatisticsWindowController: NSWindowController, NSWindowDelega
         switch result {
         case .success(let statistics):
             render(statistics)
-            status.stringValue = ""
+            displayStatus("")
         case .failure(let error):
             render(nil)
             let detail: String
@@ -134,7 +138,7 @@ final class ServerStatisticsWindowController: NSWindowController, NSWindowDelega
             case .decodingFailed: detail = "The server returned an unreadable response."
             default: detail = error.localizedDescription
             }
-            status.stringValue = "Couldn’t load statistics.\n\(detail)"
+            displayStatus("Couldn’t load statistics.\n\(detail)")
         }
         return true
     }
@@ -153,6 +157,26 @@ final class ServerStatisticsWindowController: NSWindowController, NSWindowDelega
             labels.current.stringValue = metric.display(statistics?.current)
             labels.cumulative.stringValue = metric.display(statistics?.cumulative)
         }
+    }
+
+    private func displayStatus(_ message: String) {
+        status.stringValue = message
+        status.isHidden = message.isEmpty
+
+        guard let window else { return }
+        let messageHeight = message.isEmpty ? 0 : Self.statusSpacing + status.intrinsicContentSize.height
+        let contentHeight = ceil(gridHeight + 2 * Self.verticalInset + messageHeight)
+        var frame = window.frame
+        let height = window.frameRect(forContentRect: NSRect(x: 0, y: 0, width: frame.width, height: contentHeight)).height
+        guard frame.height != height else { return }
+
+        // Keep the title and statistics grid in place as the status appears or clears.
+        frame.origin.y = frame.maxY - height
+        frame.size.height = height
+        if let visibleFrame = window.screen?.visibleFrame {
+            frame.origin.y = min(max(frame.minY, visibleFrame.minY), visibleFrame.maxY - height)
+        }
+        window.setFrame(frame, display: true)
     }
 
     private func makeContent() -> NSView {
@@ -180,16 +204,19 @@ final class ServerStatisticsWindowController: NSWindowController, NSWindowDelega
             column.width = index == 0 ? 128 : 150
             column.xPlacement = index == 0 ? .leading : .trailing
         }
+        let gridSize = grid.fittingSize
+        gridHeight = gridSize.height
         grid.translatesAutoresizingMaskIntoConstraints = false
         status.translatesAutoresizingMaskIntoConstraints = false
         status.textColor = .secondaryLabelColor
         status.maximumNumberOfLines = 3
+        status.preferredMaxLayoutWidth = gridSize.width
         content.addSubview(grid)
         content.addSubview(status)
         NSLayoutConstraint.activate([
-            grid.topAnchor.constraint(equalTo: content.topAnchor, constant: 22),
+            grid.topAnchor.constraint(equalTo: content.topAnchor, constant: Self.verticalInset),
             grid.centerXAnchor.constraint(equalTo: content.centerXAnchor),
-            status.topAnchor.constraint(equalTo: grid.bottomAnchor, constant: 20),
+            status.topAnchor.constraint(equalTo: grid.bottomAnchor, constant: Self.statusSpacing),
             status.leadingAnchor.constraint(equalTo: grid.leadingAnchor),
             status.trailingAnchor.constraint(equalTo: grid.trailingAnchor)
         ])
