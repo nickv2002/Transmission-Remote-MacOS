@@ -50,3 +50,33 @@ enum RecentFolders {
             .sorted { $0.localizedStandardCompare($1) == .orderedAscending }
     }
 }
+
+/// The last successful, confirmed Add destination is separate from shared
+/// folder history and follows the server's stable identity through renames.
+struct AddDestinationPreferences {
+    private let defaults: UserDefaults?
+    private var transientFolders: [UUID: String] = [:]
+
+    init(defaults: UserDefaults?) {
+        self.defaults = defaults
+    }
+
+    func folder(for serverID: UUID) -> String? {
+        if let defaults { return defaults.string(forKey: key(for: serverID)) }
+        return transientFolders[serverID]
+    }
+
+    mutating func record(_ folder: String, for serverID: UUID) {
+        let path = folder.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !path.isEmpty else { return }
+        if let defaults {
+            defaults.set(path, forKey: key(for: serverID))
+        } else {
+            transientFolders[serverID] = path
+        }
+    }
+
+    private func key(for serverID: UUID) -> String {
+        "LastAddDownloadDir.\(serverID.uuidString)"
+    }
+}

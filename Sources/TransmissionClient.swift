@@ -411,11 +411,14 @@ actor TransmissionClient: ServerOptionsService, TorrentPropertiesService {
     /// magnet/URL (`filename`). Returns the resulting torrent name and whether the
     /// daemon reported it as a duplicate.
     func addTorrent(metainfoBase64: String?, filename: String?,
-                    downloadDir: String?, paused: Bool) async throws -> AddOutcome {
+                    downloadDir: String?, paused: Bool,
+                    wantedFileIndices: [Int]? = nil, unwantedFileIndices: [Int]? = nil) async throws -> AddOutcome {
         var args: [String: Any] = ["paused": paused]
         if let metainfoBase64 { args["metainfo"] = metainfoBase64 }
         if let filename { args["filename"] = filename }
         if let downloadDir, !downloadDir.isEmpty { args["download-dir"] = downloadDir }
+        if let wantedFileIndices, !wantedFileIndices.isEmpty { args["files-wanted"] = wantedFileIndices }
+        if let unwantedFileIndices, !unwantedFileIndices.isEmpty { args["files-unwanted"] = unwantedFileIndices }
 
         let response: RPCResponse<AddArguments> = try await send(method: "torrent-add", arguments: args)
         if let dup = response.arguments?.duplicate {

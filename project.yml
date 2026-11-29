@@ -145,6 +145,7 @@ targets:
       - path: Sources/TorrentFileRemover.swift
       - path: Sources/TorrentFileTree.swift
       - path: Sources/TorrentLink.swift
+      - path: Sources/TorrentMetainfo.swift
       - path: Sources/ServerMenuSync.swift
       - path: Sources/PopUpEnum.swift
       - path: Sources/ToolbarLayoutAppKit.swift
@@ -154,6 +155,7 @@ targets:
       - path: Sources/MainWindowController+Access.swift
       - path: Sources/MainWindowController+Speed.swift
       - path: Sources/MainWindowController+Add.swift
+      - path: Sources/AddTorrentFilesView.swift
       - path: Sources/MainWindowController+Files.swift
       - path: Sources/MainWindowController+Peers.swift
       - path: Sources/MainWindowController+Pieces.swift

@@ -17,9 +17,44 @@ enum AddRequest: Equatable {
         }
     }
 
-    var isClipboard: Bool {
+    var requiresConfirmation: Bool {
         if case .clipboardLink = self { return true }
         return false
+    }
+}
+
+private struct AddOptions {
+    var downloadDir: String
+    let paused: Bool
+    let removal: TorrentFileRemoval
+    var link: String? = nil
+    var fileSelection: (wanted: [Int], unwanted: [Int])? = nil
+    var wasConfirmed = false
+}
+
+private enum AddDecision {
+    case add(AddOptions)
+    case chooseFiles(AddOptions)
+    case cancel
+}
+
+private enum AddProgress {
+    case added(String)
+    case next
+    case stop
+}
+
+private enum AddFileError: LocalizedError {
+    case unreadable(URL)
+    case malformed(URL)
+    case replaced(URL)
+
+    var errorDescription: String? {
+        switch self {
+        case .unreadable(let url): return "Couldn’t read “\(url.lastPathComponent)”."
+        case .malformed(let url): return "“\(url.lastPathComponent)” contains invalid torrent data."
+        case .replaced(let url): return "“\(url.lastPathComponent)” changed after it was opened."
+        }
     }
 }
 
@@ -39,7 +74,9 @@ extension MainWindowController {
 
     /// Toolbar/menu: pick one or more `.torrent` files.
     @objc func addFile(_ sender: Any?) {
-        guard let window else { return }
+        guard let window = windowForManualAdd() else { return }
+        isPresentingQueuedAdd = true
+        let target = refresh.activeServerConfig
         let panel = NSOpenPanel()
         panel.allowsMultipleSelection = true
         panel.canChooseDirectories = false
@@ -50,15 +87,29 @@ extension MainWindowController {
             panel.allowedContentTypes = [type]
         }
         panel.beginSheetModal(for: window) { [weak self] response in
-            guard response == .OK, !panel.urls.isEmpty else { return }
-            self?.enqueueAdd(.files(panel.urls))
+            guard let self else { return }
+            isPresentingQueuedAdd = false
+            if response == .OK, !panel.urls.isEmpty {
+                enqueueAdd(.files(panel.urls), target: target)
+            }
+            drainPendingAdds()
         }
     }
 
     /// Toolbar/menu: paste a magnet link or the URL of a `.torrent`. Always shows
     /// the sheet (it's where the link gets typed), bypassing the queue.
     @objc func addLink(_ sender: Any?) {
-        presentAddOptions(files: [], link: "")
+        guard windowForManualAdd() != nil else { return }
+        runAdd(.link(""), target: refresh.activeServerConfig, showOptions: true)
+    }
+
+    private func windowForManualAdd() -> NSWindow? {
+        guard let window else { return nil }
+        guard window.attachedSheet == nil, !isPresentingQueuedAdd else {
+            showToast("Finish the current operation before adding another torrent.")
+            return nil
+        }
+        return window
     }
 
     /// Drag-and-drop of `.torrent` files.
@@ -111,18 +162,22 @@ extension MainWindowController {
     private static let repeatLinkWindow: TimeInterval = 10
 
     /// Queue an add; it's shown/performed once connected and no queued sheet is up.
-    func enqueueAdd(_ request: AddRequest) {
+    private func enqueueAdd(_ request: AddRequest, target: ServerConfig? = nil) {
+        let target = target ?? refresh.activeServerConfig
+        guard isCurrentAddTarget(target) else { showChangedAddTarget(); return }
         if let link = request.link {
             // Keyed on the info-hash, so a copied and a clicked copy of the same
             // magnet match even if their `dn` percent-encoding differs.
             let key = TorrentLink.identity(of: link)
             let now = Date()
             recentAddLinks.removeAll { now.timeIntervalSince($0.at) > Self.repeatLinkWindow }
-            guard !recentAddLinks.contains(where: { $0.link == key }),
-                  !pendingAdds.contains(where: { $0.link.map(TorrentLink.identity) == key }) else { return }
-            recentAddLinks.append((key, now))
+            guard !recentAddLinks.contains(where: { $0.serverID == target.id && $0.link == key }),
+                  !pendingAdds.contains(where: {
+                      $0.target.id == target.id && $0.request.link.map(TorrentLink.identity) == key
+                  }) else { return }
+            recentAddLinks.append((key, target.id, now))
         }
-        pendingAdds.append(request)
+        pendingAdds.append((request, target))
         if !canDrainAdds {
             showToast("Will add once connected to \(refresh.currentServerName)…")
         }
@@ -139,54 +194,135 @@ extension MainWindowController {
         }
     }
 
-    /// Show/perform queued adds in order: one sheet at a time, or all at once
-    /// when the options sheet is turned off.
+    /// Process queued adds in order, keeping one add flow active at a time.
     func drainPendingAdds() {
-        while canDrainAdds, !isPresentingQueuedAdd, !pendingAdds.isEmpty {
-            let request = pendingAdds.removeFirst()
-            if showAddOptions || request.isClipboard {
-                isPresentingQueuedAdd = true
-                let onFinish: () -> Void = { [weak self] in
-                    self?.isPresentingQueuedAdd = false
-                    self?.drainPendingAdds()
-                }
-                switch request {
-                case .files(let urls): presentAddOptions(files: urls, link: nil, onFinish: onFinish)
-                case .link(let link), .clipboardLink(let link):
-                    presentAddOptions(files: [], link: link, onFinish: onFinish)
-                }
+        guard !isPresentingQueuedAdd else { return }
+        let pendingCount = pendingAdds.count
+        pendingAdds.removeAll { !isCurrentAddTarget($0.target) }
+        if pendingCount != pendingAdds.count { showChangedAddTarget() }
+        guard canDrainAdds, !pendingAdds.isEmpty else { return }
+        let (request, target) = pendingAdds.removeFirst()
+        runAdd(request, target: target, showOptions: showAddOptions || request.requiresConfirmation)
+    }
+
+    private func runAdd(_ request: AddRequest, target: ServerConfig, showOptions: Bool) {
+        isPresentingQueuedAdd = true
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            defer {
+                isPresentingQueuedAdd = false
+                drainPendingAdds()
+            }
+            if showOptions {
+                await addWithOptions(request, target: target)
             } else {
-                addWithoutOptions(request)
+                await addWithoutOptions(request, target: target)
             }
         }
+    }
+
+    private func isCurrentAddTarget(_ target: ServerConfig) -> Bool {
+        let active = refresh.activeServerConfig
+        return active.id == target.id && !active.requiresReconnect(from: target)
+    }
+
+    private func showChangedAddTarget() {
+        showToast("The selected server changed. Reopen Add Torrent to continue.")
+    }
+
+    private func addWithOptions(_ request: AddRequest, target: ServerConfig) async {
+        switch request {
+        case .files(let files):
+            if files.count == 1, let url = files.first {
+                await addWithFilePreview(url, target: target)
+                return
+            }
+            switch await presentAddOptions(files: files, link: nil, target: target) {
+            case .add(let options):
+                await addFromFiles(files, options: options, target: target)
+            case .chooseFiles(var defaults):
+                for (index, url) in files.enumerated() {
+                    guard isCurrentAddTarget(target) else { showChangedAddTarget(); break }
+                    switch await addWithFilePreview(url, target: target, defaults: defaults,
+                                                    progress: (index + 1, files.count)) {
+                    case .added(let destination):
+                        defaults.downloadDir = destination
+                    case .next:
+                        continue
+                    case .stop:
+                        return
+                    }
+                }
+            case .cancel:
+                return
+            }
+        case .link(let link), .clipboardLink(let link):
+            guard case .add(let options) = await presentAddOptions(files: [], link: link, target: target) else { return }
+            await performAdd(options: options, target: target)
+        }
+    }
+
+    @discardableResult
+    private func addWithFilePreview(_ url: URL, target: ServerConfig, defaults: AddOptions? = nil,
+                                    progress: (index: Int, count: Int)? = nil) async -> AddProgress {
+        let data: Data
+        let preview: TorrentMetainfo.Preview
+        do {
+            (data, preview) = try await Task.detached {
+                let data = try Self.readTorrentFile(url)
+                do {
+                    return (data, try TorrentMetainfo.preview(data))
+                } catch {
+                    throw AddFileError.malformed(url)
+                }
+            }.value
+        } catch {
+            guard isCurrentAddTarget(target) else { showChangedAddTarget(); return .stop }
+            await showAddMessage("Couldn’t Add Torrent", detail: error.localizedDescription, style: .warning)
+            return .next
+        }
+        let decision = await presentAddOptions(files: [url], link: nil, target: target,
+                                               preview: preview, defaults: defaults, progress: progress)
+        guard case .add(let options) = decision else { return .stop }
+        return await performAdd(data: data, sourceFileURL: url, options: options, target: target)
     }
 
     /// "Show options" off: add to the daemon's default folder, started, with the
     /// Settings default for the `.torrent` file — like the legacy app with
     /// `ShowAddTorrentWindow` unchecked.
-    private func addWithoutOptions(_ request: AddRequest) {
-        let dest = refresh.defaultDownloadDir ?? ""
+    private func addWithoutOptions(_ request: AddRequest, target: ServerConfig) async {
+        let dest = daemonAddDestination(for: target) ?? ""
         switch request {
         case .files(let urls):
-            addFromFiles(urls, downloadDir: dest, paused: false, method: removeTorrentFileMethod, confirm: true)
+            await addFromFiles(urls, options: AddOptions(downloadDir: dest, paused: false,
+                               removal: removeTorrentFileMethod), target: target)
         case .link(let link), .clipboardLink(let link):
-            performAdd(metainfo: nil, filename: link, downloadDir: dest, paused: false, confirm: true)
+            await performAdd(options: AddOptions(downloadDir: dest, paused: false, removal: .none, link: link),
+                             target: target)
         }
+    }
+
+    private func daemonAddDestination(for target: ServerConfig) -> String? {
+        guard refresh.resolvedServer?.id == target.id else { return nil }
+        return refresh.defaultDownloadDir
     }
 
     // MARK: - Options sheet
 
     /// One sheet shared by both routes: editable link field (link route only), a
-    /// destination folder prefilled from the daemon's default, and a "Start when
+    /// destination prefilled from the last confirmed add or the daemon default, and a "Start when
     /// added" checkbox. `link == nil` means the file route.
-    /// `onFinish` runs once the sheet is dismissed (either button) — or right
-    /// away if there's no window to show it on — so the queue can advance.
-    private func presentAddOptions(files: [URL], link: String?, onFinish: (() -> Void)? = nil) {
-        guard let window else { onFinish?(); return }
+    private func presentAddOptions(files: [URL], link: String?, target: ServerConfig,
+                                   preview: TorrentMetainfo.Preview? = nil,
+                                   defaults: AddOptions? = nil,
+                                   progress: (index: Int, count: Int)? = nil) async -> AddDecision {
+        guard isCurrentAddTarget(target) else { showChangedAddTarget(); return .cancel }
 
         let alert = NSAlert()
         if link != nil {
             alert.messageText = "Add Torrent Link"
+        } else if let progress {
+            alert.messageText = "Add Torrent (\(progress.index) of \(progress.count))"
         } else {
             alert.messageText = files.count == 1 ? "Add Torrent" : "Add \(files.count) Torrents"
         }
@@ -210,6 +346,7 @@ extension MainWindowController {
             let names = files.map(\.lastPathComponent).joined(separator: "\n")
             let label = makeLabel(names)
             label.textColor = .secondaryLabelColor
+            label.maximumNumberOfLines = 3
             label.widthAnchor.constraint(equalToConstant: 460).isActive = true
             stack.addArrangedSubview(label)
         }
@@ -218,9 +355,13 @@ extension MainWindowController {
         // Same folder history the Move dialog reads/writes (`RecentFolders`),
         // plus every folder a current torrent already lives in — so the list is
         // useful the first time, not just after using Add once.
-        let candidates = RecentFolders.candidates(extra: torrents.map(\.normalizedDownloadDir))
+        let remembered = addDestinationPreferences.folder(for: target.id)
+        let daemonDefault = daemonAddDestination(for: target)
+        let candidates = RecentFolders.candidates(
+            extra: torrents.map(\.normalizedDownloadDir) + [daemonDefault, remembered].compactMap { $0 }
+        )
         let destField = NSComboBox()
-        destField.stringValue = refresh.defaultDownloadDir ?? candidates.first ?? ""
+        destField.stringValue = defaults?.downloadDir ?? remembered ?? daemonDefault ?? ""
         destField.placeholderString = "Server download directory"
         destField.lineBreakMode = .byTruncatingHead
         destField.addItems(withObjectValues: candidates)
@@ -246,7 +387,7 @@ extension MainWindowController {
         freeSpaceUpdater.refresh()
 
         let startCheck = NSButton(checkboxWithTitle: "Start when added", target: nil, action: nil)
-        startCheck.state = .on
+        startCheck.state = defaults?.paused == true ? .off : .on
         stack.addArrangedSubview(startCheck)
 
         // Per-add override of the Settings default — only meaningful on the file
@@ -257,9 +398,23 @@ extension MainWindowController {
             stack.addArrangedSubview(makeLabel("Torrent file after adding:"))
             let popup = NSPopUpButton()
             popup.configure(for: TorrentFileRemoval.self)
-            popup.select(removeTorrentFileMethod)
+            popup.select(defaults?.removal ?? removeTorrentFileMethod)
             stack.addArrangedSubview(popup)
             removeMethodPopup = popup
+        }
+
+        var filePicker: AddTorrentFilesView?
+        switch preview {
+        case .available(let files):
+            let view = AddTorrentFilesView(files: files)
+            view.translatesAutoresizingMaskIntoConstraints = false
+            view.widthAnchor.constraint(equalToConstant: 460).isActive = true
+            stack.addArrangedSubview(view)
+            filePicker = view
+        case .unsupported:
+            stack.addArrangedSubview(makeLabel("File preview is unavailable. You can still add this torrent."))
+        case nil:
+            break
         }
 
         // Wrap in a sized container so the alert lays the accessory out correctly.
@@ -277,27 +432,32 @@ extension MainWindowController {
         container.frame = NSRect(x: 0, y: 0, width: 460, height: stack.fittingSize.height)
         alert.accessoryView = container
 
-        alert.addButton(withTitle: "Add")
+        let addButton = alert.addButton(withTitle: "Add")
         alert.addButton(withTitle: "Cancel")
+        if files.count > 1 { alert.addButton(withTitle: "Choose Files One Torrent at a Time…") }
+        addButton.isEnabled = filePicker?.selectedIndices.isEmpty != true
+        filePicker?.onSelectionChange = { [weak addButton] hasSelection in addButton?.isEnabled = hasSelection }
         alert.window.initialFirstResponder = linkField ?? destField
 
-        alert.beginSheetModal(for: window) { [weak self] response in
-            defer { onFinish?(); withExtendedLifetime(freeSpaceUpdater) {} }
-            destField.validateEditing()
-            guard response == .alertFirstButtonReturn else { return }
-            let dest = destField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
-            let paused = startCheck.state != .on
-            if linkField != nil {
-                let text = (linkField?.stringValue ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-                guard !text.isEmpty else { return }
-                self?.performAdd(metainfo: nil, filename: text, downloadDir: dest, paused: paused)
-            } else {
-                // Snapshot the removal choice at confirm time so changing the
-                // popup mid-add can't retarget an in-flight deletion.
-                let method = removeMethodPopup?.selectedCase(default: TorrentFileRemoval.none) ?? .none
-                self?.addFromFiles(files, downloadDir: dest, paused: paused, method: method)
-            }
+        let response = await respondToAddAlert(alert)
+        withExtendedLifetime(freeSpaceUpdater) {}
+        guard response == .alertFirstButtonReturn || response == .alertThirdButtonReturn else { return .cancel }
+        guard isCurrentAddTarget(target) else { showChangedAddTarget(); return .cancel }
+        guard filePicker?.selectedIndices.isEmpty != true else { return .cancel }
+
+        destField.validateEditing()
+        let dest = destField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        var options = AddOptions(downloadDir: dest, paused: startCheck.state != .on,
+                                 removal: removeMethodPopup?.selectedCase(default: TorrentFileRemoval.none) ?? .none)
+        if response == .alertThirdButtonReturn { return .chooseFiles(options) }
+        if let linkField {
+            let text = linkField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !text.isEmpty else { return .cancel }
+            options.link = text
         }
+        options.fileSelection = filePicker?.selectionForRPC
+        options.wasConfirmed = true
+        return .add(options)
     }
 
     private func makeLabel(_ text: String) -> NSTextField {
@@ -309,73 +469,88 @@ extension MainWindowController {
 
     // MARK: - Performing the add
 
-    private func addFromFiles(_ files: [URL], downloadDir: String, paused: Bool,
-                              method: TorrentFileRemoval, confirm: Bool = false) {
-        Task { @MainActor in
-            for url in files {
-                do {
-                    let base64 = try await Task.detached {
-                        try Data(contentsOf: url).base64EncodedString()
-                    }.value
-                    performAdd(metainfo: base64, filename: nil, downloadDir: downloadDir, paused: paused,
-                               sourceFileURL: url, method: method, confirm: confirm)
-                } catch {
-                    showError(TransmissionError.connectionFailed("Could not read \(url.lastPathComponent)."))
-                }
-            }
-        }
+    private nonisolated static func readTorrentFile(_ url: URL) throws -> Data {
+        do { return try Data(contentsOf: url) }
+        catch { throw AddFileError.unreadable(url) }
     }
 
-    /// `confirm` shows a brief "Added …" toast — for adds made without the
-    /// options sheet, which otherwise give no sign anything happened.
-    private func performAdd(metainfo: String?, filename: String?, downloadDir: String, paused: Bool,
-                            sourceFileURL: URL? = nil, method: TorrentFileRemoval = .none,
-                            confirm: Bool = false) {
-        guard let client = refresh.activeClient else {
-            showError(TransmissionError.connectionFailed(
-                "Not connected to \(refresh.currentServerName), so the torrent wasn't added."))
-            return
-        }
-        Task { @MainActor in
+    private func addFromFiles(_ files: [URL], options: AddOptions, target: ServerConfig) async {
+        for url in files {
+            guard isCurrentAddTarget(target) else { showChangedAddTarget(); return }
             do {
-                let outcome = try await client.addTorrent(
-                    metainfoBase64: metainfo, filename: filename,
-                    downloadDir: downloadDir, paused: paused)
-                RecentFolders.record(downloadDir)
-                refresh.refreshNow()
-                if outcome.duplicate {
-                    self.showDuplicate(name: outcome.name)
-                } else if confirm {
-                    self.showToast("Added “\(outcome.name)”")
-                }
-                // The daemon accepted it (a duplicate counts as success) — honor
-                // the removal choice captured when the dialog was confirmed.
-                if method != .none, let sourceFileURL {
-                    do {
-                        _ = try await Task.detached {
-                            try removeTorrentFile(at: sourceFileURL, method: method)
-                        }.value
-                    } catch {
-                        // The torrent was already added — this is a distinct
-                        // failure from an add failure, so don't imply retrying
-                        // the add would help.
-                        self.showError(error, title: "Torrent added, but couldn't remove file")
-                    }
-                }
+                let data = try await Task.detached { try Self.readTorrentFile(url) }.value
+                if case .stop = await performAdd(data: data, sourceFileURL: url, options: options,
+                                                 target: target) { return }
             } catch {
-                self.showError(error)
+                guard isCurrentAddTarget(target) else { showChangedAddTarget(); return }
+                await showAddMessage("Couldn’t Add Torrent", detail: error.localizedDescription, style: .warning)
             }
         }
     }
 
-    private func showDuplicate(name: String) {
-        guard let window else { return }
+    @discardableResult
+    private func performAdd(data: Data? = nil, sourceFileURL: URL? = nil, options: AddOptions,
+                            target: ServerConfig) async -> AddProgress {
+        let metainfo = await Task.detached { data?.base64EncodedString() }.value
+        guard isCurrentAddTarget(target) else { showChangedAddTarget(); return .stop }
+        guard case .connected = refresh.state, let client = refresh.activeClient, refresh.resolvedServer?.id == target.id else {
+            await showAddMessage("Couldn’t Add Torrent",
+                                 detail: "Not connected to \(refresh.currentServerName), so the torrent wasn't added.",
+                                 style: .warning)
+            return .stop
+        }
+        let destination = options.downloadDir.isEmpty ? daemonAddDestination(for: target) ?? "" : options.downloadDir
+        do {
+            let outcome = try await client.addTorrent(
+                metainfoBase64: metainfo, filename: options.link,
+                downloadDir: options.downloadDir, paused: options.paused,
+                wantedFileIndices: options.fileSelection?.wanted,
+                unwantedFileIndices: options.fileSelection?.unwanted)
+            RecentFolders.record(options.downloadDir)
+            if isCurrentAddTarget(target) { refresh.refreshNow() }
+            if outcome.duplicate {
+                await showAddMessage("Already Added", detail: "“\(outcome.name)” is already in Transmission.",
+                                     style: .informational)
+            } else if options.wasConfirmed {
+                addDestinationPreferences.record(destination, for: target.id)
+            } else {
+                showToast("Added “\(outcome.name)”")
+            }
+            // The daemon accepted the torrent. Check that the local path still
+            // contains the file the user confirmed before applying removal.
+            if options.removal != .none, let sourceFileURL, let data {
+                let method = options.removal
+                do {
+                    _ = try await Task.detached {
+                        guard try Self.readTorrentFile(sourceFileURL) == data else { throw AddFileError.replaced(sourceFileURL) }
+                        return try removeTorrentFile(at: sourceFileURL, method: method)
+                    }.value
+                } catch {
+                    await showAddMessage("Torrent added, but couldn't remove file",
+                                         detail: error.localizedDescription, style: .warning)
+                }
+            }
+            return outcome.duplicate ? .next : .added(destination)
+        } catch {
+            await showAddMessage("Couldn’t Add Torrent", detail: error.localizedDescription, style: .warning)
+            return .next
+        }
+    }
+
+    private func showAddMessage(_ title: String, detail: String, style: NSAlert.Style) async {
         let alert = NSAlert()
-        alert.alertStyle = .informational
-        alert.messageText = "Already Added"
-        alert.informativeText = "“\(name)” is already in Transmission."
+        alert.alertStyle = style
+        alert.messageText = title
+        alert.informativeText = detail
         alert.addButton(withTitle: "OK")
-        alert.beginSheetModal(for: window)
+        _ = await respondToAddAlert(alert)
+    }
+
+    private func respondToAddAlert(_ alert: NSAlert) async -> NSApplication.ModalResponse {
+        guard let window else { return .cancel }
+        return await withCheckedContinuation { continuation in
+            alert.beginSheetModal(for: window) { continuation.resume(returning: $0) }
+        }
     }
 }
 
