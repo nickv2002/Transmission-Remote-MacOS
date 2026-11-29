@@ -14,6 +14,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                                                action: #selector(toggleToolbarLabels(_:)), keyEquivalent: "")
     /// The one Settings window (General + per-server settings), created lazily on first open.
     private var settingsController: SettingsWindowController?
+    private var statisticsController: ServerStatisticsWindowController?
     /// The live app config (servers + poll interval), kept in sync with the
     /// preferences store and the Settings window.
     private var config = AppConfig.default
@@ -80,8 +81,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         controller.onServerSettings = { [weak self] in self?.showServerSettings(nil) }
         controller.onEditPresets = { [weak self] in self?.openSettings(.activeServer(.speed), focusPresets: true) }
         controller.onSessionObserved = { [weak self] info in
-            guard let self, let settings = settingsController, settings.window?.isVisible == true else { return }
+            guard let self else { return }
+            statisticsController?.synchronizeConnection()
+            guard let settings = settingsController, settings.window?.isVisible == true else { return }
             settings.sessionObserved(info, serverID: windowController?.refresh.activeServerConfig.id)
+        }
+        controller.onConnectionStateChanged = { [weak self] in
+            self?.statisticsController?.synchronizeConnection()
         }
         controller.showWindow(nil)
         rebuildServerMenu()
@@ -138,6 +144,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// explicitly here (paired with `setFrameUsingName` restore on launch).
     func applicationWillTerminate(_ notification: Notification) {
         windowController?.window?.saveFrame(usingName: "MainWindow")
+    }
+
+    func applicationDidHide(_ notification: Notification) {
+        statisticsController?.synchronizeConnection()
+    }
+
+    func applicationDidUnhide(_ notification: Notification) {
+        statisticsController?.synchronizeConnection()
     }
 
     /// Clicked `magnet:` links, and Dock drop / "Open With" of `.torrent` files.
@@ -579,6 +593,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                                               action: #selector(refreshNow(_:)), keyEquivalent: "r")
         refreshItem.target = self
         refreshItem.isEnabled = true
+        let statisticsItem = serverMenu.addItem(withTitle: "Statistics…",
+                                                action: #selector(showServerStatistics(_:)), keyEquivalent: "")
+        statisticsItem.target = self
+        statisticsItem.isEnabled = true
         serverMenu.addItem(.separator())
         let speedItem = serverMenu.addItem(withTitle: "Speed Limits", action: nil, keyEquivalent: "")
         speedItem.tag = Self.speedMenuItemTag
@@ -631,6 +649,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc private func refreshNow(_ sender: Any?) {
         windowController?.refresh.refreshNow()
+    }
+
+    @objc private func showServerStatistics(_ sender: Any?) {
+        guard let refresh = windowController?.refresh else { return }
+        if statisticsController == nil {
+            statisticsController = ServerStatisticsWindowController(refresh: refresh)
+        }
+        statisticsController?.showWindow(sender)
     }
 
     @objc private func selectServer(_ sender: NSMenuItem) {

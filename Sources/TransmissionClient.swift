@@ -155,6 +155,14 @@ actor TransmissionClient: ServerOptionsService, TorrentPropertiesService {
         return info
     }
 
+    func fetchServerStatistics() async throws -> ServerStatistics {
+        let response: RPCResponse<ServerStatistics> = try await send(method: "session-stats", arguments: [:])
+        guard let statistics = response.arguments else {
+            throw TransmissionError.decodingFailed("missing server statistics")
+        }
+        return statistics
+    }
+
     func fetchServerOptions() async throws -> ServerOptionsSnapshot {
         let response: RPCResponse<ServerOptionsSnapshot> = try await send(method: "session-get", arguments: [:])
         guard let options = response.arguments else {

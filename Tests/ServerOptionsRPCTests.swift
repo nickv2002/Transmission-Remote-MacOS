@@ -73,6 +73,49 @@ struct ServerOptionsRPCTests {
         #expect(request.value(forHTTPHeaderField: "Authorization") == "Basic dGVzdDp0ZXN0")
     }
 
+    @Test func statisticsUsesSessionStatsAndKeepsBothPeriodsDistinct() async throws {
+        let c = try client([.init(body: """
+            {"result":"success","arguments":{
+                "current-stats":{"downloadedBytes":0,"uploadedBytes":30,"filesAdded":4,"secondsActive":90},
+                "cumulative-stats":{"downloadedBytes":7700000000,"uploadedBytes":9400000000,"filesAdded":8,"secondsActive":90000}
+            }}
+            """)])
+        let statistics = try await c.fetchServerStatistics()
+        #expect(statistics.current?.downloadedBytes == 0)
+        #expect(statistics.current?.uploadedBytes == 30)
+        #expect(statistics.current?.filesAdded == 4)
+        #expect(statistics.current?.secondsActive == 90)
+        #expect(statistics.cumulative?.downloadedBytes == 7_700_000_000)
+        #expect(statistics.cumulative?.uploadedBytes == 9_400_000_000)
+        #expect(statistics.cumulative?.filesAdded == 8)
+        #expect(statistics.cumulative?.secondsActive == 90_000)
+        let request = try body(#require(OptionsURLProtocol.requests.first))
+        #expect(request["method"] as? String == "session-stats")
+        #expect((request["arguments"] as? [String: Any])?.isEmpty == true)
+    }
+
+    @Test func statisticsKeepsMissingCountersAndPeriodsUnavailable() async throws {
+        let c = try client([.init(body: """
+            {"result":"success","arguments":{"current-stats":{"filesAdded":0}}}
+            """)])
+        let statistics = try await c.fetchServerStatistics()
+        #expect(statistics.current?.filesAdded == 0)
+        #expect(statistics.current?.downloadedBytes == nil)
+        #expect(statistics.current?.uploadedBytes == nil)
+        #expect(statistics.current?.secondsActive == nil)
+        #expect(statistics.cumulative == nil)
+    }
+
+    @Test func statisticsSurfacesAnRPCError() async throws {
+        let c = try client([.init(body: #"{"result":"method name not recognized"}"#)])
+        do {
+            _ = try await c.fetchServerStatistics()
+            Issue.record("Expected the server's RPC failure")
+        } catch TransmissionError.rpcError(let message) {
+            #expect(message == "method name not recognized")
+        }
+    }
+
     @Test func saveSendsOnlyTypedEditsAndDoesNotToggleTurtleMode() async throws {
         let c = try client([.init()])
         try await c.setServerOptions([.down: .int(250), .ratio: .decimal(2.5), .incompleteEnabled: .bool(false)])

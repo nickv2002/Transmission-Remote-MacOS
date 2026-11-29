@@ -1,0 +1,198 @@
+import AppKit
+
+@MainActor
+final class ServerStatisticsWindowController: NSWindowController, NSWindowDelegate {
+    private enum Metric: String, CaseIterable {
+        case downloaded = "Downloaded"
+        case uploaded = "Uploaded"
+        case filesAdded = "Files Added"
+        case activeTime = "Active Time"
+
+        func display(_ totals: ServerStatistics.Totals?) -> String {
+            let value: String?
+            switch self {
+            case .downloaded: value = totals?.downloadedBytes.map(Formatters.size)
+            case .uploaded: value = totals?.uploadedBytes.map(Formatters.size)
+            case .filesAdded: value = totals?.filesAdded?.formatted()
+            case .activeTime: value = totals?.secondsActive.map(Formatters.duration)
+            }
+            return value ?? "—"
+        }
+    }
+
+    private let refresh: RefreshController
+    private let status = NSTextField(wrappingLabelWithString: "")
+    private var values: [(current: NSTextField, cumulative: NSTextField)] = []
+    private var profileID: UUID?
+    private var client: TransmissionClient?
+    private var pollTask: Task<Void, Never>?
+
+    init(refresh: RefreshController) {
+        self.refresh = refresh
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 508, height: 230),
+            styleMask: [.titled, .closable, .miniaturizable],
+            backing: .buffered,
+            defer: false
+        )
+        window.title = "Statistics"
+        window.isReleasedWhenClosed = false
+        super.init(window: window)
+        window.delegate = self
+        window.contentView = makeContent()
+        window.center()
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    override func showWindow(_ sender: Any?) {
+        if window?.isMiniaturized == true { window?.deminiaturize(sender) }
+        super.showWindow(sender)
+        synchronizeConnection()
+    }
+
+    func windowWillClose(_ notification: Notification) { stopPolling() }
+    func windowWillMiniaturize(_ notification: Notification) { stopPolling() }
+    func windowDidDeminiaturize(_ notification: Notification) { synchronizeConnection() }
+
+    private var canPoll: Bool {
+        window?.isVisible == true && window?.isMiniaturized == false && !NSApp.isHidden
+    }
+
+    private func client(for id: UUID) -> TransmissionClient? {
+        guard case .connected = refresh.state, refresh.activeServerConfig.id == id,
+              refresh.resolvedServer?.id == id else { return nil }
+        return refresh.activeClient
+    }
+
+    /// Called as soon as the active connection changes, including when a
+    /// profile switch clears the cached session before the new handshake.
+    func synchronizeConnection() {
+        guard canPoll else { stopPolling(); return }
+        let profile = refresh.activeServerConfig
+        let activeClient = client(for: profile.id)
+        window?.title = profile.name.isEmpty ? "Statistics" : "Statistics — \(profile.name)"
+        guard profileID != profile.id || client !== activeClient else {
+            if activeClient == nil { renderDisconnectedStatus() }
+            return
+        }
+        stopPolling()
+        profileID = profile.id
+        client = activeClient
+        render(nil)
+        guard let activeClient else {
+            renderDisconnectedStatus()
+            return
+        }
+        status.stringValue = "Loading statistics…"
+        let id = profile.id
+        pollTask = Task { [weak self] in
+            while await self?.poll(client: activeClient, profileID: id) == true {
+                do {
+                    try await Task.sleep(for: .seconds(4))
+                } catch {
+                    return
+                }
+            }
+        }
+    }
+
+    private func stopPolling() {
+        pollTask?.cancel()
+        pollTask = nil
+        profileID = nil
+        client = nil
+    }
+
+    private func renderDisconnectedStatus() {
+        if case .failed(let message) = refresh.state {
+            status.stringValue = "Couldn’t load statistics.\n\(message)"
+        } else {
+            status.stringValue = "Connect to the server to see its statistics."
+        }
+    }
+
+    private func poll(client: TransmissionClient, profileID: UUID) async -> Bool {
+        guard requestIsCurrent(client: client, profileID: profileID) else { return false }
+        let result: Result<ServerStatistics, Error>
+        do {
+            result = .success(try await client.fetchServerStatistics())
+        } catch {
+            result = .failure(error)
+        }
+        guard requestIsCurrent(client: client, profileID: profileID) else { return false }
+        switch result {
+        case .success(let statistics):
+            render(statistics)
+            status.stringValue = ""
+        case .failure(let error):
+            render(nil)
+            let detail: String
+            switch error as? TransmissionError {
+            case .rpcError: detail = "The server returned an RPC error."
+            case .decodingFailed: detail = "The server returned an unreadable response."
+            default: detail = error.localizedDescription
+            }
+            status.stringValue = "Couldn’t load statistics.\n\(detail)"
+        }
+        return true
+    }
+
+    private func requestIsCurrent(client: TransmissionClient, profileID: UUID) -> Bool {
+        guard !Task.isCancelled else { return false }
+        guard canPoll, self.client(for: profileID) === client else {
+            synchronizeConnection()
+            return false
+        }
+        return true
+    }
+
+    private func render(_ statistics: ServerStatistics?) {
+        for (metric, labels) in zip(Metric.allCases, values) {
+            labels.current.stringValue = metric.display(statistics?.current)
+            labels.cumulative.stringValue = metric.display(statistics?.cumulative)
+        }
+    }
+
+    private func makeContent() -> NSView {
+        let content = NSView()
+        let currentHeading = "Current Session"
+        let cumulativeHeading = "All Time"
+        var rows: [[NSView]] = [["Statistic", currentHeading, cumulativeHeading].map { title in
+            let label = NSTextField(labelWithString: title)
+            label.font = .systemFont(ofSize: NSFont.systemFontSize, weight: .semibold)
+            return label
+        }]
+        for metric in Metric.allCases {
+            let current = NSTextField(labelWithString: "—")
+            let cumulative = NSTextField(labelWithString: "—")
+            current.setAccessibilityLabel("\(currentHeading), \(metric.rawValue)")
+            cumulative.setAccessibilityLabel("\(cumulativeHeading), \(metric.rawValue)")
+            values.append((current, cumulative))
+            rows.append([NSTextField(labelWithString: metric.rawValue), current, cumulative])
+        }
+        let grid = NSGridView(views: rows)
+        grid.columnSpacing = 16
+        grid.rowSpacing = 10
+        for index in 0..<3 {
+            let column = grid.column(at: index)
+            column.width = index == 0 ? 128 : 150
+            column.xPlacement = index == 0 ? .leading : .trailing
+        }
+        grid.translatesAutoresizingMaskIntoConstraints = false
+        status.translatesAutoresizingMaskIntoConstraints = false
+        status.textColor = .secondaryLabelColor
+        status.maximumNumberOfLines = 3
+        content.addSubview(grid)
+        content.addSubview(status)
+        NSLayoutConstraint.activate([
+            grid.topAnchor.constraint(equalTo: content.topAnchor, constant: 22),
+            grid.centerXAnchor.constraint(equalTo: content.centerXAnchor),
+            status.topAnchor.constraint(equalTo: grid.bottomAnchor, constant: 20),
+            status.leadingAnchor.constraint(equalTo: grid.leadingAnchor),
+            status.trailingAnchor.constraint(equalTo: grid.trailingAnchor)
+        ])
+        return content
+    }
+}

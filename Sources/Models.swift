@@ -748,6 +748,25 @@ struct SessionInfo: Codable, Sendable {
     var effectiveLimits: SpeedLimits { isTurtleOn ? turtleLimits : normalLimits }
 }
 
+/// Server-wide counters returned by `session-stats`. Older or partial responses
+/// can omit individual counters or either period.
+struct ServerStatistics: Decodable, Equatable, Sendable {
+    struct Totals: Decodable, Equatable, Sendable {
+        let downloadedBytes: Int64?
+        let uploadedBytes: Int64?
+        let filesAdded: Int?
+        let secondsActive: Int?
+    }
+
+    let current: Totals?
+    let cumulative: Totals?
+
+    private enum CodingKeys: String, CodingKey {
+        case current = "current-stats"
+        case cumulative = "cumulative-stats"
+    }
+}
+
 /// Rolling window of whole-server (down, up) byte/s samples for the status-bar
 /// sparkline. Fed once per poll; cleared on a server switch.
 struct RateHistory: Equatable, Sendable {

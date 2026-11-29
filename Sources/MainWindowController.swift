@@ -87,6 +87,7 @@ final class MainWindowController: NSWindowController {
     var onServerSettings: (() -> Void)?
     /// Every new `session-get` for the active server (Settings follows speed limits).
     var onSessionObserved: ((SessionInfo?) -> Void)?
+    var onConnectionStateChanged: (() -> Void)?
 
     /// Full sorted model — every torrent from the server.
     var torrents: [Torrent] = []
@@ -684,6 +685,7 @@ final class MainWindowController: NSWindowController {
             self?.resetPropertiesForInactiveServer()
             self?.updateStatusBar(state: state)
             self?.drainPendingAdds()
+            self?.onConnectionStateChanged?()
         }
         refresh.onAccessSignInRequired = { [weak self] reason in
             self?.accessSignInRequiredChanged(reason)
