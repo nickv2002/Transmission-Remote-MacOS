@@ -107,6 +107,8 @@ struct Torrent: Codable, Sendable, Identifiable, Equatable {
     let peersGettingFromUs: Int
     let addedDate: Double
     let hashString: String
+    /// Nil when this poll omitted labels or the daemon does not expose them.
+    let labels: [TorrentLabel]?
     let queuePosition: Int
     let bandwidthPriorityRaw: Int
     let trackers: [TrackerInfo]
@@ -144,6 +146,7 @@ struct Torrent: Codable, Sendable, Identifiable, Equatable {
         case peersGettingFromUs
         case addedDate
         case hashString
+        case labels
         case queuePosition
         case bandwidthPriorityRaw = "bandwidthPriority"
         case trackers
@@ -185,6 +188,7 @@ struct Torrent: Codable, Sendable, Identifiable, Equatable {
         errorString = try c.decodeIfPresent(String.self, forKey: .errorString) ?? ""
         addedDate = try c.decodeIfPresent(Double.self, forKey: .addedDate) ?? 0
         hashString = try c.decodeIfPresent(String.self, forKey: .hashString) ?? ""
+        labels = try? c.decode([TorrentLabel].self, forKey: .labels)
         queuePosition = try c.decodeIfPresent(Int.self, forKey: .queuePosition) ?? 0
         bandwidthPriorityRaw = try c.decodeIfPresent(Int.self, forKey: .bandwidthPriorityRaw) ?? 0
         errorCode = try c.decodeIfPresent(Int.self, forKey: .errorCode) ?? 0
@@ -409,6 +413,8 @@ struct Torrent: Codable, Sendable, Identifiable, Equatable {
         /// Seeding Time and Last Activity are independent of the heavier Info group.
         static let seedingTime = FieldGroups(rawValue: 1 << 6)
         static let lastActivity = FieldGroups(rawValue: 1 << 7)
+        /// Labels are requested only when the sidebar asks for them.
+        static let labels = FieldGroups(rawValue: 1 << 8)
         static let all: FieldGroups = [.seedsAndPeers, .uploaded, .ratioLimit, .added, .info, .completed,
                                        .seedingTime, .lastActivity]
     }
@@ -432,6 +438,7 @@ struct Torrent: Codable, Sendable, Identifiable, Equatable {
         case .completed: return ["doneDate"]
         case .seedingTime: return ["secondsSeeding"]
         case .lastActivity: return ["activityDate"]
+        case .labels: return ["labels"]
         case .info: return ["peersConnected", "peersSendingToUs", "peersGettingFromUs", "addedDate",
                             "comment", "doneDate", "activityDate", "downloadedEver", "uploadedEver"]
         default: return []
@@ -442,15 +449,15 @@ struct Torrent: Codable, Sendable, Identifiable, Equatable {
     /// from these cheap scalars when their columns or sort keys need them.
     static func fields(for groups: FieldGroups, firstFetch: Bool = false) -> [String] {
         let base = firstFetch ? firstFetchFields : baseFields
-        let candidates: [FieldGroups] = firstFetch ? [.seedingTime, .lastActivity]
-            : [.seedsAndPeers, .uploaded, .ratioLimit, .added, .info, .completed, .seedingTime, .lastActivity]
+        let candidates: [FieldGroups] = firstFetch ? [.seedingTime, .lastActivity, .labels]
+            : [.seedsAndPeers, .uploaded, .ratioLimit, .added, .info, .completed, .seedingTime, .lastActivity, .labels]
         let all = base + candidates.filter { groups.contains($0) }
             .flatMap(groupFields)
         var seen = Set<String>()
         return all.filter { seen.insert($0).inserted }
     }
 
-    /// Every field the UI can read.
+    /// Default fields, excluding opt-in labels.
     static let requestedFields = fields(for: .all)
 
     /// A slimmer field set for the very first poll after a fresh connect, so the
@@ -761,6 +768,7 @@ struct SessionInfo: Codable, Sendable {
     var isTurtleOn: Bool { altSpeedEnabled ?? false }
 
     var supportsTrackerList: Bool { TrackerListText.isSupported(rpcVersion: rpcVersion) }
+    var supportsLabels: Bool { (rpcVersion ?? 0) >= 16 }
 
     /// The regular (non-turtle) limits; nil = unlimited.
     var normalLimits: SpeedLimits {

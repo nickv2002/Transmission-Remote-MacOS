@@ -97,7 +97,7 @@ final class RedirectRefuser: NSObject, URLSessionTaskDelegate, Sendable {
 
 /// Talks to a single Transmission daemon over JSON-RPC. Handles HTTP Basic auth
 /// and the CSRF `X-Transmission-Session-Id` 409 dance (see `rpc.pas`).
-actor TransmissionClient: ServerOptionsService, TorrentPropertiesService {
+actor TransmissionClient: ServerOptionsService, TorrentPropertiesService, TorrentLabelService {
     private let endpoint: URL
     private let authHeader: String?
     private let session: URLSession
@@ -253,6 +253,22 @@ actor TransmissionClient: ServerOptionsService, TorrentPropertiesService {
         var payload = Dictionary(uniqueKeysWithValues: arguments.map { ($0.key.rawValue, $0.value.jsonValue) })
         payload["ids"] = hashes
         try await sendIgnoringResult(method: "torrent-set", arguments: payload)
+    }
+
+    func fetchTorrentLabels(hashes: [String]) async throws -> [TorrentLabelEntry] {
+        guard !hashes.isEmpty else { return [] }
+        struct Result: Decodable { let torrents: [TorrentLabelEntry] }
+        let response: RPCResponse<Result> = try await send(
+            method: "torrent-get", arguments: ["ids": hashes, "fields": ["hashString", "labels"]])
+        guard let torrents = response.arguments?.torrents else {
+            throw TransmissionError.decodingFailed("missing torrent labels")
+        }
+        return torrents
+    }
+
+    func setTorrentLabels(_ labels: [TorrentLabel], hashes: [String]) async throws {
+        guard !hashes.isEmpty, hashes.allSatisfy({ !$0.isEmpty }) else { throw TorrentLabelEditError.selectionChanged }
+        try await sendIgnoringResult(method: "torrent-set", arguments: ["ids": hashes, "labels": labels.map(\.name)])
     }
 
     /// Sets (or clears, with nil) the regular speed limit for one direction in

@@ -39,6 +39,11 @@ final class MainWindowController: NSWindowController {
     let sidebar = SidebarController()
     /// The active sidebar filter applied before the search filter.
     private var activeFilter: SidebarFilter = .all
+    private var labelSelectionHashes: Set<String> = []
+    private(set) var labelSelectionRevision = UUID()
+    private(set) var labelWindowRevision = UUID()
+    var isEditingLabels = false
+    private var labelOperationStatus: String?
 
     /// Files currently shown in the Files tab, and which torrent they belong to.
     var files: [TorrentFile] = []
@@ -346,7 +351,9 @@ final class MainWindowController: NSWindowController {
 
     /// Apply a freshly reloaded config without rebuilding the window.
     func applyConfig(_ config: AppConfig) {
+        let previousServer = refresh.activeServerConfig.id
         refresh.updateConfig(config)
+        if previousServer != refresh.activeServerConfig.id { clearTorrentListForServerChange() }
         removeTorrentFileMethod = config.removeTorrentFileMethod
         showAddOptions = config.showAddOptions
         if filesFoldersFirst != config.filesFoldersFirst {
@@ -375,15 +382,27 @@ final class MainWindowController: NSWindowController {
     /// "Connecting…" state; the existing connecting flow repaints once connected.
     func selectServer(_ name: String) {
         guard name != refresh.currentServerName else { return }
+        let previousServer = refresh.activeServerConfig.id
         refresh.selectServer(named: name)
+        guard refresh.activeServerConfig.id != previousServer else { return }
+        clearTorrentListForServerChange()
+        updateServerPopup()
+        updateSpeedLimitsItem()
+    }
+
+    private func clearTorrentListForServerChange() {
+        labelOperationStatus = nil
         torrents = []
         sidebar.update(with: torrents)   // drop the old server's counts too
         rebuildDisplayed()
-        tableView.reloadData()
+        reloadTorrentRows(restoring: [])
         updateDetail()
         updateStatusBar(state: refresh.state)
-        updateServerPopup()
-        updateSpeedLimitsItem()
+    }
+
+    func toggleSidebarLabels() {
+        sidebar.setShowsLabels(!sidebar.showsLabels)
+        applyFieldGroups()
     }
 
     // MARK: - Layout
@@ -759,6 +778,7 @@ final class MainWindowController: NSWindowController {
         } else {
             reloadTorrentRows(restoring: selectedIds)
         }
+        updateLabelSelectionRevision()
         updateDetail()
         loadFilesIfNeeded()
         loadTrackersIfNeeded()
@@ -815,7 +835,15 @@ final class MainWindowController: NSWindowController {
         tableView.reloadData()
         restoreSelection(ids)
         restoringTorrentRows = false
+        updateLabelSelectionRevision()
         loadTrackersIfNeeded()
+    }
+
+    private func updateLabelSelectionRevision() {
+        let hashes = Set(selectedTorrents.map(\.hashString))
+        guard hashes != labelSelectionHashes else { return }
+        labelSelectionHashes = hashes
+        labelSelectionRevision = UUID()
     }
 
     /// Apply a sidebar filter selection and re-render the list.
@@ -853,6 +881,11 @@ final class MainWindowController: NSWindowController {
         updateDetail()
         updateStatusBar(state: refresh.state)
         window?.toolbar?.validateVisibleItems()
+    }
+
+    func setLabelOperationStatus(_ status: String?) {
+        labelOperationStatus = status
+        updateStatusBar(state: refresh.state)
     }
 
     private func updateStatusBar(state: RefreshController.State) {
@@ -903,7 +936,7 @@ final class MainWindowController: NSWindowController {
             errored > 0 ? "Err \(errored)" : nil,
         ].compactMap { $0 }.joined(separator: " · ")
 
-        var parts = [count]
+        var parts = [labelOperationStatus, count].compactMap { $0 }
         if !breakdown.isEmpty { parts.append(breakdown) }
         if !rates.isEmpty { parts.append(rates) }
         if let free = refresh.freeSpace, free >= 0 {
@@ -986,6 +1019,7 @@ final class MainWindowController: NSWindowController {
             }
         }
         if detailTabView.selectedTabViewItem?.identifier as? String == "info" { groups.insert(.info) }
+        if sidebar.showsLabels { groups.insert(.labels) }
         return groups
     }
 
@@ -1166,13 +1200,18 @@ final class MainWindowController: NSWindowController {
     private func observeWindow() {
         let nc = NotificationCenter.default
         nc.addObserver(self, selector: #selector(windowHidden), name: NSWindow.didMiniaturizeNotification, object: window)
-        nc.addObserver(self, selector: #selector(windowHidden), name: NSWindow.willCloseNotification, object: window)
+        nc.addObserver(self, selector: #selector(mainWindowClosing), name: NSWindow.willCloseNotification, object: window)
         nc.addObserver(self, selector: #selector(updatePollingVisibility), name: NSWindow.didDeminiaturizeNotification, object: window)
         nc.addObserver(self, selector: #selector(updatePollingVisibility), name: NSWindow.didBecomeKeyNotification, object: window)
         nc.addObserver(self, selector: #selector(appBecameActive), name: NSApplication.didBecomeActiveNotification, object: nil)
     }
 
     @objc private func windowHidden() { refresh.setPaused(true) }
+
+    @objc private func mainWindowClosing() {
+        labelWindowRevision = UUID()
+        windowHidden()
+    }
 
     @objc func updatePollingVisibility() {
         let paused = NSApp.isHidden || window?.isVisible != true || window?.isMiniaturized == true
@@ -1227,7 +1266,10 @@ extension MainWindowController: NSTableViewDataSource, NSTableViewDelegate {
         updateFreeSpaceTarget()
         updateStatusBar(state: refresh.state)
         loadFilesIfNeeded()
-        if !restoringTorrentRows { loadTrackersIfNeeded() }
+        if !restoringTorrentRows {
+            updateLabelSelectionRevision()
+            loadTrackersIfNeeded()
+        }
         loadPeersIfNeeded()
         loadPropertiesIfNeeded()
         loadPiecesIfNeeded()

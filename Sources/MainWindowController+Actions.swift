@@ -281,6 +281,7 @@ extension MainWindowController: NSToolbarDelegate, NSToolbarItemValidation, NSMe
         priorityItem.submenu = priorityMenu
 
         menu.addItem(withTitle: "Bandwidth Group…", action: #selector(assignBandwidthGroupSelected(_:)), keyEquivalent: "")
+        Self.addLabelMenuItems(to: menu)
 
         menu.addItem(.separator())
         menu.addItem(withTitle: "Reveal in Finder", action: #selector(revealInFinderSelected(_:)), keyEquivalent: "r")
@@ -331,6 +332,9 @@ extension MainWindowController: NSToolbarDelegate, NSToolbarItemValidation, NSMe
     }
 
     func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
+        if menuItem.action == #selector(addLabelSelected(_:)) || menuItem.action == #selector(removeLabelSelected(_:)) {
+            return canEditLabels(from: menuItem)
+        }
         // Reflect the active search mode as a checkmark in the search-field menu.
         if menuItem.action == #selector(searchModeChanged(_:)) {
             menuItem.state = (menuItem.tag == searchMode.rawValue) ? .on : .off

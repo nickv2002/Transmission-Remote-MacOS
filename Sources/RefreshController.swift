@@ -235,7 +235,7 @@ final class RefreshController {
         guard let client else { return "Not connected." }
         do {
             try await action(client)
-            if let fresh = try? await client.fetchSession() {
+            if let fresh = try? await client.fetchSession(), self.client === client {
                 session = fresh
                 onSessionChanged?()
             }
@@ -480,7 +480,8 @@ final class RefreshController {
         // columns or tab are on screen.
         let firstFetch = !hasFetchedTorrentsOnce
         let checkCompletion = downloadNotificationsEnabled
-        let baseFields = Torrent.fields(for: fieldGroups, firstFetch: firstFetch)
+        let groups = session?.supportsLabels == true ? fieldGroups : fieldGroups.subtracting(.labels)
+        let baseFields = Torrent.fields(for: groups, firstFetch: firstFetch)
         let fields = checkCompletion
             ? baseFields + TorrentCompletionSample.fields.filter { !baseFields.contains($0) }
             : baseFields

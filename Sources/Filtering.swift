@@ -76,6 +76,7 @@ enum SidebarFilter: Equatable, Sendable {
     case status(StatusFilter)
     case tracker(String)
     case folder(String)
+    case label(TorrentLabel)
 
     func matches(_ t: Torrent) -> Bool {
         switch self {
@@ -83,6 +84,7 @@ enum SidebarFilter: Equatable, Sendable {
         case .tracker(let host): return t.trackerHost == host
         case .folder(let dir):
             return t.normalizedDownloadDir == Torrent.normalizeDownloadDir(dir)
+        case .label(let label): return t.labels?.contains(label) == true
         }
     }
 
