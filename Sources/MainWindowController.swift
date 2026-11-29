@@ -29,6 +29,10 @@ final class MainWindowController: NSWindowController {
     let detailTabView = NSTabView()
     let filesOutline = FilesOutlineView()
     let trackersTable = NSTableView()
+    let addTrackerButton = NSButton()
+    let editTrackerButton = NSButton()
+    let removeTrackerButton = NSButton()
+    let trackerActionStatus = NSTextField(labelWithString: "")
     let peersTable = NSTableView()
 
     /// Source-list sidebar of status / tracker / folder filter groups.
@@ -62,7 +66,13 @@ final class MainWindowController: NSWindowController {
     /// belong to — same model/view split as `peers`/`displayedPeers`.
     var trackers: [TrackerStatsInfo] = []
     var displayedTrackers: [TrackerStatsInfo] = []
-    var trackersTorrentId: Int?
+    var trackersSourceClient: TransmissionClient?
+    var trackerTarget: TrackerTarget?
+    var trackerListURLs: Set<String>?
+    var trackerListWasRead = false
+    var trackerMutationTarget: TrackerTarget?
+    var trackerActionMessage: String?
+    private var restoringTorrentRows = false
     /// In-flight trackers fetch, so a new selection can cancel a stale one.
     var trackersFetchTask: Task<Void, Never>?
     /// Ticks the Update In countdown between polls.
@@ -161,8 +171,7 @@ final class MainWindowController: NSWindowController {
         UserDefaults.standard.set(mode.rawValue, forKey: Self.searchModeDefaultsKey)
         let ids = selectedTorrentIds()
         rebuildDisplayed()
-        tableView.reloadData()
-        restoreSelection(ids)
+        reloadTorrentRows(restoring: ids)
         updateDetail()
         updateStatusBar(state: refresh.state)
         updateSearchPlaceholder()
@@ -192,8 +201,7 @@ final class MainWindowController: NSWindowController {
         let selectedIds = selectedTorrentIds()
         filterText = text
         rebuildDisplayed()
-        tableView.reloadData()
-        restoreSelection(selectedIds)
+        reloadTorrentRows(restoring: selectedIds)
         updateDetail()
         updateStatusBar(state: refresh.state)
         window?.toolbar?.validateVisibleItems()
@@ -457,7 +465,7 @@ final class MainWindowController: NSWindowController {
         // Delegate is wired AFTER setup so that addTabViewItem / selectTabViewItem
         // during init cannot overwrite the user's saved tab preference.
         let filesScroll = buildFilesOutline()
-        let trackersScroll = buildTrackersTable()
+        let trackersView = buildTrackersTab()
         let peersScroll = buildPeersTable()
         let infoTab = NSTabViewItem(identifier: "info")
         infoTab.label = "Info"
@@ -467,7 +475,7 @@ final class MainWindowController: NSWindowController {
         filesTab.view = filesScroll
         let trackersTab = NSTabViewItem(identifier: "trackers")
         trackersTab.label = "Trackers"
-        trackersTab.view = trackersScroll
+        trackersTab.view = trackersView
         let peersTab = NSTabViewItem(identifier: "peers")
         peersTab.label = "Peers"
         peersTab.view = peersScroll
@@ -684,6 +692,7 @@ final class MainWindowController: NSWindowController {
         }
         refresh.onState = { [weak self] state in
             self?.resetPropertiesForInactiveServer()
+            self?.invalidateTrackerSelectionIfNeeded()
             self?.updateStatusBar(state: state)
             self?.drainPendingAdds()
             self?.onConnectionStateChanged?()
@@ -724,6 +733,7 @@ final class MainWindowController: NSWindowController {
         // there.
         let detailResponder = window?.firstResponder
         let previousIds = displayed.map(\.id)
+        trackersSourceClient = refresh.activeClient
         torrents = incoming
         sortTorrents()
         sidebar.update(with: torrents)
@@ -739,8 +749,7 @@ final class MainWindowController: NSWindowController {
                 tableView.reloadData(forRowIndexes: rows, columnIndexes: columns)
             }
         } else {
-            tableView.reloadData()
-            restoreSelection(selectedIds)
+            reloadTorrentRows(restoring: selectedIds)
         }
         updateDetail()
         loadFilesIfNeeded()
@@ -793,14 +802,21 @@ final class MainWindowController: NSWindowController {
         tableView.selectRowIndexes(rows, byExtendingSelection: false)
     }
 
+    private func reloadTorrentRows(restoring ids: Set<Int>) {
+        restoringTorrentRows = true
+        tableView.reloadData()
+        restoreSelection(ids)
+        restoringTorrentRows = false
+        loadTrackersIfNeeded()
+    }
+
     /// Apply a sidebar filter selection and re-render the list.
     private func applyFilter(_ filter: SidebarFilter) {
         guard filter != activeFilter else { return }
         activeFilter = filter
         let ids = selectedTorrentIds()
         rebuildDisplayed()
-        tableView.reloadData()
-        restoreSelection(ids)
+        reloadTorrentRows(restoring: ids)
         updateDetail()
         loadFilesIfNeeded()
         loadTrackersIfNeeded()
@@ -825,8 +841,7 @@ final class MainWindowController: NSWindowController {
         let selectedIds = selectedTorrentIds()
         filterText = sender.stringValue
         rebuildDisplayed()
-        tableView.reloadData()
-        restoreSelection(selectedIds)
+        reloadTorrentRows(restoring: selectedIds)
         updateDetail()
         updateStatusBar(state: refresh.state)
         window?.toolbar?.validateVisibleItems()
@@ -1181,20 +1196,22 @@ extension MainWindowController: NSTableViewDataSource, NSTableViewDelegate {
         let ids = selectedTorrentIds()
         sortTorrents()
         rebuildDisplayed()
-        tableView.reloadData()
-        restoreSelection(ids)
+        reloadTorrentRows(restoring: ids)
     }
 
     func tableViewSelectionDidChange(_ notification: Notification) {
+        if (notification.object as AnyObject) === trackersTable {
+            updateTrackerActions()
+            return
+        }
         // A Files/Peers row selection is not a torrent selection.
         guard (notification.object as AnyObject) !== filesOutline,
-              (notification.object as AnyObject) !== trackersTable,
               (notification.object as AnyObject) !== peersTable else { return }
         updateDetail()
         updateFreeSpaceTarget()
         updateStatusBar(state: refresh.state)
         loadFilesIfNeeded()
-        loadTrackersIfNeeded()
+        if !restoringTorrentRows { loadTrackersIfNeeded() }
         loadPeersIfNeeded()
         loadPropertiesIfNeeded()
         loadPiecesIfNeeded()

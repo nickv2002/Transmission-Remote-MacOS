@@ -381,12 +381,13 @@ actor TransmissionClient: ServerOptionsService, TorrentPropertiesService {
         return response.arguments?.torrents.first
     }
 
-    /// Per-tracker announce/scrape state for one torrent. On demand, like
-    /// `fetchPeers`, to keep the list poll light.
-    func fetchTrackers(id: Int) async throws -> [TrackerStatsInfo] {
-        let args: [String: Any] = ["ids": [id], "fields": ["id", "trackerStats"]]
+    /// Per-tracker state and optional editing capability for the selected torrent.
+    func fetchTrackers(hash: String, includeTrackerList: Bool) async throws -> TorrentTrackersEntry? {
+        guard !hash.isEmpty else { return nil }
+        let fields = includeTrackerList ? ["hashString", "trackerStats", "trackerList"] : ["hashString", "trackerStats"]
+        let args: [String: Any] = ["ids": [hash], "fields": fields]
         let response: RPCResponse<TorrentTrackersArguments> = try await send(method: "torrent-get", arguments: args)
-        return response.arguments?.torrents.first?.trackerStats ?? []
+        return response.arguments?.torrents.first { $0.hashString == hash }
     }
 
     func setFilesWanted(id: Int, fileIndices: [Int], wanted: Bool) async throws {

@@ -600,10 +600,11 @@ func rowsToReselect<Item: Identifiable>(ids: Set<Item.ID>, in items: [Item]) -> 
     IndexSet(items.indices.filter { ids.contains(items[$0].id) })
 }
 
-/// One torrent's `trackerStats` array from a single-torrent `torrent-get`.
+/// The Trackers tab's rows and, if requested and available, the editable list.
 struct TorrentTrackersEntry: Decodable, Sendable {
-    let id: Int
+    let hashString: String
     let trackerStats: [TrackerStatsInfo]
+    let trackerList: String?
 }
 
 /// Decoded `arguments` for a single-torrent trackers `torrent-get`.
@@ -665,6 +666,7 @@ struct SpeedLimits: Equatable, Sendable {
 /// speed-limit state. Speed fields are optional because older daemons omit them.
 struct SessionInfo: Codable, Sendable {
     let version: String
+    let rpcVersion: Int?
     let downloadDir: String?
     let speedLimitDown: Int?
     let speedLimitDownEnabled: Bool?
@@ -681,9 +683,10 @@ struct SessionInfo: Codable, Sendable {
         speedLimitDown: Int? = nil, speedLimitDownEnabled: Bool? = nil,
         speedLimitUp: Int? = nil, speedLimitUpEnabled: Bool? = nil,
         altSpeedEnabled: Bool? = nil, altSpeedDown: Int? = nil, altSpeedUp: Int? = nil,
-        speedBytes: Int? = nil
+        speedBytes: Int? = nil, rpcVersion: Int? = nil
     ) {
         self.version = version
+        self.rpcVersion = rpcVersion
         self.downloadDir = downloadDir
         self.speedLimitDown = speedLimitDown
         self.speedLimitDownEnabled = speedLimitDownEnabled
@@ -697,6 +700,7 @@ struct SessionInfo: Codable, Sendable {
 
     enum CodingKeys: String, CodingKey {
         case version
+        case rpcVersion = "rpc-version"
         case downloadDir = "download-dir"
         case speedLimitDown = "speed-limit-down"
         case speedLimitDownEnabled = "speed-limit-down-enabled"
@@ -716,6 +720,7 @@ struct SessionInfo: Codable, Sendable {
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         version = try c.decode(String.self, forKey: .version)
+        rpcVersion = try c.decodeIfPresent(Int.self, forKey: .rpcVersion)
         downloadDir = try c.decodeIfPresent(String.self, forKey: .downloadDir)
         speedLimitDown = try c.decodeIfPresent(Int.self, forKey: .speedLimitDown)
         speedLimitDownEnabled = try c.decodeIfPresent(Bool.self, forKey: .speedLimitDownEnabled)
@@ -730,6 +735,7 @@ struct SessionInfo: Codable, Sendable {
     func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
         try c.encode(version, forKey: .version)
+        try c.encodeIfPresent(rpcVersion, forKey: .rpcVersion)
         try c.encodeIfPresent(downloadDir, forKey: .downloadDir)
         try c.encodeIfPresent(speedLimitDown, forKey: .speedLimitDown)
         try c.encodeIfPresent(speedLimitDownEnabled, forKey: .speedLimitDownEnabled)
@@ -743,6 +749,8 @@ struct SessionInfo: Codable, Sendable {
 
     /// True when turtle ("alternative speed") mode is on.
     var isTurtleOn: Bool { altSpeedEnabled ?? false }
+
+    var supportsTrackerList: Bool { TrackerListText.isSupported(rpcVersion: rpcVersion) }
 
     /// The regular (non-turtle) limits; nil = unlimited.
     var normalLimits: SpeedLimits {
