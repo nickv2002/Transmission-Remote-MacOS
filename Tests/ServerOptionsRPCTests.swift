@@ -73,6 +73,47 @@ struct ServerOptionsRPCTests {
         #expect(request.value(forHTTPHeaderField: "Authorization") == "Basic dGVzdDp0ZXN0")
     }
 
+    @Test func quickCommandsSendExplicitHashesAndNeverSendAnEmptyScope() async throws {
+        let c = try client([.init(), .init()])
+        let hashes = [String(repeating: "a", count: 40), String(repeating: "b", count: 40)]
+        try await c.changeTorrentRunState(.start, hashes: hashes)
+        try await c.changeTorrentRunState(.stop, hashes: hashes)
+        try await c.changeTorrentRunState(.start, hashes: [])
+        try await c.changeTorrentRunState(.stop, hashes: [hashes[0], ""])
+
+        let requests = try OptionsURLProtocol.requests.map(body)
+        #expect(requests.compactMap { $0["method"] as? String } == ["torrent-start", "torrent-stop"])
+        for request in requests {
+            let arguments = try #require(request["arguments"] as? [String: Any])
+            #expect(arguments["ids"] as? [String] == hashes)
+        }
+    }
+
+    @Test func filesByHashRejectsReusedNumericIDAfterSessionRetry() async throws {
+        let requestedHash = String(repeating: "a", count: 40)
+        let otherHash = String(repeating: "b", count: 40)
+        func reply(hash: String, name: String) -> OptionsURLProtocol.Reply {
+            .init(body: """
+                {"result":"success","arguments":{"torrents":[{"id":1,"hashString":"\(hash)",
+                "files":[{"name":"\(name)","length":10,"bytesCompleted":0}]}]}}
+                """)
+        }
+        let c = try client([reply(hash: requestedHash, name: "original.mkv"),
+                            .init(status: 409, headers: ["X-Transmission-Session-Id": "new-session"]),
+                            reply(hash: otherHash, name: "unrelated.mkv")])
+        let original = try await c.fetchFiles(hash: requestedHash)
+        let afterRestart = try await c.fetchFiles(hash: requestedHash)
+        #expect(original.map(\.name) == ["original.mkv"])
+        #expect(afterRestart.isEmpty)
+        let requests = try OptionsURLProtocol.requests.map(body)
+        #expect(requests.count == 3)
+        for request in requests {
+            let arguments = try #require(request["arguments"] as? [String: Any])
+            #expect(arguments["ids"] as? [String] == [requestedHash])
+            #expect((arguments["fields"] as? [String])?.contains("hashString") == true)
+        }
+    }
+
     @Test func statisticsUsesSessionStatsAndKeepsBothPeriodsDistinct() async throws {
         let c = try client([.init(body: """
             {"result":"success","arguments":{

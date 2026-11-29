@@ -323,10 +323,10 @@ struct Torrent: Codable, Sendable, Identifiable, Equatable {
     /// The remote path of the torrent itself, or (with `fileName`) a file inside
     /// it: the normalized download dir + the torrent's name, or + the file's
     /// relative name. This is the path fed to `ServerConfig.mapRemoteToLocal(_:)`
-    /// for Reveal in Finder / Open / drag-out-to-Finder — kept in one place so
-    /// those three call sites can't drift apart.
+    /// for Reveal in Finder / Open / drag-out-to-Finder and copied as plain text.
     func remotePath(fileName: String? = nil) -> String {
-        normalizedDownloadDir + "/" + (fileName ?? name)
+        let directory = normalizedDownloadDir
+        return (directory == "/" ? directory : directory + "/") + (fileName ?? name)
     }
 
     /// Host of the torrent's primary tracker (e.g. `tracker.example.org`), or nil.
@@ -894,15 +894,17 @@ private struct RawFileStat: Decodable {
 /// One torrent's `files` + `fileStats`, merged into `[TorrentFile]`.
 struct TorrentFilesEntry: Decodable, Sendable {
     let id: Int
+    let hashString: String?
     let files: [TorrentFile]
 
     private enum CodingKeys: String, CodingKey {
-        case id, files, fileStats
+        case id, hashString, files, fileStats
     }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         id = try c.decode(Int.self, forKey: .id)
+        hashString = try c.decodeIfPresent(String.self, forKey: .hashString)
         let raw = try c.decode([RawFile].self, forKey: .files)
         let stats = try c.decodeIfPresent([RawFileStat].self, forKey: .fileStats) ?? []
         files = raw.enumerated().map { index, file in

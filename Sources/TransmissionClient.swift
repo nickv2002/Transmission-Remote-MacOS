@@ -324,6 +324,17 @@ actor TransmissionClient: ServerOptionsService, TorrentPropertiesService, Torren
         try await idsAction("torrent-stop", ids: ids)
     }
 
+    enum TorrentRunCommand: String, Sendable {
+        case start = "torrent-start"
+        case stop = "torrent-stop"
+    }
+
+    /// Matches the explicit snapshot shown when the user confirmed the command.
+    func changeTorrentRunState(_ command: TorrentRunCommand, hashes: [String]) async throws {
+        guard !hashes.isEmpty, hashes.allSatisfy({ !$0.isEmpty }) else { return }
+        try await sendIgnoringResult(method: command.rawValue, arguments: ["ids": hashes])
+    }
+
     func startNow(ids: [Int]) async throws {
         try await idsAction("torrent-start-now", ids: ids)
     }
@@ -376,6 +387,14 @@ actor TransmissionClient: ServerOptionsService, TorrentPropertiesService, Torren
         let args: [String: Any] = ["ids": [id], "fields": ["id", "files", "fileStats"]]
         let response: RPCResponse<TorrentFilesArguments> = try await send(method: "torrent-get", arguments: args)
         return response.arguments?.torrents.first?.files ?? []
+    }
+
+    /// Files tab requests use a stable hash because a restarted daemon can reuse numeric IDs.
+    func fetchFiles(hash: String) async throws -> [TorrentFile] {
+        guard !hash.isEmpty else { return [] }
+        let args: [String: Any] = ["ids": [hash], "fields": ["id", "hashString", "files", "fileStats"]]
+        let response: RPCResponse<TorrentFilesArguments> = try await send(method: "torrent-get", arguments: args)
+        return response.arguments?.torrents.first { $0.hashString == hash }?.files ?? []
     }
 
     /// Fetch the peer list for one torrent (`peers`). Kept separate from the

@@ -41,13 +41,16 @@ final class MainWindowController: NSWindowController {
     private var activeFilter: SidebarFilter = .all
     private var labelSelectionHashes: Set<String> = []
     private(set) var labelSelectionRevision = UUID()
-    private(set) var labelWindowRevision = UUID()
+    private(set) var mainWindowRevision = UUID()
     var isEditingLabels = false
+    var isChangingAllTorrents = false
     private var labelOperationStatus: String?
 
     /// Files currently shown in the Files tab, and which torrent they belong to.
     var files: [TorrentFile] = []
     var filesTorrentId: Int?
+    var filesTorrentHash: String?
+    weak var filesSourceClient: TransmissionClient?
     /// In-flight files fetch, so a new selection can cancel a stale one.
     var filesFetchTask: Task<Void, Never>?
     /// Orders poll fetches against post-RPC refetches of the file list.
@@ -72,6 +75,12 @@ final class MainWindowController: NSWindowController {
     var trackers: [TrackerStatsInfo] = []
     var displayedTrackers: [TrackerStatsInfo] = []
     var trackersSourceClient: TransmissionClient?
+    /// The client that supplied the current unfiltered torrent list.
+    var activeTorrentListClient: TransmissionClient? {
+        guard let client = refresh.activeClient, trackersSourceClient === client,
+              refresh.resolvedServer?.id == refresh.activeServerConfig.id else { return nil }
+        return client
+    }
     var trackerTarget: TrackerTarget?
     var trackerListURLs: Set<String>?
     var trackerListWasRead = false
@@ -1209,7 +1218,7 @@ final class MainWindowController: NSWindowController {
     @objc private func windowHidden() { refresh.setPaused(true) }
 
     @objc private func mainWindowClosing() {
-        labelWindowRevision = UUID()
+        mainWindowRevision = UUID()
         windowHidden()
     }
 

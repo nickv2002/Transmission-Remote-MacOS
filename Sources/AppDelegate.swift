@@ -7,6 +7,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private(set) var windowController: MainWindowController?
     /// The Server menu's submenu, rebuilt on demand from the configured servers.
     private let serverMenu = NSMenu(title: "Server")
+    private let startAllTorrentsItem = NSMenuItem(title: "Start All Torrents…",
+                                                  action: #selector(startAllTorrents(_:)), keyEquivalent: "")
+    private let stopAllTorrentsItem = NSMenuItem(title: "Stop All Torrents…",
+                                                 action: #selector(stopAllTorrents(_:)), keyEquivalent: "")
     private let titleBarItem = NSMenuItem(title: "Show Title Bar",
                                            action: #selector(toggleTitleBar(_:)), keyEquivalent: "")
     private let toolbarItem = NSMenuItem(title: "Show Toolbar",
@@ -575,6 +579,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             serverMenu.removeAllItems()
             return
         }
+        defer {
+            let enabled = controller.canChangeAllTorrents
+            startAllTorrentsItem.isEnabled = enabled
+            stopAllTorrentsItem.isEnabled = enabled
+        }
         let active = controller.refresh.currentServerName
         let available = controller.refresh.availableServerNames
 
@@ -632,6 +641,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         statisticsItem.target = self
         statisticsItem.isEnabled = true
         serverMenu.addItem(.separator())
+        startAllTorrentsItem.target = self
+        stopAllTorrentsItem.target = self
+        serverMenu.addItem(startAllTorrentsItem)
+        serverMenu.addItem(stopAllTorrentsItem)
+        serverMenu.addItem(.separator())
         let speedItem = serverMenu.addItem(withTitle: "Speed Limits", action: nil, keyEquivalent: "")
         speedItem.tag = Self.speedMenuItemTag
         refreshSpeedSubmenu(controller)
@@ -687,6 +701,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc private func refreshNow(_ sender: Any?) {
         windowController?.refresh.refreshNow()
+    }
+
+    @objc private func startAllTorrents(_ sender: Any?) {
+        windowController?.confirmChangingAllTorrents(.start)
+    }
+
+    @objc private func stopAllTorrents(_ sender: Any?) {
+        windowController?.confirmChangingAllTorrents(.stop)
     }
 
     @objc private func showServerStatistics(_ sender: Any?) {

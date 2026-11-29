@@ -139,6 +139,12 @@ final class ModelsTests: XCTestCase {
                        "/data/movies/Example Torrent/sub/episode01.mkv")
     }
 
+    func testRemotePathAtRootPreservesOriginalUnicodeAndUsesOneSeparator() {
+        let torrent = TorrentFactory.make(["downloadDir": "/"])
+        let file = "Папка/e\u{301} 中文.mkv"
+        XCTAssertEqual(Array(torrent.remotePath(fileName: file).utf8), Array(("/" + file).utf8))
+    }
+
     func testTrackerHostStripsWww() {
         let t = TorrentFactory.make([
             "trackers": [["announce": "https://www.tracker.example.org:443/announce"]]])

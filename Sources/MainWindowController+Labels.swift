@@ -27,9 +27,7 @@ extension MainWindowController {
     @objc func removeLabelSelected(_ sender: NSMenuItem) { beginLabelEdit(from: sender, removing: true) }
 
     private var labelClient: TransmissionClient? {
-        guard refresh.session?.supportsLabels == true, let client = refresh.activeClient,
-              client === trackersSourceClient, refresh.resolvedServer?.id == refresh.activeServerConfig.id else { return nil }
-        return client
+        refresh.session?.supportsLabels == true ? activeTorrentListClient : nil
     }
 
     private func labelActionSelection(from item: NSMenuItem) -> [Torrent] {
@@ -43,7 +41,7 @@ extension MainWindowController {
         // A row context menu can act on a row outside the table selection.
         if hashes != Set(selectedTorrents.map(\.hashString)) { selectTorrents(withIds: Set(selection.map(\.id))) }
         let target = LabelTarget(client: client, profileID: refresh.activeServerConfig.id, serverName: refresh.currentServerName,
-                                 windowID: ObjectIdentifier(window), windowRevision: labelWindowRevision,
+                                 windowID: ObjectIdentifier(window), windowRevision: mainWindowRevision,
                                  selectionRevision: labelSelectionRevision, hashes: hashes.sorted())
         isEditingLabels = true
         Task { [weak self] in
@@ -101,7 +99,7 @@ extension MainWindowController {
     }
 
     private func isLabelWindowCurrent(_ target: LabelTarget) -> Bool {
-        window.map(ObjectIdentifier.init) == target.windowID && labelWindowRevision == target.windowRevision
+        window.map(ObjectIdentifier.init) == target.windowID && mainWindowRevision == target.windowRevision
     }
 
     private func isLabelConnectionCurrent(_ target: LabelTarget) -> Bool {
