@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026.11.29.1 — 2026-11-29
+
+- Link releases on shipped PRs
+- Клиент: помнить последнюю выбранную папку при добавлении торрента (#38)
+- Only prefill the Add folder with a recent folder the current server uses
+
 ## 2026.11.27.1 — 2026-11-27
 
 - Update the shared Homebrew tap from the release script

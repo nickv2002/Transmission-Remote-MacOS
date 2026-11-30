@@ -463,5 +463,17 @@
         length="5589151"
         type="application/octet-stream"/>
     </item>
+    <item>
+      <title>2026.11.29.1</title>
+      <sparkle:version>2026.11.29.1</sparkle:version>
+      <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+      <pubDate>Mon, 30 Nov 2026 03:43:53 +0000</pubDate>
+      <description><![CDATA[<p>When adding a torrent, the app now remembers the folder you last chose and prefills it only with a recent folder used by the currently connected server.</p><ul><li>Link releases on shipped PRs</li><li>Клиент: помнить последнюю выбранную папку при добавлении торрента (#38)</li><li>Only prefill the Add folder with a recent folder the current server uses</li></ul>]]></description>
+      <enclosure
+        url="https://github.com/nickv2002/Transmission-Remote-MacOS/releases/download/v2026.11.29.1/Transmission.Remote-2026.11.29.1.zip"
+        sparkle:edSignature="xf/ZmZFRCXEtLAv8IHnirVIar8SdsvivKd0ufh3Ud6hym7Xb5r60VqFKBWwt6tXi6wMgBhFhA7+5i52yIWijCQ=="
+        length="6926232"
+        type="application/octet-stream"/>
+    </item>
   </channel>
 </rss>
