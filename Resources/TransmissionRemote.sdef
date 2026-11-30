@@ -96,7 +96,7 @@
 
         <command name="remove" code="TRsurmov" description="Remove the selected torrent(s) from the server.">
             <cocoa class="RemoveCommand"/>
-            <parameter name="deleting data" code="rmdt" type="boolean" optional="yes" description="Also delete the downloaded files. Defaults to false.">
+            <parameter name="deleting data" code="rmdt" type="boolean" optional="yes" description="Also delete the downloaded files after confirmation in the main window. Defaults to false.">
                 <cocoa key="deletingData"/>
             </parameter>
         </command>

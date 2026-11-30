@@ -456,10 +456,31 @@ actor TransmissionClient: ServerOptionsService, TorrentPropertiesService, Torren
     }
 
     func remove(ids: [Int], deleteLocalData: Bool) async throws {
+        guard !ids.isEmpty else { return }
         try await sendIgnoringResult(
             method: "torrent-remove",
             arguments: ["ids": ids, "delete-local-data": deleteLocalData]
         )
+    }
+
+    func remove(hashes: [String], deleteLocalData: Bool,
+                beforeRequest: @escaping @MainActor @Sendable () throws -> Void) async throws {
+        guard !hashes.isEmpty, hashes.allSatisfy(Self.isValidRemovalHash) else { return }
+        let _: RPCResponse<EmptyArguments> = try await send(
+            method: "torrent-remove",
+            arguments: ["ids": hashes, "delete-local-data": deleteLocalData],
+            beforeRequest: beforeRequest
+        )
+    }
+
+    nonisolated static func isValidRemovalHash(_ hash: String) -> Bool {
+        let bytes = hash.utf8
+        return bytes.count == 40 && bytes.allSatisfy { byte in
+            switch byte {
+            case 0x30...0x39, 0x41...0x46, 0x61...0x66: true
+            default: false
+            }
+        }
     }
 
     /// Add a torrent from base64 `.torrent` contents (`metainfo`) or a
@@ -525,14 +546,15 @@ actor TransmissionClient: ServerOptionsService, TorrentPropertiesService, Torren
     private func send<Arguments: Decodable>(
         method: String,
         arguments: [String: Any],
-        timeout: TimeInterval? = nil
+        timeout: TimeInterval? = nil,
+        beforeRequest: (@MainActor @Sendable () throws -> Void)? = nil
     ) async throws -> RPCResponse<Arguments> {
         let body = try JSONSerialization.data(withJSONObject: [
             "method": method,
             "arguments": arguments,
         ])
 
-        let (data, http) = try await perform(body: body, allowRetry: true, timeout: timeout)
+        let (data, http) = try await perform(body: body, allowRetry: true, timeout: timeout, beforeRequest: beforeRequest)
 
         if trPerfLogEnabled, method == "torrent-get" {
             perfLog("torrent-get response: \(data.count) bytes")
@@ -583,7 +605,8 @@ actor TransmissionClient: ServerOptionsService, TorrentPropertiesService, Torren
         return result
     }
 
-    private func perform(body: Data, allowRetry: Bool, timeout: TimeInterval?) async throws -> (Data, HTTPURLResponse) {
+    private func perform(body: Data, allowRetry: Bool, timeout: TimeInterval?,
+                         beforeRequest: (@MainActor @Sendable () throws -> Void)?) async throws -> (Data, HTTPURLResponse) {
         var extra = try await extraHeaders()
         var attempt = 0
         var renewedCredentials = false
@@ -607,6 +630,8 @@ actor TransmissionClient: ServerOptionsService, TorrentPropertiesService, Torren
 
             let data: Data
             let response: URLResponse
+            // Removal must still belong to the confirmed scope after a credential or session-ID retry.
+            if let beforeRequest { try await beforeRequest() }
             do {
                 (data, response) = try await session.data(for: request, delegate: RedirectRefuser.shared)
             } catch {

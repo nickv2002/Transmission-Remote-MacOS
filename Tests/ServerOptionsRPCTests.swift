@@ -255,6 +255,38 @@ struct ServerOptionsRPCTests {
         #expect(OptionsURLProtocol.requests.isEmpty)
     }
 
+    @Test func confirmedTorrentRemovalSendsExplicitHashesAndRejectsInvalidScope() async throws {
+        let c = try client([.init(), .init()])
+        let hashes = [String(repeating: "a", count: 40), String(repeating: "B", count: 40)]
+        try await c.remove(hashes: hashes, deleteLocalData: true) {}
+        try await c.remove(hashes: hashes, deleteLocalData: false) {}
+        try await c.remove(hashes: [], deleteLocalData: true) {}
+        try await c.remove(hashes: [hashes[0], ""], deleteLocalData: true) {}
+        try await c.remove(hashes: [hashes[0], "invalid-hash"], deleteLocalData: true) {}
+        try await c.remove(hashes: [String(repeating: "g", count: 40)], deleteLocalData: true) {}
+        try await c.remove(hashes: [String(repeating: "é", count: 20)], deleteLocalData: true) {}
+        try await c.remove(ids: [], deleteLocalData: true)
+        let requests = OptionsURLProtocol.requests
+        #expect(requests.count == 2)
+        for (request, deletesFiles) in zip(requests, [true, false]) {
+            let payload = try body(request)
+            let args = try #require(payload["arguments"] as? [String: Any])
+            #expect(payload["method"] as? String == "torrent-remove")
+            #expect(args["ids"] as? [String] == hashes)
+            #expect(args["delete-local-data"] as? Bool == deletesFiles)
+        }
+    }
+
+    @Test func confirmedTorrentRemovalRechecksScopeAfterSessionIDChallenge() async throws {
+        let c = try client([.init(status: 409, headers: ["X-Transmission-Session-Id": "fixture-token"]), .init()])
+        await #expect(throws: CancellationError.self) {
+            try await c.remove(hashes: [String(repeating: "a", count: 40)], deleteLocalData: true) {
+                if !OptionsURLProtocol.requests.isEmpty { throw CancellationError() }
+            }
+        }
+        #expect(OptionsURLProtocol.requests.count == 1)
+    }
+
     @Test func csrfHandshakeReplaysWithServerToken() async throws {
         let c = try client([.init(status: 409, headers: ["X-Transmission-Session-Id": "fixture-token"]), .init()])
         try await c.setServerOptions([.up: .int(50)])

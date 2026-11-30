@@ -761,7 +761,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         torrentMenu.addItem(.separator())
 
-        // "Remove Torrent" needs no confirmation; "Remove + Data…" does — Option skips it.
+        // Removing downloaded files always requires confirmation.
         torrentMenu.addItem(withTitle: String(localized: "Remove Torrent"),
                             action: #selector(MainWindowController.removeTorrentDirectly(_:)),
                             keyEquivalent: "\u{08}")
@@ -770,13 +770,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                                            action: #selector(MainWindowController.removeTorrentWithDataConfirm(_:)),
                                            keyEquivalent: "\u{08}")
             item.keyEquivalentModifierMask = [.command, .shift]
-        }
-        do {
-            let alt = torrentMenu.addItem(withTitle: String(localized: "Remove + Data Without Confirmation"),
-                                          action: #selector(MainWindowController.removeTorrentWithDataDirectly(_:)),
-                                          keyEquivalent: "\u{08}")
-            alt.isAlternate = true
-            alt.keyEquivalentModifierMask = [.command, .shift, .option]
         }
 
         torrentMenuItem.submenu = torrentMenu

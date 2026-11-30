@@ -89,9 +89,8 @@ enum ScriptingSupport {
 /// `performDefaultImplementation()` (which just bridges into it).
 @MainActor
 class MainActorScriptCommand: NSScriptCommand {
-    /// Override in each concrete command. Scripted actions never show UI: use
-    /// `suspendExecution()`/`resumeExecution(withResult:)` around the async RPC
-    /// call rather than any sheet/alert the equivalent menu action would show.
+    /// Override in each concrete command. Async RPCs and destructive confirmation
+    /// use `suspendExecution()` and `resumeExecution(withResult:)`.
     func run() {}
 
     final override nonisolated func performDefaultImplementation() -> Any? {
@@ -176,7 +175,35 @@ final class ReannounceCommand: MainActorScriptCommand {
 final class RemoveCommand: MainActorScriptCommand {
     override func run() {
         let deleteData = (evaluatedArguments?["deletingData"] as? Bool) ?? false
-        runScriptedRPC { try await $0.remove(ids: $1, deleteLocalData: deleteData) }
+        guard deleteData else {
+            runScriptedRPC { try await $0.remove(ids: $1, deleteLocalData: false) }
+            return
+        }
+        guard let controller = (NSApp.delegate as? AppDelegate)?.windowController else {
+            fail(String(localized: "Open the main window and close any sheet before removing torrent files."))
+            return
+        }
+        let selection = controller.selectedTorrents
+        guard !selection.isEmpty else { return }
+        let target: MainWindowController.TorrentRemovalTarget
+        do {
+            target = try controller.captureTorrentRemoval(selection)
+        } catch {
+            fail(error.localizedDescription)
+            return
+        }
+
+        suspendExecution()
+        Task { @MainActor in
+            defer { resumeExecution(withResult: nil) }
+            do {
+                try await controller.confirmRemovingTorrents(target)
+            } catch is CancellationError {
+                scriptErrorNumber = Int(userCanceledErr)
+            } catch {
+                fail(error.localizedDescription)
+            }
+        }
     }
 }
 
