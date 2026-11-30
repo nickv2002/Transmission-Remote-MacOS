@@ -2,14 +2,14 @@
 
 Server settings live in the one **Settings** window (⌘,), under each server in the sidebar. Open the active server's settings with the **Server Settings** toolbar button (after Speed Limits) or **Server → Server Settings…** (⌥⌘,); both open the tab you used last for that server. **Server → Manage Servers…** opens its Connection tab, and **Edit Presets…** in the speed menus opens its Speed tab with the presets focused. Any server can be edited, not only the active one; a server other than the active one connects with its own client and is labelled "Not the active server".
 
-The server tabs expose 50 writable session fields in Transmission 4.1.4, including the deprecated µTP fallback. Blocklist management is deliberately excluded because RPC cannot remove downloaded rules. Older servers keep supported controls; missing capabilities are disabled.
+The server tabs expose 52 writable session fields in Transmission 4.1.4, including the deprecated µTP fallback. Older servers keep supported controls; missing capabilities are disabled.
 
 | Tab | Stored | Controls |
 | --- | --- | --- |
 | Connection | this Mac | Name, hosts (fallback list), port, HTTPS, RPC path, credentials, Cloudflare Access sign-in, custom headers, path mappings |
 | Transfers | server | Default folder and automatic start; seeding ratio and idle limits; download/seeding queues. Collapsed: incomplete-files folder, `.part` naming, sequential download, stalled torrents |
 | Speed | server + this Mac | Regular limits and turtle-mode limits; **Menu presets** (this Mac). Collapsed: schedule, bandwidth groups (**Manage Groups…**) |
-| Network | server | Peer port, random port, port forwarding, **Test Incoming Port**. Collapsed: encryption, peer limits |
+| Network | server | Peer port, random port, port forwarding, **Test Incoming Port**. Collapsed: encryption, peer limits, blocklist |
 | Advanced | server | Peer discovery (PEX, DHT, LPD, transports/µTP), deleting added .torrent files, cache and request queue, RPC brute-force protection. Collapsed: default trackers, server scripts |
 
 Every group heading is tagged **Stored on the server** (shared by every client of that daemon) or **Stored on this Mac**. Essential settings sit at the top of each tab; common groups below them start collapsed, as do Default trackers and Server scripts on the Advanced tab. Groups remember whether they're open. A setting always shares its group with the setting it depends on.
@@ -44,6 +44,8 @@ The per-add Start choice overrides the server's automatic-start default (a capti
 Port tests check the server's currently applied incoming port, regardless of unsaved edits. Automatic tests retain compatibility with older servers; explicit IPv4/IPv6 requires RPC 6.0 / Transmission 4.1 or newer. Missing results and request errors are never reported as a closed port.
 
 A closed incoming port means the daemon's external test could not reach it. It does not mean this app cannot connect, or prove VPN failure.
+
+In **Network → Blocklist**, set **Enable blocklist** and the **Blocklist URL**, then click **Apply**. You can save an HTTP or HTTPS URL and download its rules with filtering turned off. Click **Update Blocklist** to have the daemon download from its saved URL. The result reports the number of rules in that download, and the group shows the total rule count on the daemon. Turning filtering off keeps the existing rules available for later use.
 
 Settings without session setters—such as watch-directory setup, preallocation, umask, HTTP proxy and RPC listening/credentials—still require server-side configuration. Protocol coverage is based on the [4.1.4 implementation](https://github.com/transmission/transmission/blob/4.1.4/libtransmission/rpcimpl.cc) and [RPC specification](https://github.com/transmission/transmission/blob/4.1.4/docs/rpc-spec.md).
 

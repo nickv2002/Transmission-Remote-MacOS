@@ -73,6 +73,32 @@ struct ServerOptionsRPCTests {
         #expect(request.value(forHTTPHeaderField: "Authorization") == "Basic dGVzdDp0ZXN0")
     }
 
+    @Test func blocklistUpdateSendsNoArgumentsAndAllowsZeroRules() async throws {
+        let c = try client([.init(body: #"{"result":"success","arguments":{"blocklist-size":0}}"#)])
+        #expect(try await c.updateBlocklist() == 0)
+        let request = try #require(OptionsURLProtocol.requests.first)
+        let payload = try body(request)
+        #expect(payload["method"] as? String == "blocklist-update")
+        #expect((payload["arguments"] as? [String: Any])?.isEmpty == true)
+        #expect(request.timeoutInterval == 180)
+    }
+
+    @Test func blocklistUpdatePreservesDaemonRejectionAndRejectsInvalidAcknowledgments() async throws {
+        let c = try client([.init(body: #"{"result":"got response code 404","arguments":{}}"#),
+                            .init(),
+                            .init(body: #"{"result":"success","arguments":{"blocklist-size":-1}}"#),
+                            .init(body: #"{"result":"success","arguments":{"blocklist-size":"broken"}}"#)])
+        do {
+            _ = try await c.updateBlocklist()
+            Issue.record("The RPC rejection must be reported")
+        } catch TransmissionError.rpcError(let message) {
+            #expect(message == "got response code 404")
+        }
+        for _ in 0..<3 {
+            await #expect(throws: TransmissionError.self) { try await c.updateBlocklist() }
+        }
+    }
+
     @Test func quickCommandsSendExplicitHashesAndNeverSendAnEmptyScope() async throws {
         let c = try client([.init(), .init()])
         let hashes = [String(repeating: "a", count: 40), String(repeating: "b", count: 40)]

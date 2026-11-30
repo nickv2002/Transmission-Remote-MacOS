@@ -39,7 +39,6 @@ struct ServerSettingsWindowTests {
         let c = try await controller()
         #expect(c.tabView.tabViewItems.map(\.label) == ["Connection", "Transfers", "Speed", "Network", "Advanced"])
         #expect(Set(c.form.controls.keys) == Set(ServerOption.allCases))
-        #expect(c.form.controls.keys.allSatisfy { !$0.rawValue.hasPrefix("blocklist") })
         #expect(c.form.controls[.scheduleDays]?.count == 7)
         #expect(c.form.controls[.encryption]?.first is NSPopUpButton)
         #expect(c.form.controls[.downloadDir]?.first is NSTextField)
@@ -85,6 +84,139 @@ struct ServerSettingsWindowTests {
         #expect(c.form.controls[.downEnabled]?.first?.isEnabled == false)
         #expect(c.form.controls[.down]?.first?.isEnabled == false)
         #expect(c.form.controls[.down]?.first?.toolTip == "Not supported by this server.")
+        #expect(c.form.controls[.blocklistEnabled]?.first?.isEnabled == false)
+        #expect(c.form.controls[.blocklistURL]?.first?.isEnabled == false)
+        #expect(!c.form.blocklistButton.isEnabled)
+        #expect(c.form.blocklistNotice.stringValue == "Blocklist updates are unavailable on this server.")
+    }
+
+    @Test func blocklistUsesSavedURLAndLeavesUnrelatedEditsPending() async throws {
+        let service = OptionsStub()
+        var snapshot = ServerOptionsFixtures.snapshot
+        snapshot.values[.blocklistEnabled] = .bool(false)
+        snapshot.values[.blocklistURL] = .string("https://example.invalid/original.txt")
+        snapshot.blocklistSize = 0
+        await service.replace(snapshot)
+        await service.configureBlocklistUpdate(count: 1, aggregate: 2)
+        let c = try await controller(service: service)
+        c.selectTab(.network)
+        let group = try #require(c.form.groupViews["Blocklist"])
+        #expect(!group.isExpanded)
+        group.disclosure.performClick(nil)
+        let toggle = try #require(c.form.controls[.blocklistEnabled]?.first as? NSButton)
+        let url = try #require(c.form.controls[.blocklistURL]?.first as? NSTextField)
+        let destination = try #require(c.form.controls[.downloadDir]?.first as? NSTextField)
+        let button = c.form.blocklistButton
+        #expect(group.isExpanded)
+        #expect(toggle.state == .off)
+        #expect(url.isEnabled)
+        #expect(button.isEnabled)
+        #expect(c.form.blocklistCount.stringValue == "0 rules loaded")
+
+        type("https://example.invalid/replacement.txt", into: url, c)
+        #expect(c.applyButton.isEnabled)
+        #expect(!button.isEnabled)
+        #expect(c.form.blocklistNotice.stringValue == "Click Apply before updating the blocklist.")
+        type("https://example.invalid/original.txt", into: url, c)
+        toggle.performClick(nil)
+        #expect(!button.isEnabled)
+        toggle.performClick(nil)
+        type("/data/pending", into: destination, c)
+        #expect(button.isEnabled)
+        #expect(await service.blocklistUpdates == 0)
+
+        button.performClick(nil)
+        #expect(c.working)
+        #expect(!button.isEnabled)
+        #expect(c.statusLabel.stringValue.hasPrefix("Updating blocklist on"))
+        try await waitUntil { !c.working }
+        #expect(await service.blocklistUpdates == 1)
+        #expect(await service.writes.isEmpty)
+        #expect(c.statusLabel.stringValue.hasSuffix("Downloaded 1 rule."))
+        #expect(c.form.blocklistCount.stringValue == "2 rules loaded")
+        #expect(c.form.session?.editor?.text(.downloadDir) == "/data/pending")
+        #expect(c.applyButton.isEnabled)
+        #expect(button.isEnabled)
+    }
+
+    @Test func blocklistUpdateKeepsItsOriginalServerWhenSettingsSelectionChanges() async throws {
+        let first = OptionsStub()
+        let second = OptionsStub()
+        await first.configureBlocklistUpdate(count: 2, aggregate: 3)
+        let other = ServerConfig(name: "Other server", host: "127.0.0.2", port: 19091,
+                                 useHTTPS: false, rpcPath: "/transmission/rpc")
+        let c = try await controller(service: first, servers: [Self.server, other])
+        await first.configure(delay: .milliseconds(40))
+        c.serviceProvider = { server in
+            #expect(server.id == other.id)
+            return .init(service: second, endpoint: "http://127.0.0.2:19091")
+        }
+        c.selectTab(.network)
+        c.form.groupViews["Blocklist"]?.setExpanded(true)
+        try #require(c.form.blocklistButton.isEnabled)
+        c.form.blocklistButton.performClick(nil)
+        c.route(to: .server(other.id), tab: .network)
+        #expect(c.selectedServerID == other.id)
+        #expect(!c.form.blocklistButton.isEnabled)
+        try await waitUntil { !c.working && c.form.session?.editor != nil }
+
+        #expect(await first.blocklistUpdates == 1)
+        #expect(await second.blocklistUpdates == 0)
+        #expect(c.form.blocklistCount.stringValue != "3 rules loaded")
+        #expect(!c.statusLabel.stringValue.contains("Blocklist updated on “\(other.name)”"))
+    }
+
+    @Test func invalidBlocklistURLShowsValidationAfterFocusingField() async throws {
+        let service = OptionsStub()
+        let c = try await controller(service: service)
+        let url = try #require(c.form.controls[.blocklistURL]?.first as? NSTextField)
+        let group = try #require(c.form.groupViews["Blocklist"])
+        let savedURL = url.stringValue
+        type("ftp://blocklist.invalid/list", into: url, c)
+        #expect(c.applyButton.isEnabled)
+        #expect(!group.isExpanded)
+        c.applySettings(nil)
+        try await waitUntil { !c.working }
+
+        #expect(c.selectedTab == .network)
+        #expect(group.isExpanded)
+        #expect(c.statusLabel.stringValue == "Enter an HTTP or HTTPS URL.")
+        #expect(c.statusLabel.textColor == .systemRed)
+        #expect(!c.form.blocklistButton.isEnabled)
+        #expect(c.revertButton.isEnabled)
+        #expect(await service.writes.isEmpty)
+        #expect(await service.blocklistUpdates == 0)
+
+        c.revertSettings(nil)
+        try await waitUntil { !c.working }
+        #expect(url.stringValue == savedURL)
+        #expect(c.form.blocklistButton.isEnabled)
+    }
+
+    @Test func unverifiedBlocklistUpdateOffersRevertAndPreservesDraftUntilRevert() async throws {
+        let service = OptionsStub()
+        await service.configureBlocklistUpdate(count: -1, aggregate: 8)
+        let c = try await controller(service: service)
+        let destination = try #require(c.form.controls[.downloadDir]?.first as? NSTextField)
+        let savedPath = destination.stringValue
+        type("/data/pending", into: destination, c)
+        c.selectTab(.network)
+        c.form.groupViews["Blocklist"]?.setExpanded(true)
+        c.form.blocklistButton.performClick(nil)
+        try await waitUntil { !c.working }
+
+        #expect(c.statusLabel.stringValue == "Couldn’t verify whether the blocklist on “\(Self.server.name)” was updated. Click Revert to load the server’s current values.")
+        #expect(!c.form.blocklistNotice.isHidden)
+        #expect(c.revertButton.isEnabled)
+        #expect(!c.form.blocklistButton.isEnabled)
+        #expect(c.form.session?.editor?.text(.downloadDir) == "/data/pending")
+
+        c.revertSettings(nil)
+        try await waitUntil { !c.working }
+        #expect(c.form.blocklistCount.stringValue == "8 rules loaded")
+        #expect(c.form.blocklistButton.isEnabled)
+        #expect(c.form.session?.editor?.text(.downloadDir) == savedPath)
+        #expect(await service.writes.isEmpty)
     }
 
     @Test func newlyAvailableFieldsLoseUnavailablePlaceholderAfterReload() async throws {

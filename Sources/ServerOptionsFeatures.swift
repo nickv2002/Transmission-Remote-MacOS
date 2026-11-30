@@ -181,6 +181,7 @@ final class BandwidthGroupSession {
 }
 
 extension ServerOptionsService {
+    func updateBlocklist() async throws -> Int { throw ServerOptionsError(message: "Blocklist updates are unavailable on this server.") }
     func testPeerPort(protocol choice: PeerPortProtocol) async throws -> PeerPortResult {
         guard choice == .automatic else { throw ServerOptionsError(message: "Protocol-specific port tests are unavailable.") }
         return PeerPortResult(isOpen: try await testPeerPort(), ipProtocol: nil)

@@ -18,6 +18,8 @@ enum ServerOption: String, CaseIterable, Sendable {
     case encryption
     case globalPeers = "peer-limit-global"
     case torrentPeers = "peer-limit-per-torrent"
+    case blocklistEnabled = "blocklist-enabled"
+    case blocklistURL = "blocklist-url"
     case pex = "pex-enabled"
     case dht = "dht-enabled"
     case lpd = "lpd-enabled"
@@ -70,7 +72,7 @@ enum ServerOption: String, CaseIterable, Sendable {
     }
 
     enum Kind: Sendable {
-        case boolean, integer(ClosedRange<Int>), decimal, directory, encryption, time, days, scriptPath, trackers, transports
+        case boolean, integer(ClosedRange<Int>), decimal, directory, encryption, time, days, scriptPath, trackers, transports, blocklistURL
     }
 
     struct Definition: Sendable {
@@ -124,6 +126,8 @@ enum ServerOption: String, CaseIterable, Sendable {
         .init(key: .encryption, title: "Encryption", kind: .encryption, pane: .network, tier: .common, group: "Peers"),
         .init(key: .globalPeers, title: "Global peer limit", kind: .integer(0...65535), pane: .network, tier: .common, group: "Peers"),
         .init(key: .torrentPeers, title: "Per-torrent peer limit", kind: .integer(0...65535), pane: .network, tier: .common, group: "Peers"),
+        .init(key: .blocklistEnabled, title: "Enable blocklist", kind: .boolean, pane: .network, tier: .common, group: "Blocklist"),
+        .init(key: .blocklistURL, title: "Blocklist URL", kind: .blocklistURL, pane: .network, tier: .common, group: "Blocklist"),
         // Advanced
         .init(key: .pex, title: "Enable Peer Exchange (PEX)", kind: .boolean, pane: .advanced, tier: .advanced, group: "Peer discovery"),
         .init(key: .dht, title: "Enable distributed hash table (DHT)", kind: .boolean, pane: .advanced, tier: .advanced, group: "Peer discovery"),
@@ -181,6 +185,8 @@ enum ServerOption: String, CaseIterable, Sendable {
 
     var definition: Definition { Self.definitions.first { $0.key == self }! }
     var group: Group { Self.groups.first { $0.keys.contains(self) }! }
+
+    static let blocklistFields: [Self] = [.blocklistEnabled, .blocklistURL]
 }
 
 enum ServerEncryption: String, CaseIterable, Sendable {
@@ -270,19 +276,24 @@ struct ServerOptionsSnapshot: Decodable, Sendable, Equatable {
     var values: [ServerOption: ServerOptionValue]
     var rpcVersion: Int?
     var rpcSemver: String?
+    var blocklistSize: Int?
 
     var supportsGroups: Bool { (rpcVersion ?? 0) >= 17 || semverAtLeast(5, 3) }
     var supportsPortProtocol: Bool { (rpcVersion ?? 0) >= 18 || semverAtLeast(6, 0) }
+    /// The configurable URL appeared after the update method (RPC 5).
+    var supportsBlocklistUpdate: Bool { values[.blocklistURL] != nil && (rpcVersion ?? 5) >= 5 }
     private func semverAtLeast(_ major: Int, _ minor: Int) -> Bool {
         let parts = (rpcSemver ?? "").split(separator: ".").compactMap { Int($0) }
         return parts.count >= 2 && (parts[0] > major || (parts[0] == major && parts[1] >= minor))
     }
 
-    init(version: String, values: [ServerOption: ServerOptionValue], rpcVersion: Int? = nil, rpcSemver: String? = nil) {
+    init(version: String, values: [ServerOption: ServerOptionValue], rpcVersion: Int? = nil, rpcSemver: String? = nil,
+         blocklistSize: Int? = nil) {
         self.version = version
         self.values = values
         self.rpcVersion = rpcVersion
         self.rpcSemver = rpcSemver
+        self.blocklistSize = blocklistSize
     }
 
     private struct Key: CodingKey {
@@ -298,6 +309,11 @@ struct ServerOptionsSnapshot: Decodable, Sendable, Equatable {
         version = try c.decode(String.self, forKey: Key("version"))
         rpcVersion = try c.decodeIfPresent(Int.self, forKey: Key("rpc-version"))
         rpcSemver = try c.decodeIfPresent(String.self, forKey: Key("rpc-version-semver"))
+        if let count = try? c.decode(Int.self, forKey: Key("blocklist-size")), count >= 0 {
+            blocklistSize = count
+        } else {
+            blocklistSize = nil
+        }
         values = [:]
         for field in ServerOption.definitions {
             let key = Key(field.key.rawValue)
@@ -307,7 +323,8 @@ struct ServerOptionsSnapshot: Decodable, Sendable, Equatable {
             case .integer, .time, .days: values[field.key] = .int(try c.decode(Int.self, forKey: key))
             case .transports: values[field.key] = .strings(try c.decode([String].self, forKey: key))
             case .decimal: values[field.key] = .decimal(try c.decode(Double.self, forKey: key))
-            case .directory, .encryption, .scriptPath, .trackers: values[field.key] = .string(try c.decode(String.self, forKey: key))
+            case .directory, .encryption, .scriptPath, .trackers, .blocklistURL:
+                values[field.key] = .string(try c.decode(String.self, forKey: key))
             }
         }
     }
@@ -317,6 +334,14 @@ struct ServerOptionsError: LocalizedError, Sendable {
     var message: String
     var fields: [ServerOption] = []
     var errorDescription: String? { message }
+}
+
+enum BlocklistUpdateError: LocalizedError, Sendable {
+    case unverified
+
+    var errorDescription: String? {
+        "The blocklist update could not be verified. Click Revert to check the current rule count."
+    }
 }
 
 /// Draft values are strings so invalid or partially typed input is never
@@ -363,6 +388,27 @@ struct ServerOptionsEditor: Sendable {
     }
 
     var isDirty: Bool { !changedKeys.isEmpty }
+
+    var hasPendingBlocklistChanges: Bool { changedKeys.contains(where: ServerOption.blocklistFields.contains) }
+
+    var canUpdateBlocklist: Bool {
+        guard baseline.supportsBlocklistUpdate, !hasPendingBlocklistChanges,
+              case .string(let url)? = baseline.values[.blocklistURL] else { return false }
+        return Self.validBlocklistURL(url)
+    }
+
+    mutating func updateBlocklistSize(_ size: Int?) { baseline.blocklistSize = size }
+
+    private static func validBlocklistURL(_ value: String) -> Bool {
+        guard !value.contains(where: \.isWhitespace),
+              !value.utf8.contains(where: { $0 < 32 || $0 == 127 || $0 == 92 }),
+              let url = URLComponents(string: value),
+              let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https",
+              let host = url.host, !host.isEmpty,
+              !host.contains(where: { $0.isWhitespace || "/\\?#@".contains($0) }),
+              url.port.map(ServerPort.validRange.contains) ?? true else { return false }
+        return url.url != nil
+    }
 
     /// True when any of `keys` has an unsaved edit.
     func hasEdits(in keys: [ServerOption]) -> Bool {
@@ -419,6 +465,11 @@ struct ServerOptionsEditor: Sendable {
             let normalized = text(key).replacingOccurrences(of: "\r\n", with: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
             guard TrackerListText.isValid(normalized) else { throw invalid(TrackerListText.invalidMessage) }
             return .string(normalized)
+        case .blocklistURL:
+            guard Self.validBlocklistURL(raw) else {
+                throw ServerOptionsError(message: "Enter an HTTP or HTTPS URL.", fields: [key])
+            }
+            return .string(raw)
         case .encryption:
             guard ServerEncryption(rawValue: raw) != nil else { throw invalid("choose a supported encryption mode.") }
             return .string(raw)
@@ -478,6 +529,7 @@ protocol ServerOptionsService: Sendable {
     func setServerOptions(_ changes: [ServerOption: ServerOptionValue]) async throws
     func testPeerPort() async throws -> Bool
     func testPeerPort(protocol choice: PeerPortProtocol) async throws -> PeerPortResult
+    func updateBlocklist() async throws -> Int
     func fetchBandwidthGroups() async throws -> [BandwidthGroup]
     func setBandwidthGroup(name: String, changes: [BandwidthGroup.Field: ServerOptionValue]) async throws
 }
@@ -569,8 +621,49 @@ final class ServerOptionsSession {
         return try await service.testPeerPort(protocol: choice)
     }
 
-
-
+    func updateBlocklist() async throws -> Int {
+        guard !isBusy else { throw ServerOptionsError(message: "Wait for the current request to finish.") }
+        guard !needsReload else {
+            throw ServerOptionsError(message: "Click Revert to load the server’s current values before updating the blocklist.")
+        }
+        guard let editor, editor.baseline.supportsBlocklistUpdate else {
+            throw ServerOptionsError(message: "Blocklist updates are unavailable on this server.")
+        }
+        guard !editor.hasPendingBlocklistChanges else {
+            throw ServerOptionsError(message: "Click Apply before updating the blocklist.", fields: ServerOption.blocklistFields)
+        }
+        guard editor.canUpdateBlocklist else {
+            throw ServerOptionsError(message: "Enter an HTTP or HTTPS URL.", fields: [.blocklistURL])
+        }
+        isBusy = true
+        defer { isBusy = false }
+        let latest = try await service.fetchServerOptions()
+        let conflicts = ServerOption.blocklistFields.filter { latest.values[$0] != editor.baseline.values[$0] }
+        guard conflicts.isEmpty, latest.supportsBlocklistUpdate else {
+            needsReload = true
+            throw ServerOptionsError(message: "Blocklist settings changed on the server. Click Revert to load the current values before updating.",
+                                     fields: conflicts)
+        }
+        try Task.checkCancellation()
+        // A lost or invalid reply can leave the downloaded rules changed.
+        needsReload = true
+        let count: Int
+        do {
+            count = try await service.updateBlocklist()
+        } catch TransmissionError.rpcError(let message) {
+            needsReload = false
+            throw TransmissionError.rpcError(message)
+        } catch {
+            throw BlocklistUpdateError.unverified
+        }
+        guard count >= 0 else { throw BlocklistUpdateError.unverified }
+        // The update result covers the downloaded list. Session-get counts all
+        // lists, so refresh this separately without replacing any editor draft.
+        let fresh = try? await service.fetchServerOptions()
+        self.editor?.updateBlocklistSize(fresh?.blocklistSize)
+        needsReload = false
+        return count
+    }
 }
 
 extension SessionInfo {

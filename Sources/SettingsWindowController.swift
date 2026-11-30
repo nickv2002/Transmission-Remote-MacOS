@@ -385,6 +385,7 @@ final class SettingsWindowController: NSWindowController {
     private func wireForm() {
         form.onEdit = { [weak self] in self?.updateDirtyState() }
         form.onTestPort = { [weak self] choice in self?.runPortTest(choice) }
+        form.onUpdateBlocklist = { [weak self] in self?.runBlocklistUpdate() }
         form.onManageGroups = { [weak self] in self?.manageGroups() }
         form.onRetry = { [weak self] in
             guard let self, case .server(let id) = selection else { return }
@@ -1003,6 +1004,28 @@ final class SettingsWindowController: NSWindowController {
         }
     }
 
+    private func runBlocklistUpdate() {
+        guard let id = selectedServerID, let saved = editor.savedServer(id), let session = remote[id]?.session,
+              form.session === session, form.canUpdateBlocklist else { return }
+        let name = saved.name
+        perform(message: "Updating blocklist on “\(name)”…", completion: nil) {
+            do {
+                let count = try await session.updateBlocklist()
+                return "Blocklist updated on “\(name)”. Downloaded \(ServerSettingsFormController.blocklistRuleCount(count))."
+            } catch BlocklistUpdateError.unverified {
+                throw ServerOptionsError(message: "Couldn’t verify whether the blocklist on “\(name)” was updated. Click Revert to load the server’s current values.")
+            } catch {
+                let detail: String
+                if case .rpcError = error as? TransmissionError {
+                    detail = "The server couldn’t download or read its saved blocklist."
+                } else {
+                    detail = Self.shortMessage(error)
+                }
+                throw ServerOptionsError(message: "Couldn’t update the blocklist on “\(name)”. \(detail)")
+            }
+        }
+    }
+
     /// Opens the bandwidth groups editor as a sheet; it keeps its own Apply Group.
     private func manageGroups() {
         guard let id = selectedServerID, let session = remote[id]?.session, let window, groupsController == nil else { return }
@@ -1038,13 +1061,13 @@ final class SettingsWindowController: NSWindowController {
             let result = statusLabel.stringValue
             let color = statusLabel.textColor
             refreshServerUI()
+            if let key = focusKey { focus(key) }
             statusLabel.stringValue = result
             statusLabel.textColor = color
             if let window {
                 NSAccessibility.post(element: window, notification: .announcementRequested,
                                      userInfo: [.announcement: result, .priority: NSAccessibilityPriorityLevel.high.rawValue])
             }
-            if let key = focusKey { focus(key) }
             completion?(ok)
         }
     }

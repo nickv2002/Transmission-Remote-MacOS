@@ -17,7 +17,7 @@ struct ServerSettingsScopeTests {
     @Test func tierCountsMatchTheDesign() {
         let counts = Dictionary(grouping: ServerOption.definitions, by: \.tier).mapValues(\.count)
         #expect(counts[.essential] == 20)
-        #expect(counts[.common] == 13)
+        #expect(counts[.common] == 15)
         #expect(counts[.advanced] == 17)
         // Advanced settings live only on the Advanced tab, and only there.
         #expect(ServerOption.definitions.allSatisfy { ($0.tier == .advanced) == ($0.pane == .advanced) })
