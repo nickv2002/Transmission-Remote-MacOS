@@ -332,10 +332,11 @@ final class SettingsWindowController: NSWindowController {
 
         let separator = NSBox()
         separator.boxType = .separator
-        separator.isHidden = true   // the panel's own bottom edge now divides the tab content from the footer
         // The tab content sits on its own panel, a shade apart from the window and
         // running out to the window's right edge, so it's clear the tabs swap this
         // area and its scroll bar sits at the window's edge.
+        let panelClip = NSView()
+        panelClip.clipsToBounds = true
         contentPanel.boxType = .custom
         contentPanel.borderWidth = 1
         contentPanel.borderColor = .separatorColor
@@ -343,7 +344,9 @@ final class SettingsWindowController: NSWindowController {
         contentPanel.cornerRadius = 0
         contentPanel.contentViewMargins = .zero
         contentPanel.setAccessibilityIdentifier("server-options-panel")
-        for view in [header, tabPicker, contentPanel, tabView, separator, statusLabel, spinner, revertButton, applyButton] {
+        contentPanel.translatesAutoresizingMaskIntoConstraints = false
+        panelClip.addSubview(contentPanel)
+        for view in [header, tabPicker, panelClip, tabView, statusLabel, spinner, revertButton, applyButton, separator] {
             view.translatesAutoresizingMaskIntoConstraints = false
             serverView.addSubview(view)
         }
@@ -355,17 +358,23 @@ final class SettingsWindowController: NSWindowController {
             tabPicker.leadingAnchor.constraint(equalTo: serverView.leadingAnchor),
             tabPicker.trailingAnchor.constraint(lessThanOrEqualTo: serverView.trailingAnchor),
             // The panel bleeds past the detail inset: back to the divider, out to the window edge.
-            contentPanel.topAnchor.constraint(equalTo: tabPicker.bottomAnchor, constant: 12),
-            contentPanel.leadingAnchor.constraint(equalTo: serverView.leadingAnchor, constant: -20),
-            contentPanel.trailingAnchor.constraint(equalTo: serverView.trailingAnchor, constant: 20),
-            contentPanel.bottomAnchor.constraint(equalTo: tabView.bottomAnchor, constant: 0),
-            tabView.topAnchor.constraint(equalTo: contentPanel.topAnchor, constant: 8),
+            panelClip.topAnchor.constraint(equalTo: tabPicker.bottomAnchor, constant: 12),
+            panelClip.leadingAnchor.constraint(equalTo: serverView.leadingAnchor, constant: -20),
+            panelClip.trailingAnchor.constraint(equalTo: serverView.trailingAnchor, constant: 20),
+            panelClip.bottomAnchor.constraint(equalTo: tabView.bottomAnchor),
+            contentPanel.topAnchor.constraint(equalTo: panelClip.topAnchor),
+            contentPanel.leadingAnchor.constraint(equalTo: panelClip.leadingAnchor),
+            contentPanel.trailingAnchor.constraint(equalTo: panelClip.trailingAnchor),
+            // Clip the panel's bottom border so the separator draws the only stroke here.
+            contentPanel.bottomAnchor.constraint(equalTo: panelClip.bottomAnchor, constant: contentPanel.borderWidth),
+            tabView.topAnchor.constraint(equalTo: panelClip.topAnchor, constant: 8),
             tabView.leadingAnchor.constraint(equalTo: serverView.leadingAnchor),
-            tabView.trailingAnchor.constraint(equalTo: contentPanel.trailingAnchor),
-            separator.topAnchor.constraint(equalTo: tabView.bottomAnchor, constant: 8),
-            separator.leadingAnchor.constraint(equalTo: serverView.leadingAnchor),
-            separator.trailingAnchor.constraint(equalTo: serverView.trailingAnchor),
-            statusLabel.topAnchor.constraint(equalTo: separator.bottomAnchor, constant: 8),
+            tabView.trailingAnchor.constraint(equalTo: panelClip.trailingAnchor),
+            separator.bottomAnchor.constraint(equalTo: tabView.bottomAnchor),
+            separator.leadingAnchor.constraint(equalTo: panelClip.leadingAnchor),
+            separator.trailingAnchor.constraint(equalTo: panelClip.trailingAnchor),
+            separator.heightAnchor.constraint(equalToConstant: 1),
+            statusLabel.topAnchor.constraint(equalTo: tabView.bottomAnchor, constant: 17),
             statusLabel.leadingAnchor.constraint(equalTo: serverView.leadingAnchor),
             statusLabel.trailingAnchor.constraint(equalTo: serverView.trailingAnchor),
             statusLabel.heightAnchor.constraint(greaterThanOrEqualToConstant: 16),
