@@ -117,8 +117,10 @@ final class MainWindowController: NSWindowController {
     /// Full sorted model — every torrent from the server.
     var torrents: [Torrent] = []
     private var smoothTorrentSpeeds = false
-    private var torrentSpeedSamplingActive = false
+    private var isTorrentListVisible = false
     private var torrentSpeedHistory = TorrentSpeedHistory()
+    private var showRelativeTorrentDates = false
+    private lazy var relativeTorrentDateFormatter = Formatters.relativeDateFormatter()
 
     /// Default disposition of a `.torrent` file after the daemon accepts it
     /// (from Settings); the Add dialog seeds its per-add dropdown from this.
@@ -322,6 +324,7 @@ final class MainWindowController: NSWindowController {
         self.showPeerCountry = config.showPeerCountry
         self.showPeerHostnames = config.showPeerHostnames
         self.smoothTorrentSpeeds = config.smoothTorrentSpeeds
+        self.showRelativeTorrentDates = config.showRelativeTorrentDates
         self.addLinksFromClipboard = config.addLinksFromClipboard
 
         let window = NSWindow(
@@ -393,6 +396,10 @@ final class MainWindowController: NSWindowController {
         if smoothTorrentSpeeds != config.smoothTorrentSpeeds {
             smoothTorrentSpeeds = config.smoothTorrentSpeeds
             resetTorrentSpeedHistory()
+        }
+        if showRelativeTorrentDates != config.showRelativeTorrentDates {
+            showRelativeTorrentDates = config.showRelativeTorrentDates
+            reloadTorrentDateColumns()
         }
         if config.addLinksFromClipboard && !addLinksFromClipboard {
             // Just enabled: only react to copies made from now on.
@@ -724,12 +731,13 @@ final class MainWindowController: NSWindowController {
     @objc private func autoSizeColumns(_ sender: Any?) {
         let font = NSFont.systemFont(ofSize: NSFont.systemFontSize)
         let attrs: [NSAttributedString.Key: Any] = [.font: font]
+        let reference = Date.now
         for col in tableView.tableColumns where !col.isHidden {
             guard let column = Column(rawValue: col.identifier.rawValue) else { continue }
             if column == .progress { continue }   // fixed-style bar cell
             var maxWidth = (col.title as NSString).size(withAttributes: attrs).width + 16
             for t in displayed {
-                let text = cellText(for: column, torrent: t)
+                let text = cellText(for: column, torrent: t, dateReference: reference)
                 let w = (text as NSString).size(withAttributes: attrs).width + 16
                 if w > maxWidth { maxWidth = w }
             }
@@ -766,6 +774,9 @@ final class MainWindowController: NSWindowController {
             } else {
                 self.fetchSpinner.stopAnimation(nil)
                 self.idleDot.isHidden = false
+                if self.isTorrentListVisible, self.showRelativeTorrentDates, case .failed = self.refresh.state {
+                    self.reloadTorrentDateColumns()
+                }
             }
         }
     }
@@ -791,7 +802,7 @@ final class MainWindowController: NSWindowController {
         // there.
         let detailResponder = window?.firstResponder
         let previousIds = displayed.map(\.id)
-        if smoothTorrentSpeeds, torrentSpeedSamplingActive, let client = refresh.activeClient,
+        if smoothTorrentSpeeds, isTorrentListVisible, let client = refresh.activeClient,
            refresh.resolvedServer?.id == refresh.activeServerConfig.id {
             if trackersSourceClient !== client { torrentSpeedHistory = TorrentSpeedHistory() }
             torrentSpeedHistory.observe(incoming)
@@ -1194,9 +1205,24 @@ final class MainWindowController: NSWindowController {
         updatePieceMap()
     }
 
+    private func reloadTorrentDateColumns() {
+        guard !displayed.isEmpty else { return }
+        let dateIDs = [Column.added.identifier, Column.completed.identifier, Column.lastActivity.identifier]
+        let columns = IndexSet(tableView.tableColumns.enumerated().compactMap { index, column in
+            !column.isHidden && dateIDs.contains(column.identifier) ? index : nil
+        })
+        guard !columns.isEmpty else { return }
+        tableView.reloadData(forRowIndexes: IndexSet(0..<displayed.count), columnIndexes: columns)
+    }
+
+    private func torrentDateText(_ epoch: Double, relativeTo reference: Date?) -> String {
+        guard showRelativeTorrentDates else { return Formatters.date(epoch) }
+        return Formatters.relativeDate(epoch, relativeTo: reference ?? .now, formatter: relativeTorrentDateFormatter)
+    }
+
     /// Text shown for a torrent in a given column (shared by the cell view and the
     /// auto-size routine). Progress renders as a bar, so it returns "".
-    private func cellText(for column: Column, torrent t: Torrent) -> String {
+    private func cellText(for column: Column, torrent t: Torrent, dateReference: Date? = nil) -> String {
         switch column {
         case .queue: return "\(t.queuePosition + 1)"
         case .name: return t.name
@@ -1210,10 +1236,10 @@ final class MainWindowController: NSWindowController {
         case .ratio: return Formatters.ratio(t.uploadRatio)
         case .uploaded: return Formatters.size(t.uploadedEver)
         case .ratioLimit: return t.seedRatioDisplay
-        case .added: return Formatters.date(t.addedDate)
-        case .completed: return Formatters.date(t.doneDate)
+        case .added: return torrentDateText(t.addedDate, relativeTo: dateReference)
+        case .completed: return torrentDateText(t.doneDate, relativeTo: dateReference)
         case .seedingTime: return t.secondsSeeding.map(Formatters.duration) ?? "—"
-        case .lastActivity: return Formatters.date(t.activityDate)
+        case .lastActivity: return torrentDateText(t.activityDate, relativeTo: dateReference)
         case .tracker: return t.trackerHost ?? "—"
         case .error: return t.errorString.components(separatedBy: .newlines).joined(separator: " ")
         case .seeds: return Formatters.peerCount(connected: t.seedsConnected, total: t.seedsTotal)
@@ -1269,8 +1295,8 @@ final class MainWindowController: NSWindowController {
     }
 
     @objc private func windowHidden() {
+        isTorrentListVisible = false
         refresh.setPaused(true)
-        torrentSpeedSamplingActive = false
         resetTorrentSpeedHistory()
         clearPeers()
     }
@@ -1282,9 +1308,10 @@ final class MainWindowController: NSWindowController {
 
     @objc func updatePollingVisibility() {
         let paused = NSApp.isHidden || window?.isVisible != true || window?.isMiniaturized == true
+        isTorrentListVisible = !paused
         refresh.setPaused(paused)
-        torrentSpeedSamplingActive = !paused
         if paused { resetTorrentSpeedHistory() }
+        if !paused, showRelativeTorrentDates { reloadTorrentDateColumns() }
         synchronizePeerVisibility()
     }
 
@@ -1388,7 +1415,8 @@ extension MainWindowController: NSTableViewDataSource, NSTableViewDelegate {
                     return c
                 }()
             cell.configure(epoch: epoch, midThreshold: addedWidthThresholds.mid,
-                           fullThreshold: addedWidthThresholds.full)
+                           fullThreshold: addedWidthThresholds.full,
+                           relativeText: showRelativeTorrentDates ? torrentDateText(epoch, relativeTo: nil) : nil)
             return cell
         }
 
@@ -1516,7 +1544,7 @@ extension MainWindowController: NSTableViewDataSource, NSTableViewDelegate {
     }
 }
 
-/// Cell for the Added column that adapts the date detail to the column width in
+/// Date cell that adapts absolute dates to the column width in
 /// three steps: numeric date when narrow, numeric date+time at a middle width, and
 /// the full date+time when wide. It decides in `layout()` — called on every frame
 /// change, including continuously while the column is dragged — so the form flips
@@ -1531,6 +1559,7 @@ final class AddedDateCellView: NSTableCellView {
     private var epoch: Double = 0
     private var midThreshold: CGFloat = 0
     private var fullThreshold: CGFloat = .greatestFiniteMagnitude
+    private var showsRelativeDate = false
     /// Tracks the last form rendered so `layout()` only rewrites text on a change.
     private var currentForm: Form?
 
@@ -1551,17 +1580,25 @@ final class AddedDateCellView: NSTableCellView {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
-    func configure(epoch: Double, midThreshold: CGFloat, fullThreshold: CGFloat) {
+    func configure(epoch: Double, midThreshold: CGFloat, fullThreshold: CGFloat, relativeText: String? = nil) {
         self.epoch = epoch
         self.midThreshold = midThreshold
         self.fullThreshold = fullThreshold
+        showsRelativeDate = relativeText != nil
+        let exactDate = showsRelativeDate && epoch > 0 && epoch.isFinite ? Formatters.dateTime(epoch) : nil
+        toolTip = exactDate
+        label.setAccessibilityHelp(exactDate)
         currentForm = nil          // force a re-render for the (reused) cell
-        applyText()
+        if let relativeText {
+            label.stringValue = relativeText
+        } else {
+            applyText()
+        }
     }
 
     override func layout() {
         super.layout()
-        applyText()
+        if !showsRelativeDate { applyText() }
     }
 
     private func applyText() {

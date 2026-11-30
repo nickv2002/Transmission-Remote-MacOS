@@ -494,6 +494,18 @@ final class SettingsEditorTests: XCTestCase {
         XCTAssertTrue(SettingsEditor(config).smoothTorrentSpeeds)
     }
 
+    func testRelativeTorrentDatesDefaultOffAndPersistThroughEditorAndJSON() throws {
+        let legacy = try PreferencesStore.decode(Data("{}".utf8))
+        XCTAssertFalse(legacy.showRelativeTorrentDates)
+        var editor = SettingsEditor(sample())
+        XCTAssertFalse(editor.showRelativeTorrentDates)
+        XCTAssertTrue(editor.setShowRelativeTorrentDates(true).showRelativeTorrentDates)
+        XCTAssertFalse(editor.isDirty)
+        editor.setRefreshSeconds(9)
+        let config = try PreferencesStore.decode(PreferencesStore.encode(editor.save()))
+        XCTAssertTrue(SettingsEditor(config).showRelativeTorrentDates)
+    }
+
     func testRemoveTorrentFileSettingsSurviveOpenAndUnrelatedSave() {
         // The editor rebuilds AppConfig when it opens and on save; the removal
         // setting must carry through both rather than reset to its default.

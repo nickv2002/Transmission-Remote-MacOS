@@ -244,6 +244,7 @@ struct AppConfig: Codable, Sendable, Equatable {
     /// Peers tab: look up and display hostnames using this Mac’s DNS.
     var showPeerHostnames: Bool
     var smoothTorrentSpeeds: Bool
+    var showRelativeTorrentDates: Bool
     /// Title bar shown/hidden and toolbar button labels shown/hidden.
     var toolbarLayout: ToolbarLayout
     var watchFolder: WatchFolderSettings
@@ -251,7 +252,7 @@ struct AppConfig: Codable, Sendable, Equatable {
     enum CodingKeys: String, CodingKey {
         case servers, refreshSeconds, currentServer, autoCheckForUpdates, notifyOnDownloadCompletion
         case removeTorrentFileMethod, showAddOptions, addLinksFromClipboard, filesFoldersFirst
-        case showPieceMap, showPeerCountry, showPeerHostnames, smoothTorrentSpeeds
+        case showPieceMap, showPeerCountry, showPeerHostnames, smoothTorrentSpeeds, showRelativeTorrentDates
         case titleBar, toolbarLabels
         case toolbarLayout   // legacy single "default"/"compact" setting, decode-only
         case watchFolder
@@ -268,6 +269,7 @@ struct AppConfig: Codable, Sendable, Equatable {
          showPeerCountry: Bool = false,
          showPeerHostnames: Bool = false,
          smoothTorrentSpeeds: Bool = false,
+         showRelativeTorrentDates: Bool = false,
          toolbarLayout: ToolbarLayout = .default,
          watchFolder: WatchFolderSettings = .init()) {
         self.servers = Self.normalizedServers(servers.isEmpty ? [.localhost] : servers)
@@ -283,6 +285,7 @@ struct AppConfig: Codable, Sendable, Equatable {
         self.showPeerCountry = showPeerCountry
         self.showPeerHostnames = showPeerHostnames
         self.smoothTorrentSpeeds = smoothTorrentSpeeds
+        self.showRelativeTorrentDates = showRelativeTorrentDates
         self.toolbarLayout = toolbarLayout
         self.watchFolder = watchFolder
     }
@@ -350,6 +353,7 @@ struct AppConfig: Codable, Sendable, Equatable {
         showPeerCountry = try c.decodeIfPresent(Bool.self, forKey: .showPeerCountry) ?? false
         showPeerHostnames = try c.decodeIfPresent(Bool.self, forKey: .showPeerHostnames) ?? false
         smoothTorrentSpeeds = try c.decodeIfPresent(Bool.self, forKey: .smoothTorrentSpeeds) ?? false
+        showRelativeTorrentDates = try c.decodeIfPresent(Bool.self, forKey: .showRelativeTorrentDates) ?? false
         // Raw string, like `removeTorrentFileMethod`: unknown values fall back.
         // The legacy `toolbarLayout` ("compact") only ever meant icon-only buttons
         // (and, wrongly, a hidden title), so it now maps to labels off.
@@ -379,6 +383,7 @@ struct AppConfig: Codable, Sendable, Equatable {
         try c.encode(showPeerCountry, forKey: .showPeerCountry)
         try c.encode(showPeerHostnames, forKey: .showPeerHostnames)
         try c.encode(smoothTorrentSpeeds, forKey: .smoothTorrentSpeeds)
+        try c.encode(showRelativeTorrentDates, forKey: .showRelativeTorrentDates)
         try c.encode(toolbarLayout.titleBar, forKey: .titleBar)
         try c.encode(toolbarLayout.showsLabels, forKey: .toolbarLabels)
         try c.encode(watchFolder, forKey: .watchFolder)

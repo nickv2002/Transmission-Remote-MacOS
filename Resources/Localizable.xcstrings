@@ -1145,6 +1145,16 @@
         }
       }
     },
+    "Applies to Added, Completed, and Last Activity. Hover over a value to see the exact date and time.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Для столбцов «Добавлен», «Завершено» и «Последняя активность». Наведите указатель на значение, чтобы увидеть дату и точное время."
+          }
+        }
+      }
+    },
     "Apply": {
       "localizations": {
         "ru": {
@@ -6547,6 +6557,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Показывать карту частей на вкладке «Информация»"
+          }
+        }
+      }
+    },
+    "Show relative dates in the torrent list": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Показывать относительные даты в списке торрентов"
           }
         }
       }

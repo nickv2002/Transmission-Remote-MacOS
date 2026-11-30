@@ -33,6 +33,7 @@ final class SettingsGeneralPane: NSObject, NSTextFieldDelegate {
     private let peerCountryBox = NSButton(checkboxWithTitle: String(localized: "Show peer countries in the Peers tab"), target: nil, action: nil)
     private let peerHostnamesBox = NSButton(checkboxWithTitle: String(localized: "Show peer hostnames in the Peers tab"), target: nil, action: nil)
     private let smoothTorrentSpeedsBox = NSButton(checkboxWithTitle: String(localized: "Smooth displayed torrent speeds"), target: nil, action: nil)
+    private let relativeTorrentDatesBox = NSButton(checkboxWithTitle: String(localized: "Show relative dates in the torrent list"), target: nil, action: nil)
     private let peerCountryStatus = NSTextField(wrappingLabelWithString: "")
     private let peerCountryButton = NSButton(title: String(localized: "Update Now"), target: nil, action: nil)
     private var geoObserver: NSObjectProtocol?
@@ -122,6 +123,12 @@ final class SettingsGeneralPane: NSObject, NSTextFieldDelegate {
         smoothTorrentSpeedsBox.setAccessibilityIdentifier("settings-smooth-torrent-speeds")
         smoothTorrentSpeedsBox.toolTip = smoothingHelp
         smoothTorrentSpeedsBox.setAccessibilityHelp(smoothingHelp)
+        let relativeDateHelp = String(localized: "Applies to Added, Completed, and Last Activity. Hover over a value to see the exact date and time.")
+        relativeTorrentDatesBox.target = self
+        relativeTorrentDatesBox.action = #selector(relativeTorrentDatesChanged)
+        relativeTorrentDatesBox.setAccessibilityIdentifier("settings-relative-torrent-dates")
+        relativeTorrentDatesBox.toolTip = relativeDateHelp
+        relativeTorrentDatesBox.setAccessibilityHelp(relativeDateHelp)
         geoObserver = NotificationCenter.default.addObserver(forName: .geoIPDatabaseDidChange, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.reloadPeerCountryStatus() }
         }
@@ -182,6 +189,7 @@ final class SettingsGeneralPane: NSObject, NSTextFieldDelegate {
             attributionCaption(),
             peerHostnamesBox,
             smoothTorrentSpeedsBox,
+            relativeTorrentDatesBox,
         ]
         let separator = NSBox()
         separator.boxType = .separator
@@ -286,6 +294,7 @@ final class SettingsGeneralPane: NSObject, NSTextFieldDelegate {
         peerCountryBox.state = editor.showPeerCountry ? .on : .off
         peerHostnamesBox.state = editor.showPeerHostnames ? .on : .off
         smoothTorrentSpeedsBox.state = editor.smoothTorrentSpeeds ? .on : .off
+        relativeTorrentDatesBox.state = editor.showRelativeTorrentDates ? .on : .off
         reloadPeerCountryStatus()
         reloadHandlerStatus()
         reloadDownloadNotificationStatus()
@@ -458,6 +467,11 @@ final class SettingsGeneralPane: NSObject, NSTextFieldDelegate {
     @objc private func smoothTorrentSpeedsChanged() {
         let on = smoothTorrentSpeedsBox.state == .on
         apply { $0.setSmoothTorrentSpeeds(on) }
+    }
+
+    @objc private func relativeTorrentDatesChanged() {
+        let on = relativeTorrentDatesBox.state == .on
+        apply { $0.setShowRelativeTorrentDates(on) }
     }
     #if !DEBUG
     @objc private func autoCheckChanged() { let on = autoCheckBox.state == .on; apply { $0.setAutoCheckForUpdates(on) } }
