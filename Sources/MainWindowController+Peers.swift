@@ -160,8 +160,7 @@ extension MainWindowController {
 
     private func currentPeerTarget() -> PeerTarget? {
         guard !NSApp.isHidden, window?.isVisible == true, window?.isMiniaturized == false,
-              !detailTabView.isHiddenOrHasHiddenAncestor,
-              (detailTabView.superview as? NSSplitView)?.isSubviewCollapsed(detailTabView) != true,
+              isDetailPaneVisible,
               detailTabView.selectedTabViewItem?.identifier as? String == "peers",
               let client = activeTorrentListClient else { return nil }
         let selection = selectedTorrents
@@ -213,8 +212,8 @@ extension MainWindowController {
 
     /// "Peers (N)" while a torrent's peers are loaded, plain "Peers" otherwise.
     private func updatePeersTabLabel() {
-        guard let item = detailTabView.tabViewItems.first(where: { ($0.identifier as? String) == "peers" }) else { return }
-        item.label = peers.isEmpty ? String(localized: "Peers") : String(localized: "Peers (\(peers.count))")
+        let label = peers.isEmpty ? String(localized: "Peers") : String(localized: "Peers (\(peers.count))")
+        setDetailTabLabel(label, identifier: "peers")
     }
 
     /// Re-derive `displayedPeers` from `peers` (the daemon's order, or the

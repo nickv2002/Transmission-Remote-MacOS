@@ -8075,6 +8075,16 @@
         }
       }
     },
+    "Torrent details": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сведения о торренте"
+          }
+        }
+      }
+    },
     "Torrent file after adding:": {
       "localizations": {
         "ru": {

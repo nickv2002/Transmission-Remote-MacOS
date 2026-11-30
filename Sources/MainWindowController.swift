@@ -24,9 +24,17 @@ final class MainWindowController: NSWindowController {
     /// The toast currently on screen, if any, so a new toast can replace it at once.
     private weak var activeToast: ToastView?
 
-    /// Detail-pane tabs (Info / Files / Trackers / Peers), the per-file tree
+    /// Detail-pane tabs (Info / Files / Trackers / Peers / Properties), the per-file tree
     /// (NSOutlineView), and the trackers and peers tables (NSTableView).
     let detailTabView = NSTabView()
+    private let detailTabPicker = NSSegmentedControl()
+    private let detailSplit = NSSplitView()
+    private let detailPane = NSBox()
+    private static let minimumDetailHeight: CGFloat = 96
+    private static let minimumTorrentListHeight: CGFloat = 64
+    var isDetailPaneVisible: Bool {
+        !detailTabView.isHiddenOrHasHiddenAncestor && !detailSplit.isSubviewCollapsed(detailPane)
+    }
     let filesOutline = FilesOutlineView()
     let trackersTable = NSTableView()
     let addTrackerButton = NSButton()
@@ -541,6 +549,7 @@ final class MainWindowController: NSWindowController {
         ])
         detailScroll.documentView = detailContainer
         detailScroll.hasVerticalScroller = true
+        detailScroll.drawsBackground = false
         detailContainer.translatesAutoresizingMaskIntoConstraints = false
         NSLayoutConstraint.activate([
             detailContainer.leadingAnchor.constraint(equalTo: detailScroll.contentView.leadingAnchor),
@@ -552,6 +561,8 @@ final class MainWindowController: NSWindowController {
         // (per-tracker table) + Peers (per-peer table) + Properties (editable settings).
         // Delegate is wired AFTER setup so that addTabViewItem / selectTabViewItem
         // during init cannot overwrite the user's saved tab preference.
+        detailTabView.tabViewType = .noTabsNoBorder
+        detailTabView.drawsBackground = false
         let filesScroll = buildFilesOutline()
         let trackersView = buildTrackersTab()
         let peersScroll = buildPeersTable()
@@ -580,15 +591,16 @@ final class MainWindowController: NSWindowController {
             detailTabView.selectTabViewItem(item)
         }
         detailTabView.delegate = self
+        buildDetailPane()
 
-        // Vertical split between table and detail.
-        let split = NSSplitView()
-        split.isVertical = false
-        split.dividerStyle = .thin
-        split.addArrangedSubview(listPane)
-        split.addArrangedSubview(detailTabView)
-        split.translatesAutoresizingMaskIntoConstraints = false
-        split.autosaveName = "DetailSplit"
+        // One horizontal divider between the table and the detail pane.
+        detailSplit.isVertical = false
+        detailSplit.dividerStyle = .thin
+        detailSplit.delegate = self
+        detailSplit.addArrangedSubview(listPane)
+        detailSplit.addArrangedSubview(detailPane)
+        detailSplit.translatesAutoresizingMaskIntoConstraints = false
+        detailSplit.autosaveName = "DetailSplit"
 
         // Sidebar filter groups, then the table/detail split, side by side.
         sidebar.onFilterChange = { [weak self] filter in self?.applyFilter(filter) }
@@ -606,7 +618,7 @@ final class MainWindowController: NSWindowController {
         mainSplit.isVertical = true
         mainSplit.dividerStyle = .thin
         mainSplit.addArrangedSubview(sidebar.scrollView)
-        mainSplit.addArrangedSubview(split)
+        mainSplit.addArrangedSubview(detailSplit)
         mainSplit.setHoldingPriority(.defaultLow, forSubviewAt: 0)
         mainSplit.translatesAutoresizingMaskIntoConstraints = false
         mainSplit.autosaveName = "MainSplit"
@@ -677,17 +689,79 @@ final class MainWindowController: NSWindowController {
 
         // Give the detail pane and sidebar sensible starting sizes once laid out —
         // but only when there's no autosaved divider position to restore.
-        DispatchQueue.main.async {
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
             let defaults = UserDefaults.standard
-            if defaults.object(forKey: "NSSplitView Subview Frames DetailSplit") == nil {
-                let h = split.bounds.height
-                if h > 200 { split.setPosition(h - 170, ofDividerAt: 0) }
+            let height = detailSplit.bounds.height
+            if height > 200 {
+                if defaults.object(forKey: "NSSplitView Subview Frames DetailSplit") == nil {
+                    detailSplit.setPosition(height - 170, ofDividerAt: 0)
+                } else if detailPane.frame.height < Self.minimumDetailHeight {
+                    detailSplit.setPosition(height - Self.minimumDetailHeight - detailSplit.dividerThickness,
+                                            ofDividerAt: 0)
+                }
             }
             if defaults.object(forKey: "NSSplitView Subview Frames MainSplit") == nil {
                 mainSplit.setPosition(190, ofDividerAt: 0)
             }
         }
         applyFieldGroups()
+    }
+
+    private func buildDetailPane() {
+        detailTabPicker.segmentCount = detailTabView.numberOfTabViewItems
+        detailTabPicker.trackingMode = .selectOne
+        detailTabPicker.segmentDistribution = .fillProportionally
+        detailTabPicker.target = self
+        detailTabPicker.action = #selector(pickDetailTab(_:))
+        detailTabPicker.cell?.setAccessibilityLabel(String(localized: "Torrent details"))
+        detailTabPicker.setAccessibilityIdentifier("torrent-detail-picker")
+        for (index, tab) in detailTabView.tabViewItems.enumerated() {
+            detailTabPicker.setLabel(tab.label, forSegment: index)
+        }
+        synchronizeDetailTabPicker()
+
+        detailPane.boxType = .custom
+        detailPane.borderWidth = 0
+        detailPane.titlePosition = .noTitle
+        detailPane.contentViewMargins = .zero
+        detailPane.fillColor = .controlBackgroundColor
+        let body = NSView()
+        detailPane.contentView = body
+        for view in [detailTabPicker, detailTabView] {
+            view.translatesAutoresizingMaskIntoConstraints = false
+            body.addSubview(view)
+        }
+        NSLayoutConstraint.activate([
+            detailTabPicker.topAnchor.constraint(equalTo: body.topAnchor, constant: 11),
+            detailTabPicker.centerXAnchor.constraint(equalTo: body.centerXAnchor),
+            detailTabPicker.leadingAnchor.constraint(greaterThanOrEqualTo: body.leadingAnchor, constant: 8),
+            detailTabPicker.trailingAnchor.constraint(lessThanOrEqualTo: body.trailingAnchor, constant: -8),
+            detailTabView.topAnchor.constraint(equalTo: detailTabPicker.bottomAnchor, constant: 8),
+            detailTabView.leadingAnchor.constraint(equalTo: body.leadingAnchor),
+            detailTabView.trailingAnchor.constraint(equalTo: body.trailingAnchor),
+            detailTabView.bottomAnchor.constraint(equalTo: body.bottomAnchor),
+        ])
+    }
+
+    @objc private func pickDetailTab(_ picker: NSSegmentedControl) {
+        let index = picker.selectedSegment
+        guard detailTabView.tabViewItems.indices.contains(index) else { return }
+        detailTabView.selectTabViewItem(at: index)
+    }
+
+    func synchronizeDetailTabPicker() {
+        detailTabPicker.selectedSegment = detailTabView.selectedTabViewItem.map(detailTabView.indexOfTabViewItem) ?? -1
+    }
+
+    func setDetailTabLabel(_ label: String, identifier: String) {
+        guard let index = detailTabView.tabViewItems.firstIndex(where: { ($0.identifier as? String) == identifier })
+        else { return }
+        let item = detailTabView.tabViewItem(at: index)
+        guard item.label != label else { return }
+        item.label = label
+        detailTabPicker.setLabel(label, forSegment: index)
+        detailTabPicker.invalidateIntrinsicContentSize()
     }
 
     private func configureColumns() {
@@ -1346,10 +1420,8 @@ final class MainWindowController: NSWindowController {
         nc.addObserver(self, selector: #selector(updatePollingVisibility), name: NSWindow.didDeminiaturizeNotification, object: window)
         nc.addObserver(self, selector: #selector(updatePollingVisibility), name: NSWindow.didBecomeKeyNotification, object: window)
         nc.addObserver(self, selector: #selector(appBecameActive), name: NSApplication.didBecomeActiveNotification, object: nil)
-        if let detailSplit = detailTabView.superview as? NSSplitView {
-            nc.addObserver(self, selector: #selector(synchronizePeerVisibility),
-                           name: NSSplitView.didResizeSubviewsNotification, object: detailSplit)
-        }
+        nc.addObserver(self, selector: #selector(synchronizePeerVisibility),
+                       name: NSSplitView.didResizeSubviewsNotification, object: detailSplit)
     }
 
     @objc private func windowHidden() {
@@ -1374,6 +1446,29 @@ final class MainWindowController: NSWindowController {
     }
 
     @objc private func appBecameActive() { checkClipboardForLink() }
+}
+
+extension MainWindowController: NSSplitViewDelegate {
+    func splitView(_ splitView: NSSplitView, resizeSubviewsWithOldSize oldSize: NSSize) {
+        splitView.adjustSubviews()
+        guard splitView.arrangedSubviews.count == 2, let listPane = splitView.arrangedSubviews.first else { return }
+        let availableHeight = splitView.bounds.height - splitView.dividerThickness
+        guard availableHeight >= Self.minimumTorrentListHeight + Self.minimumDetailHeight else { return }
+        if listPane.frame.height < Self.minimumTorrentListHeight {
+            splitView.setPosition(Self.minimumTorrentListHeight, ofDividerAt: 0)
+        } else if detailPane.frame.height < Self.minimumDetailHeight {
+            splitView.setPosition(availableHeight - Self.minimumDetailHeight, ofDividerAt: 0)
+        }
+    }
+
+    func splitView(_ splitView: NSSplitView, shouldAdjustSizeOfSubview subview: NSView) -> Bool {
+        subview !== detailPane
+    }
+
+    func splitView(_ splitView: NSSplitView, constrainMaxCoordinate proposedMaximumPosition: CGFloat,
+                   ofSubviewAt dividerIndex: Int) -> CGFloat {
+        max(0, proposedMaximumPosition - Self.minimumDetailHeight)
+    }
 }
 
 // MARK: - Header menu
