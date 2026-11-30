@@ -39,6 +39,7 @@ final class MainWindowController: NSWindowController {
     let sidebar = SidebarController()
     /// The active sidebar filter applied before the search filter.
     private var activeFilter: SidebarFilter = .all
+    private let searchEmptyState = NSStackView()
     private var labelSelectionHashes: Set<String> = []
     private(set) var labelSelectionRevision = UUID()
     private(set) var mainWindowRevision = UUID()
@@ -486,6 +487,32 @@ final class MainWindowController: NSWindowController {
         scroll.hasVerticalScroller = true
         scroll.hasHorizontalScroller = true
         scroll.autohidesScrollers = true
+        let listPane = NSView()
+        listPane.clipsToBounds = true
+        let emptyTitle = NSTextField(wrappingLabelWithString: String(localized: "No matching torrents"))
+        emptyTitle.alignment = .center
+        emptyTitle.textColor = .secondaryLabelColor
+        let clearSearch = NSButton(title: String(localized: "Clear Search"), target: self, action: #selector(clearSearchFromList(_:)))
+        clearSearch.bezelStyle = .rounded
+        searchEmptyState.orientation = .vertical
+        searchEmptyState.alignment = .centerX
+        searchEmptyState.spacing = 8
+        searchEmptyState.addArrangedSubview(emptyTitle)
+        searchEmptyState.addArrangedSubview(clearSearch)
+        searchEmptyState.isHidden = true
+        for view in [scroll, searchEmptyState] {
+            view.translatesAutoresizingMaskIntoConstraints = false
+            listPane.addSubview(view)
+        }
+        NSLayoutConstraint.activate([
+            scroll.topAnchor.constraint(equalTo: listPane.topAnchor),
+            scroll.leadingAnchor.constraint(equalTo: listPane.leadingAnchor),
+            scroll.trailingAnchor.constraint(equalTo: listPane.trailingAnchor),
+            scroll.bottomAnchor.constraint(equalTo: listPane.bottomAnchor),
+            searchEmptyState.centerXAnchor.constraint(equalTo: scroll.contentView.centerXAnchor),
+            searchEmptyState.centerYAnchor.constraint(equalTo: scroll.contentView.centerYAnchor),
+            searchEmptyState.widthAnchor.constraint(lessThanOrEqualTo: scroll.contentView.widthAnchor, constant: -16),
+        ])
 
         // Detail pane.
         infoGrid.onCopy = { [weak self] value in self?.showToast(String(localized: "Copied: \(value)")) }
@@ -558,7 +585,7 @@ final class MainWindowController: NSWindowController {
         let split = NSSplitView()
         split.isVertical = false
         split.dividerStyle = .thin
-        split.addArrangedSubview(scroll)
+        split.addArrangedSubview(listPane)
         split.addArrangedSubview(detailTabView)
         split.translatesAutoresizingMaskIntoConstraints = false
         split.autosaveName = "DetailSplit"
@@ -766,6 +793,7 @@ final class MainWindowController: NSWindowController {
             self?.resetPropertiesForInactiveServer()
             self?.invalidateTrackerSelectionIfNeeded()
             self?.invalidatePeerSelectionIfNeeded()
+            self?.updateSearchEmptyState()
             self?.updateStatusBar(state: state)
             self?.drainPendingAdds()
             self?.onConnectionStateChanged?()
@@ -873,6 +901,7 @@ final class MainWindowController: NSWindowController {
     /// subsequence matching (see `FuzzyMatch`), ranked by match quality so the
     /// closest matches float to the top (e.g. `ppgrl` finds "papergirls").
     private func rebuildDisplayed() {
+        defer { updateSearchEmptyState() }
         // Sidebar filter first, then the search box.
         let base = activeFilter == .all ? torrents : torrents.filter { activeFilter.matches($0) }
         guard !filterText.isEmpty else {
@@ -894,6 +923,20 @@ final class MainWindowController: NSWindowController {
                 }
                 .map(\.0)
         }
+    }
+
+    private func updateSearchEmptyState() {
+        searchEmptyState.isHidden = filterText.isEmpty || !displayed.isEmpty || activeTorrentListClient == nil
+    }
+
+    @objc private func clearSearchFromList(_ sender: NSButton) {
+        setSearchText("")
+        guard let window else { return }
+        if let searchField, searchField.window === window, !searchField.isHiddenOrHasHiddenAncestor,
+           window.makeFirstResponder(searchField) {
+            return
+        }
+        window.makeFirstResponder(tableView)
     }
 
     private func restoreSelection(_ ids: Set<Int>) {

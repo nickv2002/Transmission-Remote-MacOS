@@ -1825,6 +1825,16 @@
         }
       }
     },
+    "Clear Search": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сбросить поиск"
+          }
+        }
+      }
+    },
     "Click Apply before updating the blocklist.": {
       "localizations": {
         "ru": {
@@ -4877,6 +4887,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ни один хост не ответил"
+          }
+        }
+      }
+    },
+    "No matching torrents": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ничего не найдено"
           }
         }
       }
