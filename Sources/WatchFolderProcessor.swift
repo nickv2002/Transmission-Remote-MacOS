@@ -229,12 +229,12 @@ actor WatchFolderProcessor {
         let preferred = TestIsolation.isActive ? nil : LastGoodHostStore.read(for: server, defaults: .standard)
         let reachable = await ConnectionResolver.firstToRespond(
             server.connectionCandidates, preferred: preferred, headStart: 0.15
-        ) { candidate in
-            guard let probe = try? TransmissionClient(server: candidate, timeout: 5),
-                  (try? await probe.fetchSession()) != nil else { return nil as ServerConfig? }
-            return candidate
+        ) { candidate -> TransmissionClient? in
+            guard let client = try? TransmissionClient(server: candidate, timeout: 30),
+                  (try? await client.fetchSession(timeout: 5)) != nil else { return nil }
+            return client
         }
         guard let reachable else { throw TransmissionError.connectionFailed(String(localized: "The watch folder server is unavailable.")) }
-        return try TransmissionClient(server: reachable, timeout: 30)
+        return reachable
     }
 }

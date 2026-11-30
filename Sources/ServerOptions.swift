@@ -304,13 +304,12 @@ struct ServerOptionsSnapshot: Decodable, Sendable, Equatable {
     var rpcSemver: String?
     var blocklistSize: Int?
 
-    var supportsGroups: Bool { (rpcVersion ?? 0) >= 17 || semverAtLeast(5, 3) }
-    var supportsPortProtocol: Bool { (rpcVersion ?? 0) >= 18 || semverAtLeast(6, 0) }
-    /// The configurable URL appeared after the update method (RPC 5).
-    var supportsBlocklistUpdate: Bool { values[.blocklistURL] != nil && (rpcVersion ?? 5) >= 5 }
-    private func semverAtLeast(_ major: Int, _ minor: Int) -> Bool {
-        let parts = (rpcSemver ?? "").split(separator: ".").compactMap { Int($0) }
-        return parts.count >= 2 && (parts[0] > major || (parts[0] == major && parts[1] >= minor))
+    var capabilities: TransmissionRPCCapabilities { .init(semantic: rpcSemver, legacy: rpcVersion) }
+    var supportsGroups: Bool { capabilities.supportsGroups }
+    var supportsPortProtocol: Bool { capabilities.supportsPortProtocol }
+    var supportsBlocklistUpdate: Bool {
+        let version = capabilities
+        return values[.blocklistURL] != nil && (!version.isKnown || version.supportsBlocklistUpdate)
     }
 
     init(version: String, values: [ServerOption: ServerOptionValue], rpcVersion: Int? = nil, rpcSemver: String? = nil,
@@ -334,7 +333,7 @@ struct ServerOptionsSnapshot: Decodable, Sendable, Equatable {
         let c = try decoder.container(keyedBy: Key.self)
         version = try c.decode(String.self, forKey: Key("version"))
         rpcVersion = try c.decodeIfPresent(Int.self, forKey: Key("rpc-version"))
-        rpcSemver = try c.decodeIfPresent(String.self, forKey: Key("rpc-version-semver"))
+        rpcSemver = try? c.decode(String.self, forKey: Key("rpc-version-semver"))
         if let count = try? c.decode(Int.self, forKey: Key("blocklist-size")), count >= 0 {
             blocklistSize = count
         } else {

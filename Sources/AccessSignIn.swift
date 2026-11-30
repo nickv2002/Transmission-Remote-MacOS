@@ -3,7 +3,7 @@ import Foundation
 /// Signs in to the Cloudflare Access application in front of a server with
 /// Managed OAuth, in the user's default browser:
 ///
-/// 1. Discover: a token-less `session-get` gets Access's `401` Bearer challenge;
+/// 1. Discover: a token-less `session_get` gets Access's `401` Bearer challenge;
 ///    its resource metadata names the authorization server, whose metadata gives
 ///    the endpoints. A redirect to the Access login page instead means Managed
 ///    OAuth is off for the application.
@@ -132,7 +132,7 @@ enum AccessSignIn {
         }
         var probe = request(appURL, env)
         probe.httpMethod = "POST"
-        probe.httpBody = Data(#"{"method":"session-get"}"#.utf8)
+        probe.httpBody = try TransmissionRPCWire.encode(method: "session-get", arguments: [:], dialect: .modern, id: 1)
         probe.setValue("application/json", forHTTPHeaderField: "Content-Type")
         let (_, response) = try await send(probe, env, host: host)
         let challenge = response.value(forHTTPHeaderField: "WWW-Authenticate")

@@ -10,6 +10,8 @@ final class StubURLProtocol: URLProtocol, @unchecked Sendable {
         var status = 200
         var body = #"{"result":"success","arguments":{}}"#
         var headers: [String: String] = [:]
+        var echoRPCID = false
+        var failure: URLError.Code? = nil
     }
 
     private struct HostState: Sendable {
@@ -42,12 +44,29 @@ final class StubURLProtocol: URLProtocol, @unchecked Sendable {
 
     override func startLoading() {
         let host = request.url?.host ?? ""
+        var recorded = request
+        if recorded.httpBody == nil, let stream = recorded.httpBodyStream {
+            stream.open()
+            defer { stream.close() }
+            var bytes = [UInt8](repeating: 0, count: 4096)
+            var data = Data()
+            while true {
+                let count = stream.read(&bytes, maxLength: bytes.count)
+                guard count > 0 else { break }
+                data.append(contentsOf: bytes.prefix(count))
+            }
+            recorded.httpBody = data
+        }
         let reply = Self.state.withLock { all in
             var s = all[host] ?? HostState()
-            s.requests.append(request)
+            s.requests.append(recorded)
             let reply = s.replies.isEmpty ? Reply(status: 599) : s.replies.removeFirst()
             all[host] = s
             return reply
+        }
+        if let failure = reply.failure {
+            client?.urlProtocol(self, didFailWithError: URLError(failure))
+            return
         }
         let response = HTTPURLResponse(url: request.url!, statusCode: reply.status,
                                        httpVersion: "HTTP/1.1", headerFields: reply.headers)!
@@ -60,7 +79,15 @@ final class StubURLProtocol: URLProtocol, @unchecked Sendable {
             client?.urlProtocol(self, wasRedirectedTo: next, redirectResponse: response)
         }
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-        client?.urlProtocol(self, didLoad: Data(reply.body.utf8))
+        var body = Data(reply.body.utf8)
+        if reply.echoRPCID, let requestData = recorded.httpBody,
+           let sent = try? JSONSerialization.jsonObject(with: requestData) as? [String: Any],
+           let id = sent["id"],
+           var response = try? JSONSerialization.jsonObject(with: body) as? [String: Any] {
+            response["id"] = id
+            body = (try? JSONSerialization.data(withJSONObject: response)) ?? body
+        }
+        client?.urlProtocol(self, didLoad: body)
         client?.urlProtocolDidFinishLoading(self)
     }
 

@@ -412,7 +412,7 @@ struct WatchFolderRPCTests {
             .init(body: #"{"result":"success","arguments":{"torrent-added":\#(proof),"torrent-duplicate":\#(proof)}}"#),
         ], for: host)
         let profile = ServerConfig(name: "Watch", host: host, port: 9091, useHTTPS: false, rpcPath: "/rpc")
-        let client = try TransmissionClient(server: profile, configuration: StubURLProtocol.configuration())
+        let client = try TransmissionClient(server: profile, configuration: StubURLProtocol.configuration(), negotiatedDialect: .legacy)
         let destination = "/srv/Сериал "
         try await client.addWatchedTorrent(data, infoHash: hash, downloadDir: destination)
         try await client.addWatchedTorrent(data, infoHash: hash, downloadDir: destination)

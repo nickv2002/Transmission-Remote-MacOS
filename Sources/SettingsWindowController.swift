@@ -632,17 +632,16 @@ final class SettingsWindowController: NSWindowController {
 
     /// The default provider: race the server's host candidates with a fresh client.
     static func resolveService(_ server: ServerConfig) async throws -> ResolvedService {
-        let winner = await ConnectionResolver.firstToRespond(server.connectionCandidates) { candidate -> ServerConfig? in
-            guard let client = try? TransmissionClient(server: candidate, timeout: 5),
-                  (try? await client.fetchSession()) != nil else { return nil }
-            return candidate
+        let winner = await ConnectionResolver.firstToRespond(server.connectionCandidates) { candidate -> (client: TransmissionClient, server: ServerConfig)? in
+            guard let client = try? TransmissionClient(server: candidate, timeout: 30),
+                  (try? await client.fetchSession(timeout: 5)) != nil else { return nil }
+            return (client, candidate)
         }
         guard let winner else {
             throw ServerOptionsError(message: server.hasMultipleHostCandidates
                 ? String(localized: "None of its \(server.connectionCandidates.count) hosts responded.") : String(localized: "The server didn’t respond."))
         }
-        return ResolvedService(service: try TransmissionClient(server: winner, timeout: 30),
-                               endpoint: SettingsConnectionPane.endpointLabel(winner))
+        return ResolvedService(service: winner.client, endpoint: SettingsConnectionPane.endpointLabel(winner.server))
     }
 
     private static func shortMessage(_ error: Error) -> String {

@@ -9019,6 +9019,16 @@
         }
       }
     },
+    "an absolute path on the server is required": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "требуется абсолютный путь на сервере"
+          }
+        }
+      }
+    },
     "auth failed (check username/password)": {
       "localizations": {
         "ru": {
@@ -9221,12 +9231,82 @@
         }
       }
     },
+    "file index out of range": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "недопустимый индекс файла"
+          }
+        }
+      }
+    },
+    "internal server error": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "внутренняя ошибка сервера"
+          }
+        }
+      }
+    },
+    "invalid .torrent data": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "некорректные данные файла .torrent"
+          }
+        }
+      }
+    },
+    "invalid JSON in the request": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "некорректный JSON в запросе"
+          }
+        }
+      }
+    },
+    "invalid RPC request": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "некорректный RPC-запрос"
+          }
+        }
+      }
+    },
     "invalid URL": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "недопустимый URL"
+          }
+        }
+      }
+    },
+    "invalid request parameters": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "некорректные параметры запроса"
+          }
+        }
+      }
+    },
+    "invalid tracker list": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "некорректный список трекеров"
           }
         }
       }
@@ -9481,6 +9561,16 @@
         }
       }
     },
+    "piece index out of range": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "недопустимый индекс части"
+          }
+        }
+      }
+    },
     "redirected (HTTP %lld)": {
       "localizations": {
         "ru": {
@@ -9595,6 +9685,16 @@
         }
       }
     },
+    "system error on the server": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "системная ошибка на сервере"
+          }
+        }
+      }
+    },
     "the browser returned an unexpected response": {
       "localizations": {
         "ru": {
@@ -9651,6 +9751,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "сервер проверил другой протокол IP"
+          }
+        }
+      }
+    },
+    "the server’s HTTP request failed": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "HTTP-запрос сервера завершился ошибкой"
           }
         }
       }
@@ -9762,6 +9872,16 @@
         }
       }
     },
+    "tracker changes were rejected": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "изменения трекеров отклонены"
+          }
+        }
+      }
+    },
     "unexpected response": {
       "localizations": {
         "ru": {
@@ -9788,6 +9908,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "без ограничения"
+          }
+        }
+      }
+    },
+    "unrecognized torrent data or magnet link": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "не удалось распознать данные торрента или магнет-ссылку"
+          }
+        }
+      }
+    },
+    "unsupported RPC method": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "метод RPC не поддерживается"
           }
         }
       }

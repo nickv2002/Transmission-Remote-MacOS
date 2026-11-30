@@ -239,7 +239,7 @@ extension MainWindowController {
     private func trackerSource(for announce: String) -> TrackerSource? {
         if let trackerListURLs { return trackerListURLs.contains(announce) ? .torrent : .server }
         // Transmission introduced server-wide default trackers with RPC 17.
-        if let version = refresh.session?.rpcVersion, !TrackerListText.isSupported(rpcVersion: version) {
+        if let capabilities = refresh.session?.capabilities, capabilities.isKnown, !capabilities.supportsTrackerList {
             return .torrent
         }
         return nil
