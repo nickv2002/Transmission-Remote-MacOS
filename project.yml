@@ -168,6 +168,7 @@ targets:
       - path: Sources/MainWindowController+Files.swift
       - path: Sources/MainWindowController+Labels.swift
       - path: Sources/MainWindowController+Peers.swift
+      - path: Sources/PeerHostnameResolver.swift
       - path: Sources/MainWindowController+Pieces.swift
       - path: Sources/MainWindowController+Trackers.swift
       - path: Sources/MainWindowController+Properties.swift

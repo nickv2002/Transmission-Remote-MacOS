@@ -4091,6 +4091,16 @@
         }
       }
     },
+    "Hostname": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Имя хоста"
+          }
+        }
+      }
+    },
     "Idle": {
       "localizations": {
         "ru": {
@@ -6521,6 +6531,16 @@
         }
       }
     },
+    "Show peer hostnames in the Peers tab": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Показывать имена хостов на вкладке «Пиры»"
+          }
+        }
+      }
+    },
     "Show piece map in the Info tab": {
       "localizations": {
         "ru": {
@@ -8455,6 +8475,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Расписание использует часовой пояс сервера и может переходить через полночь."
+          }
+        }
+      }
+    },
+    "Uses this Mac’s DNS to look up peer hostnames. IP addresses and ports stay visible. If DNS returns no name, the cell stays blank.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Имена хостов определяются через DNS этого Mac. IP-адреса и порты остаются видимыми. Если DNS не возвращает имя, ячейка остаётся пустой."
           }
         }
       }

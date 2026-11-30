@@ -970,6 +970,8 @@ struct TorrentPeer: Decodable, Sendable, Equatable, Identifiable {
     /// ISO 3166 alpha-2 country from the optional GeoIP database; filled in by the
     /// Peers tab after decoding (never sent by the daemon). "" when unknown.
     var countryCode: String = ""
+    /// Reverse DNS result from this Mac, filled in by the Peers tab.
+    var hostname: String?
 
     /// Address + port — unique per connected peer; the identity that survives
     /// the table reloads each poll.
@@ -1021,6 +1023,7 @@ struct TorrentPeer: Decodable, Sendable, Equatable, Identifiable {
 /// One torrent's `peers` array from a single-torrent `torrent-get`.
 struct TorrentPeersEntry: Decodable, Sendable {
     let id: Int
+    let hashString: String?
     let peers: [TorrentPeer]
 }
 
@@ -1066,7 +1069,7 @@ enum PeerFlagLegend {
 /// identifiers (which are the `NSSortDescriptor` keys); sorting itself is the
 /// Foundation-only `sorted` below so it is unit-testable.
 enum PeerSortKey: String, Sendable {
-    case address, country, client, flags, progress, down, up
+    case address, hostname, country, client, flags, progress, down, up
 
     /// `ComparisonResult` for two `Comparable` values (Swift's `Comparable`
     /// has no `compare`, unlike Foundation's `NSNumber`).
@@ -1089,6 +1092,13 @@ enum PeerSortKey: String, Sendable {
             // their digit runs ("10.0.0.2" before "10.0.0.10"), not
             // lexicographically.
             case .address: order = a.address.localizedStandardCompare(b.address)
+            case .hostname:
+                switch (a.hostname, b.hostname) {
+                case (nil, nil): order = .orderedSame
+                case (nil, _): return false
+                case (_, nil): return true
+                case let (lhs?, rhs?): order = lhs.localizedCaseInsensitiveCompare(rhs)
+                }
             case .country:
                 // Unknown countries sort last when ascending.
                 switch (a.countryCode.isEmpty, b.countryCode.isEmpty) {

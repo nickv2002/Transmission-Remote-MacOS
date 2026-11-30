@@ -31,6 +31,7 @@ final class SettingsGeneralPane: NSObject, NSTextFieldDelegate {
     private let foldersFirstBox = NSButton(checkboxWithTitle: String(localized: "List folders before files in the Files tab"), target: nil, action: nil)
     private let pieceMapBox = NSButton(checkboxWithTitle: String(localized: "Show piece map in the Info tab"), target: nil, action: nil)
     private let peerCountryBox = NSButton(checkboxWithTitle: String(localized: "Show peer countries in the Peers tab"), target: nil, action: nil)
+    private let peerHostnamesBox = NSButton(checkboxWithTitle: String(localized: "Show peer hostnames in the Peers tab"), target: nil, action: nil)
     private let peerCountryStatus = NSTextField(wrappingLabelWithString: "")
     private let peerCountryButton = NSButton(title: String(localized: "Update Now"), target: nil, action: nil)
     private var geoObserver: NSObjectProtocol?
@@ -108,6 +109,12 @@ final class SettingsGeneralPane: NSObject, NSTextFieldDelegate {
         peerCountryButton.bezelStyle = .push
         peerCountryButton.target = self
         peerCountryButton.action = #selector(peerCountryUpdate)
+        let hostnameHelp = String(localized: "Uses this Mac’s DNS to look up peer hostnames. IP addresses and ports stay visible. If DNS returns no name, the cell stays blank.")
+        peerHostnamesBox.target = self
+        peerHostnamesBox.action = #selector(peerHostnamesChanged)
+        peerHostnamesBox.setAccessibilityIdentifier("settings-peer-hostnames")
+        peerHostnamesBox.toolTip = hostnameHelp
+        peerHostnamesBox.setAccessibilityHelp(hostnameHelp)
         geoObserver = NotificationCenter.default.addObserver(forName: .geoIPDatabaseDidChange, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.reloadPeerCountryStatus() }
         }
@@ -166,6 +173,7 @@ final class SettingsGeneralPane: NSObject, NSTextFieldDelegate {
             peerCountryBox,
             stack([peerCountryStatus, peerCountryButton]),
             attributionCaption(),
+            peerHostnamesBox,
         ]
         let separator = NSBox()
         separator.boxType = .separator
@@ -268,6 +276,7 @@ final class SettingsGeneralPane: NSObject, NSTextFieldDelegate {
         pieceMapBox.state = editor.showPieceMap ? .on : .off
         clipboardBox.state = editor.addLinksFromClipboard ? .on : .off
         peerCountryBox.state = editor.showPeerCountry ? .on : .off
+        peerHostnamesBox.state = editor.showPeerHostnames ? .on : .off
         reloadPeerCountryStatus()
         reloadHandlerStatus()
         reloadDownloadNotificationStatus()
@@ -432,6 +441,10 @@ final class SettingsGeneralPane: NSObject, NSTextFieldDelegate {
     @objc private func pieceMapChanged() { let on = pieceMapBox.state == .on; apply { $0.setShowPieceMap(on) } }
     @objc private func showAddOptionsChanged() { let on = showAddOptionsBox.state == .on; apply { $0.setShowAddOptions(on) } }
     @objc private func clipboardChanged() { let on = clipboardBox.state == .on; apply { $0.setAddLinksFromClipboard(on) } }
+    @objc private func peerHostnamesChanged() {
+        let on = peerHostnamesBox.state == .on
+        apply { $0.setShowPeerHostnames(on) }
+    }
     #if !DEBUG
     @objc private func autoCheckChanged() { let on = autoCheckBox.state == .on; apply { $0.setAutoCheckForUpdates(on) } }
     #endif

@@ -140,6 +140,32 @@ struct ServerOptionsRPCTests {
         }
     }
 
+    @Test func peersByHashRejectsReusedNumericIDAndMissingHash() async throws {
+        let requestedHash = String(repeating: "a", count: 40)
+        let otherHash = String(repeating: "b", count: 40)
+        func reply(hash: String?) -> OptionsURLProtocol.Reply {
+            let hashField = hash.map { #""hashString":"\#($0)","# } ?? ""
+            return .init(body: """
+                {"result":"success","arguments":{"torrents":[{"id":1,\(hashField)
+                "peers":[{"address":"192.0.2.1","port":51413}]}]}}
+                """)
+        }
+        let c = try client([reply(hash: requestedHash),
+                            .init(status: 409, headers: ["X-Transmission-Session-Id": "new-session"]),
+                            reply(hash: otherHash), reply(hash: nil)])
+        #expect(try await c.fetchPeers(hash: requestedHash).map(\.address) == ["192.0.2.1"])
+        #expect(try await c.fetchPeers(hash: requestedHash).isEmpty)
+        #expect(try await c.fetchPeers(hash: requestedHash).isEmpty)
+        #expect(try await c.fetchPeers(hash: "").isEmpty)
+        let requests = try OptionsURLProtocol.requests.map(body)
+        #expect(requests.count == 4)
+        for request in requests {
+            let arguments = try #require(request["arguments"] as? [String: Any])
+            #expect(arguments["ids"] as? [String] == [requestedHash])
+            #expect(arguments["fields"] as? [String] == ["id", "hashString", "peers"])
+        }
+    }
+
     @Test func statisticsUsesSessionStatsAndKeepsBothPeriodsDistinct() async throws {
         let c = try client([.init(body: """
             {"result":"success","arguments":{

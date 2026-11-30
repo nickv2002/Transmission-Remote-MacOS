@@ -61,7 +61,8 @@ final class MainWindowController: NSWindowController {
     /// `torrents`/`displayed`.
     var peers: [TorrentPeer] = []
     var displayedPeers: [TorrentPeer] = []
-    var peersTorrentId: Int?
+    var peersTarget: PeerTarget?
+    let peerHostnameResolver: PeerHostnameResolver
     /// In-flight peers fetch, so a new selection can cancel a stale one.
     var peersFetchTask: Task<Void, Never>?
     /// The piece bitfield shown by the Info tab's map, and which torrent it
@@ -127,6 +128,7 @@ final class MainWindowController: NSWindowController {
     /// Settings → General: show the Info tab's piece-map row (`+Pieces.swift`).
     var showPieceMap = true
     var showPeerCountry = false
+    var showPeerHostnames = false
     /// Settings: pick up a torrent link copied to the clipboard on activation.
     var addLinksFromClipboard = false
 
@@ -307,13 +309,15 @@ final class MainWindowController: NSWindowController {
 
     // MARK: - Init
 
-    init(config: AppConfig) {
+    init(config: AppConfig, peerHostnameResolver: PeerHostnameResolver = PeerHostnameResolver()) {
         self.refresh = RefreshController(config: config)
+        self.peerHostnameResolver = peerHostnameResolver
         self.removeTorrentFileMethod = config.removeTorrentFileMethod
         self.showAddOptions = config.showAddOptions
         self.filesFoldersFirst = config.filesFoldersFirst
         self.showPieceMap = config.showPieceMap
         self.showPeerCountry = config.showPeerCountry
+        self.showPeerHostnames = config.showPeerHostnames
         self.addLinksFromClipboard = config.addLinksFromClipboard
 
         let window = NSWindow(
@@ -377,6 +381,10 @@ final class MainWindowController: NSWindowController {
         if showPeerCountry != config.showPeerCountry {
             showPeerCountry = config.showPeerCountry
             applyPeerCountrySetting()
+        }
+        if showPeerHostnames != config.showPeerHostnames {
+            showPeerHostnames = config.showPeerHostnames
+            applyPeerHostnameSetting()
         }
         if config.addLinksFromClipboard && !addLinksFromClipboard {
             // Just enabled: only react to copies made from now on.
@@ -729,6 +737,7 @@ final class MainWindowController: NSWindowController {
         refresh.onState = { [weak self] state in
             self?.resetPropertiesForInactiveServer()
             self?.invalidateTrackerSelectionIfNeeded()
+            self?.invalidatePeerSelectionIfNeeded()
             self?.updateStatusBar(state: state)
             self?.drainPendingAdds()
             self?.onConnectionStateChanged?()
@@ -846,6 +855,7 @@ final class MainWindowController: NSWindowController {
         restoringTorrentRows = false
         updateLabelSelectionRevision()
         loadTrackersIfNeeded()
+        loadPeersIfNeeded()
     }
 
     private func updateLabelSelectionRevision() {
@@ -1214,9 +1224,16 @@ final class MainWindowController: NSWindowController {
         nc.addObserver(self, selector: #selector(updatePollingVisibility), name: NSWindow.didDeminiaturizeNotification, object: window)
         nc.addObserver(self, selector: #selector(updatePollingVisibility), name: NSWindow.didBecomeKeyNotification, object: window)
         nc.addObserver(self, selector: #selector(appBecameActive), name: NSApplication.didBecomeActiveNotification, object: nil)
+        if let detailSplit = detailTabView.superview as? NSSplitView {
+            nc.addObserver(self, selector: #selector(synchronizePeerVisibility),
+                           name: NSSplitView.didResizeSubviewsNotification, object: detailSplit)
+        }
     }
 
-    @objc private func windowHidden() { refresh.setPaused(true) }
+    @objc private func windowHidden() {
+        refresh.setPaused(true)
+        clearPeers()
+    }
 
     @objc private func mainWindowClosing() {
         mainWindowRevision = UUID()
@@ -1226,6 +1243,7 @@ final class MainWindowController: NSWindowController {
     @objc func updatePollingVisibility() {
         let paused = NSApp.isHidden || window?.isVisible != true || window?.isMiniaturized == true
         refresh.setPaused(paused)
+        synchronizePeerVisibility()
     }
 
     @objc private func appBecameActive() { checkClipboardForLink() }
@@ -1279,8 +1297,8 @@ extension MainWindowController: NSTableViewDataSource, NSTableViewDelegate {
         if !restoringTorrentRows {
             updateLabelSelectionRevision()
             loadTrackersIfNeeded()
+            loadPeersIfNeeded()
         }
-        loadPeersIfNeeded()
         loadPropertiesIfNeeded()
         loadPiecesIfNeeded()
         window?.toolbar?.validateVisibleItems()

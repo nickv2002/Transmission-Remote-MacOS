@@ -470,6 +470,18 @@ final class SettingsEditorTests: XCTestCase {
         XCTAssertFalse(e.save().showPieceMap)
     }
 
+    func testPeerHostnamesDefaultOffAndPersistThroughEditorAndJSON() throws {
+        let legacy = try PreferencesStore.decode(Data("{}".utf8))
+        XCTAssertFalse(legacy.showPeerHostnames)
+        var editor = SettingsEditor(sample())
+        XCTAssertFalse(editor.showPeerHostnames)
+        XCTAssertTrue(editor.setShowPeerHostnames(true).showPeerHostnames)
+        XCTAssertFalse(editor.isDirty)
+        editor.setRefreshSeconds(9)
+        let config = try PreferencesStore.decode(PreferencesStore.encode(editor.save()))
+        XCTAssertTrue(SettingsEditor(config).showPeerHostnames)
+    }
+
     func testRemoveTorrentFileSettingsSurviveOpenAndUnrelatedSave() {
         // The editor rebuilds AppConfig when it opens and on save; the removal
         // setting must carry through both rather than reset to its default.

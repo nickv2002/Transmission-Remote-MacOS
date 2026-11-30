@@ -241,6 +241,8 @@ struct AppConfig: Codable, Sendable, Equatable {
     /// Peers tab: show a Country column from the optional downloaded DB-IP
     /// database. Off by default; turning it on downloads the file (see `GeoIPStore`).
     var showPeerCountry: Bool
+    /// Peers tab: look up and display hostnames using this Mac’s DNS.
+    var showPeerHostnames: Bool
     /// Title bar shown/hidden and toolbar button labels shown/hidden.
     var toolbarLayout: ToolbarLayout
     var watchFolder: WatchFolderSettings
@@ -248,7 +250,7 @@ struct AppConfig: Codable, Sendable, Equatable {
     enum CodingKeys: String, CodingKey {
         case servers, refreshSeconds, currentServer, autoCheckForUpdates, notifyOnDownloadCompletion
         case removeTorrentFileMethod, showAddOptions, addLinksFromClipboard, filesFoldersFirst
-        case showPieceMap, showPeerCountry
+        case showPieceMap, showPeerCountry, showPeerHostnames
         case titleBar, toolbarLabels
         case toolbarLayout   // legacy single "default"/"compact" setting, decode-only
         case watchFolder
@@ -263,6 +265,7 @@ struct AppConfig: Codable, Sendable, Equatable {
          filesFoldersFirst: Bool = true,
          showPieceMap: Bool = true,
          showPeerCountry: Bool = false,
+         showPeerHostnames: Bool = false,
          toolbarLayout: ToolbarLayout = .default,
          watchFolder: WatchFolderSettings = .init()) {
         self.servers = Self.normalizedServers(servers.isEmpty ? [.localhost] : servers)
@@ -276,6 +279,7 @@ struct AppConfig: Codable, Sendable, Equatable {
         self.filesFoldersFirst = filesFoldersFirst
         self.showPieceMap = showPieceMap
         self.showPeerCountry = showPeerCountry
+        self.showPeerHostnames = showPeerHostnames
         self.toolbarLayout = toolbarLayout
         self.watchFolder = watchFolder
     }
@@ -341,6 +345,7 @@ struct AppConfig: Codable, Sendable, Equatable {
         filesFoldersFirst = try c.decodeIfPresent(Bool.self, forKey: .filesFoldersFirst) ?? true
         showPieceMap = try c.decodeIfPresent(Bool.self, forKey: .showPieceMap) ?? true
         showPeerCountry = try c.decodeIfPresent(Bool.self, forKey: .showPeerCountry) ?? false
+        showPeerHostnames = try c.decodeIfPresent(Bool.self, forKey: .showPeerHostnames) ?? false
         // Raw string, like `removeTorrentFileMethod`: unknown values fall back.
         // The legacy `toolbarLayout` ("compact") only ever meant icon-only buttons
         // (and, wrongly, a hidden title), so it now maps to labels off.
@@ -368,6 +373,7 @@ struct AppConfig: Codable, Sendable, Equatable {
         try c.encode(filesFoldersFirst, forKey: .filesFoldersFirst)
         try c.encode(showPieceMap, forKey: .showPieceMap)
         try c.encode(showPeerCountry, forKey: .showPeerCountry)
+        try c.encode(showPeerHostnames, forKey: .showPeerHostnames)
         try c.encode(toolbarLayout.titleBar, forKey: .titleBar)
         try c.encode(toolbarLayout.showsLabels, forKey: .toolbarLabels)
         try c.encode(watchFolder, forKey: .watchFolder)

@@ -26,6 +26,22 @@ final class PeerCountrySettingTests: XCTestCase {
         XCTAssertFalse(AppConfig(servers: [.localhost], refreshSeconds: 4).showPeerCountry)
     }
 
+    func testHostnameCheckboxWritesThroughWithoutChangingCountrySetting() throws {
+        var editor = SettingsEditor(AppConfig(servers: [.localhost], refreshSeconds: 4))
+        let pane = SettingsGeneralPane(read: { editor }, apply: { change in _ = change(&editor) })
+        let checkbox = try XCTUnwrap(find(NSButton.self, in: pane.view) {
+            $0.accessibilityIdentifier() == "settings-peer-hostnames"
+        })
+        pane.reload()
+        XCTAssertEqual(checkbox.state, .off)
+        checkbox.performClick(nil)
+        XCTAssertTrue(editor.showPeerHostnames)
+        XCTAssertFalse(editor.showPeerCountry)
+        XCTAssertFalse(editor.isDirty)
+        checkbox.performClick(nil)
+        XCTAssertFalse(editor.showPeerHostnames)
+    }
+
     func testAttributionHasClickableDBIPLinks() throws {
         let field = try XCTUnwrap(find(NSTextField.self, in: controller(showPeerCountry: false).window?.contentView) {
             $0.stringValue.hasPrefix("Country data:")
