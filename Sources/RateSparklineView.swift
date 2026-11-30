@@ -11,7 +11,7 @@ final class RateSparklineView: NSView {
     func update(_ history: RateHistory) {
         self.history = history
         let d = history.down.last ?? 0, u = history.up.last ?? 0
-        toolTip = "↓ \(Formatters.speed(d).nonEmpty ?? "0")   ↑ \(Formatters.speed(u).nonEmpty ?? "0")  — click for speed limits"
+        toolTip = String(localized: "↓ \(Formatters.speed(d).nonEmpty ?? "0")   ↑ \(Formatters.speed(u).nonEmpty ?? "0")  — click for speed limits")
         needsDisplay = true
     }
 

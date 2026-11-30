@@ -12,8 +12,8 @@ extension MainWindowController {
     }
 
     static func addLabelMenuItems(to menu: NSMenu) {
-        menu.addItem(withTitle: "Add Label…", action: #selector(addLabelSelected(_:)), keyEquivalent: "")
-        menu.addItem(withTitle: "Remove Label…", action: #selector(removeLabelSelected(_:)), keyEquivalent: "")
+        menu.addItem(withTitle: String(localized: "Add Label…"), action: #selector(addLabelSelected(_:)), keyEquivalent: "")
+        menu.addItem(withTitle: String(localized: "Remove Label…"), action: #selector(removeLabelSelected(_:)), keyEquivalent: "")
     }
 
     func canEditLabels(from item: NSMenuItem) -> Bool {
@@ -53,13 +53,13 @@ extension MainWindowController {
             do {
                 let counts: [TorrentLabel: Int]
                 if removing {
-                    setLabelOperationStatus("Checking labels…")
+                    setLabelOperationStatus(String(localized: "Checking labels…"))
                     let entries = try await client.fetchTorrentLabels(hashes: target.hashes)
                     guard checkLabelSelection(target) else { return }
                     counts = try Self.labelCounts(in: entries, hashes: hashes)
                     setLabelOperationStatus(nil)
                     guard !counts.isEmpty else {
-                        showToast("The selected torrents have no labels to remove.")
+                        showToast(String(localized: "The selected torrents have no labels to remove."))
                         return
                     }
                 } else {
@@ -68,7 +68,7 @@ extension MainWindowController {
                 guard window.attachedSheet == nil, checkLabelSelection(target) else { return }
                 let sheet = TorrentLabelSheet(count: target.hashes.count, removalCounts: removing ? counts : nil)
                 guard let action = await sheet.present(on: window), checkLabelSelection(target) else { return }
-                setLabelOperationStatus("Updating labels…")
+                setLabelOperationStatus(String(localized: "Updating labels…"))
                 // Once confirmed, continue on the captured hashes even if a label
                 // filter removes those rows from the current selection.
                 let changed = try await TorrentLabelEditor.apply(action, service: client, hashes: target.hashes) { [weak self] in
@@ -76,12 +76,12 @@ extension MainWindowController {
                 }
                 guard isLabelConnectionCurrent(target) else { return }
                 refresh.refreshNow()
-                if changed == 0, case .add = action { showToast("The selected torrents already have this label.") }
+                if changed == 0, case .add = action { showToast(String(localized: "The selected torrents already have this label.")) }
             } catch let error as TorrentLabelEditError {
                 showLabelEditError(error, for: target)
             } catch {
                 guard isLabelConnectionCurrent(target) else { return }
-                showLabelMessage("Couldn’t update labels")
+                showLabelMessage(String(localized: "Couldn’t update labels"))
             }
         }
     }
@@ -111,7 +111,7 @@ extension MainWindowController {
         guard isLabelConnectionCurrent(target) else { return false }
         guard labelSelectionRevision == target.selectionRevision,
               Set(selectedTorrents.map(\.hashString)) == Set(target.hashes) else {
-            showToast("The selection changed. Open the label action again.")
+            showToast(String(localized: "The selection changed. Open the label action again."))
             return false
         }
         return true
@@ -123,20 +123,23 @@ extension MainWindowController {
         case .incomplete(let verified, let requested):
             guard isLabelWindowCurrent(target) else { return }
             if sameConnection { refresh.refreshNow() }
-            let server = sameConnection ? "" : " on \(target.serverName)"
             if verified > 0 {
-                showLabelMessage("Verified the requested label state on \(verified) of \(requested) torrents\(server).",
-                                 detail: "Check the selection and try again.")
+                let message = sameConnection
+                    ? String(localized: "Verified the requested label state on \(verified) of \(requested) torrents.")
+                    : String(localized: "Verified the requested label state on \(verified) of \(requested) torrents on \(target.serverName).")
+                showLabelMessage(message, detail: String(localized: "Check the selection and try again."))
             } else {
-                showLabelMessage("Couldn’t verify label changes\(server)",
-                                 detail: "Check the selected torrents before trying again.")
+                let message = sameConnection
+                    ? String(localized: "Couldn’t verify label changes")
+                    : String(localized: "Couldn’t verify label changes on \(target.serverName)")
+                showLabelMessage(message, detail: String(localized: "Check the selected torrents before trying again."))
             }
         case .invalidLabel:
-            if sameConnection { showLabelMessage("Couldn’t update labels", detail: "Enter a label.") }
+            if sameConnection { showLabelMessage(String(localized: "Couldn’t update labels"), detail: String(localized: "Enter a label.")) }
         case .unsupported:
-            if sameConnection { showLabelMessage("Couldn’t update labels", detail: "The server didn’t return labels for the selected torrents.") }
+            if sameConnection { showLabelMessage(String(localized: "Couldn’t update labels"), detail: String(localized: "The server didn’t return labels for the selected torrents.")) }
         case .selectionChanged:
-            if sameConnection { showToast("The selection changed. Open the label action again.") }
+            if sameConnection { showToast(String(localized: "The selection changed. Open the label action again.")) }
         }
     }
 
@@ -150,7 +153,7 @@ extension MainWindowController {
         alert.alertStyle = .warning
         alert.messageText = title
         alert.informativeText = detail
-        alert.addButton(withTitle: "OK")
+        alert.addButton(withTitle: String(localized: "OK"))
         alert.beginSheetModal(for: window)
     }
 }
@@ -172,18 +175,18 @@ private final class TorrentLabelSheet: NSObject, NSTextFieldDelegate {
             TorrentLabel.displayPrecedes(first.0, second.0)
         }
         let removing = removalCounts != nil
-        alert.messageText = removing ? "Remove Label" : "Add Label"
-        confirm = alert.addButton(withTitle: removing ? "Remove" : "Add")
+        alert.messageText = removing ? String(localized: "Remove Label") : String(localized: "Add Label")
+        confirm = alert.addButton(withTitle: removing ? String(localized: "Remove") : String(localized: "Add"))
         super.init()
 
         confirm.setAccessibilityIdentifier("torrent-label-confirm")
-        let cancel = alert.addButton(withTitle: "Cancel")
+        let cancel = alert.addButton(withTitle: String(localized: "Cancel"))
         cancel.setAccessibilityIdentifier("torrent-label-cancel")
         cancel.keyEquivalent = "\u{1b}"
 
         let width: CGFloat = 360
         let form = NSView(frame: NSRect(x: 0, y: 0, width: width, height: removing ? 88 : 101))
-        let label = NSTextField(labelWithString: "Label")
+        let label = NSTextField(labelWithString: String(localized: "Label"))
         label.frame = NSRect(x: 0, y: removing ? 38 : 51, width: width, height: 18)
         scope.frame = NSRect(x: 0, y: removing ? 56 : 69, width: width, height: 32)
         scope.setAccessibilityIdentifier("torrent-label-scope")
@@ -206,8 +209,8 @@ private final class TorrentLabelSheet: NSObject, NSTextFieldDelegate {
             input = picker
             removalChoiceChanged()
         } else {
-            scope.stringValue = count == 1 ? "Add this label to the selected torrent."
-                : "Add this label to \(count) selected torrents."
+            scope.stringValue = count == 1 ? String(localized: "Add this label to the selected torrent.")
+                : String(localized: "Add this label to \(count) selected torrents.")
             field.delegate = self
             field.cell?.usesSingleLineMode = true
             field.setAccessibilityIdentifier("torrent-label-name")
@@ -220,7 +223,7 @@ private final class TorrentLabelSheet: NSObject, NSTextFieldDelegate {
             validateName()
         }
         input.frame = NSRect(x: 0, y: removing ? 9 : 24, width: width, height: 26)
-        input.setAccessibilityLabel("Label")
+        input.setAccessibilityLabel(String(localized: "Label"))
         input.setAccessibilityTitleUIElement(label)
         form.addSubview(input)
         alert.accessoryView = form
@@ -246,7 +249,7 @@ private final class TorrentLabelSheet: NSObject, NSTextFieldDelegate {
     private func validateName() {
         confirm.isEnabled = TorrentLabelEditor.newLabel(from: field.stringValue) != nil
         validation.stringValue = confirm.isEnabled ? "" : field.stringValue.utf8.contains(44)
-            ? "Remove commas from the label." : "Enter a label."
+            ? String(localized: "Remove commas from the label.") : String(localized: "Enter a label.")
     }
 
     @objc private func removalChoiceChanged() {
@@ -256,8 +259,8 @@ private final class TorrentLabelSheet: NSObject, NSTextFieldDelegate {
         picker.toolTip = picker.selectedItem?.title
         picker.setAccessibilityValue(picker.selectedItem?.title)
         let affected = choices[index].count
-        scope.stringValue = selectedCount == 1 ? "Remove this label from the selected torrent."
-            : "Remove this label from \(affected) of \(selectedCount) selected torrents."
+        scope.stringValue = selectedCount == 1 ? String(localized: "Remove this label from the selected torrent.")
+            : String(localized: "Remove this label from \(affected) of \(selectedCount) selected torrents.")
     }
 
     func controlTextDidChange(_ obj: Notification) { validateName() }

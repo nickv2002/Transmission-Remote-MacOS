@@ -17,7 +17,7 @@ final class DownloadFolderRulesView: NSObject, NSTableViewDataSource, NSTableVie
 
     override init() {
         super.init()
-        for (key, title, width) in [("match", "Match", 105.0), ("pattern", "Pattern", 72.0), ("folder", "Server Folder", 115.0)] {
+        for (key, title, width) in [("match", String(localized: "Match"), 105.0), ("pattern", String(localized: "Pattern"), 72.0), ("folder", String(localized: "Server Folder"), 115.0)] {
             let column = NSTableColumn(identifier: .init(key))
             column.title = title
             column.width = width
@@ -29,7 +29,7 @@ final class DownloadFolderRulesView: NSObject, NSTableViewDataSource, NSTableVie
         table.target = self
         table.doubleAction = #selector(editRule)
         table.setAccessibilityIdentifier("server-download-folder-rules")
-        table.setAccessibilityLabel("Download Folder Rules")
+        table.setAccessibilityLabel(String(localized: "Download Folder Rules"))
 
         let scroll = NSScrollView()
         scroll.borderType = .bezelBorder
@@ -40,11 +40,11 @@ final class DownloadFolderRulesView: NSObject, NSTableViewDataSource, NSTableVie
         scroll.heightAnchor.constraint(equalToConstant: 96).isActive = true
 
         let actions: [(NSButton, String, String, String, Selector)] = [
-            (add, "Add Rule…", "add", "plus", #selector(addRule)),
-            (edit, "Edit Rule…", "edit", "pencil", #selector(editRule)),
-            (remove, "Remove Rule", "remove", "minus", #selector(removeRule)),
-            (up, "Move Up", "up", "arrow.up", #selector(moveUp)),
-            (down, "Move Down", "down", "arrow.down", #selector(moveDown)),
+            (add, String(localized: "Add Rule…"), "add", "plus", #selector(addRule)),
+            (edit, String(localized: "Edit Rule…"), "edit", "pencil", #selector(editRule)),
+            (remove, String(localized: "Remove Rule"), "remove", "minus", #selector(removeRule)),
+            (up, String(localized: "Move Up"), "up", "arrow.up", #selector(moveUp)),
+            (down, String(localized: "Move Down"), "down", "arrow.down", #selector(moveDown)),
         ]
         for (button, title, id, symbol, action) in actions {
             button.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
@@ -148,7 +148,7 @@ final class DownloadFolderRulesView: NSObject, NSTableViewDataSource, NSTableVie
         let rule = rules[row]
         let value: String
         switch key {
-        case "match": value = rule.kind == .filename ? "File Name Pattern" : "File Extension"
+        case "match": value = rule.kind == .filename ? String(localized: "File Name Pattern") : String(localized: "File Extension")
         case "pattern": value = rule.pattern
         default: value = rule.folder
         }
@@ -165,22 +165,22 @@ private final class DownloadFolderRuleSheet: NSObject, NSTextFieldDelegate {
     private let kind = NSPopUpButton()
     private let pattern = NSTextField()
     private let folder = NSTextField()
-    private let patternLabel = NSTextField(labelWithString: "Pattern")
+    private let patternLabel = NSTextField(labelWithString: String(localized: "Pattern"))
     private let help = NSTextField(wrappingLabelWithString: "")
     private let validation = NSTextField(wrappingLabelWithString: "")
     private let confirm: NSButton
 
     init(rule: DownloadFolderRule?) {
-        alert.messageText = rule == nil ? "Add Folder Rule" : "Edit Folder Rule"
-        confirm = alert.addButton(withTitle: rule == nil ? "Add" : "Save")
+        alert.messageText = rule == nil ? String(localized: "Add Folder Rule") : String(localized: "Edit Folder Rule")
+        confirm = alert.addButton(withTitle: rule == nil ? String(localized: "Add") : String(localized: "Save"))
         super.init()
 
         confirm.setAccessibilityIdentifier("server-download-rule-confirm")
-        let cancel = alert.addButton(withTitle: "Cancel")
+        let cancel = alert.addButton(withTitle: String(localized: "Cancel"))
         cancel.setAccessibilityIdentifier("server-download-rule-cancel")
         cancel.keyEquivalent = "\u{1b}"
 
-        kind.addItems(withTitles: ["File Name Pattern", "File Extension"])
+        kind.addItems(withTitles: [String(localized: "File Name Pattern"), String(localized: "File Extension")])
         kind.selectItem(at: rule?.kind == .fileExtension ? 1 : 0)
         kind.target = self
         kind.action = #selector(kindChanged)
@@ -199,8 +199,8 @@ private final class DownloadFolderRuleSheet: NSObject, NSTextFieldDelegate {
         validation.font = help.font
         validation.textColor = .secondaryLabelColor
 
-        let matchLabel = NSTextField(labelWithString: "Match")
-        let folderLabel = NSTextField(labelWithString: "Server Folder")
+        let matchLabel = NSTextField(labelWithString: String(localized: "Match"))
+        let folderLabel = NSTextField(labelWithString: String(localized: "Server Folder"))
         for (input, label) in [(kind as NSControl, matchLabel), (pattern as NSControl, patternLabel), (folder as NSControl, folderLabel)] {
             input.setAccessibilityLabel(label.stringValue)
             input.setAccessibilityTitleUIElement(label)
@@ -237,10 +237,10 @@ private final class DownloadFolderRuleSheet: NSObject, NSTextFieldDelegate {
 
     @objc private func kindChanged() {
         let isExtension = rule.kind == .fileExtension
-        patternLabel.stringValue = isExtension ? "Extension" : "Pattern"
+        patternLabel.stringValue = isExtension ? String(localized: "Extension") : String(localized: "Pattern")
         pattern.setAccessibilityLabel(patternLabel.stringValue)
-        help.stringValue = isExtension ? "Enter one extension, such as mkv."
-            : "Use * for any text and ? for one character. The pattern matches the file name only."
+        help.stringValue = isExtension ? String(localized: "Enter one extension, such as mkv.")
+            : String(localized: "Use * for any text and ? for one character. The pattern matches the file name only.")
         validate()
     }
 
@@ -252,10 +252,10 @@ private final class DownloadFolderRuleSheet: NSObject, NSTextFieldDelegate {
         case nil:
             validation.stringValue = ""
         case .folder:
-            validation.stringValue = "Enter an absolute folder path on the server."
+            validation.stringValue = String(localized: "Enter an absolute folder path on the server.")
         case .pattern:
             validation.stringValue = candidate.kind == .fileExtension
-                ? "Enter a single file extension without wildcards." : "Enter a file name pattern without path separators."
+                ? String(localized: "Enter a single file extension without wildcards.") : String(localized: "Enter a file name pattern without path separators.")
         }
     }
 

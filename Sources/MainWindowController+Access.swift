@@ -11,16 +11,16 @@ extension MainWindowController {
         let server = refresh.activeServerConfig
         let alert = NSAlert()
         alert.alertStyle = .informational
-        alert.messageText = reason == .expired ? "Cloudflare Access session ended" : "Cloudflare Access sign-in needed"
+        alert.messageText = reason == .expired ? String(localized: "Cloudflare Access session ended") : String(localized: "Cloudflare Access sign-in needed")
         alert.informativeText = ConnectionDiagnostics.accessMessage(reason, server: server)
         enum Choice { case signIn, settings, dismiss }
         let choices: [(String, Choice)]
         if reason == .managedOAuthOff {
-            choices = [("OK", .dismiss)]
+            choices = [(String(localized: "OK"), .dismiss)]
         } else if server.useCloudflareAccess {
-            choices = [("Sign In…", .signIn), ("Not Now", .dismiss)]
+            choices = [(String(localized: "Sign In…"), .signIn), (String(localized: "Not Now"), .dismiss)]
         } else {
-            choices = [("Open Server Settings", .settings), ("Not Now", .dismiss)]
+            choices = [(String(localized: "Open Server Settings"), .settings), (String(localized: "Not Now"), .dismiss)]
         }
         for (title, _) in choices { alert.addButton(withTitle: title) }
         alert.beginSheetModal(for: window) { [weak self] response in
@@ -40,6 +40,6 @@ extension MainWindowController {
     @objc func signInToCloudflareAccess(_ sender: Any?) {
         guard canSignInToCloudflareAccess else { return }
         AccessSignInController.shared.signIn(server: refresh.activeServerConfig)
-        showToast("Finish signing in in your browser. Transmission Remote reconnects when you’re done.")
+        showToast(String(localized: "Finish signing in in your browser. Transmission Remote reconnects when you’re done."))
     }
 }

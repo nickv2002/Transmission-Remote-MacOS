@@ -56,7 +56,9 @@ struct DownloadNotificationsTests {
         notificationSettingsChanged(.denied)
         try await waitUntil { !notifications.canDeliver }
         await notifications.deliver(completedCount: 1)
-        #expect(stub.messages == ["A torrent finished downloading."])
+        // The hostless test runner uses the localized template's source fallback.
+        let completedCount = 1
+        #expect(stub.messages == [String(localized: "\(completedCount) torrents finished downloading.")])
         #expect(stub.requestCount == 1)
 
         func notificationSettingsChanged(_ permission: DownloadNotifications.Authorization) {

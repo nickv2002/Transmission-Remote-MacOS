@@ -232,7 +232,7 @@ final class RefreshController {
     /// away so menus and the status bar don't lag a poll behind. Returns an error
     /// message on failure.
     func updateSession(_ action: @Sendable (TransmissionClient) async throws -> Void) async -> String? {
-        guard let client else { return "Not connected." }
+        guard let client else { return String(localized: "Not connected.") }
         do {
             try await action(client)
             if let fresh = try? await client.fetchSession(), self.client === client {
@@ -375,9 +375,9 @@ final class RefreshController {
 
         // No candidate responded. Before the first-ever success, stay `.connecting`
         // (the loop keeps retrying) so the first paint never flashes an error.
-        let detail = "Could not reach any configured host."
+        let detail = String(localized: "Could not reach any configured host.")
         let message = candidates.count > 1
-            ? "Could not reach any of the \(candidates.count) configured hosts. \(detail)"
+            ? String(localized: "Could not reach any of the \(candidates.count) configured hosts. \(detail)")
             : detail
         state = hasConnectedOnce ? .failed(message) : .connecting
     }

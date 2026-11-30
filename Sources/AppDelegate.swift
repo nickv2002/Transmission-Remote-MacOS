@@ -8,18 +8,18 @@ import UserNotifications
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private(set) var windowController: MainWindowController?
     /// The Server menu's submenu, rebuilt on demand from the configured servers.
-    private let serverMenu = NSMenu(title: "Server")
-    private let startAllTorrentsItem = NSMenuItem(title: "Start All Torrents…",
+    private let serverMenu = NSMenu(title: String(localized: "Server"))
+    private let startAllTorrentsItem = NSMenuItem(title: String(localized: "Start All Torrents…"),
                                                   action: #selector(startAllTorrents(_:)), keyEquivalent: "")
-    private let stopAllTorrentsItem = NSMenuItem(title: "Stop All Torrents…",
+    private let stopAllTorrentsItem = NSMenuItem(title: String(localized: "Stop All Torrents…"),
                                                  action: #selector(stopAllTorrents(_:)), keyEquivalent: "")
-    private let titleBarItem = NSMenuItem(title: "Show Title Bar",
+    private let titleBarItem = NSMenuItem(title: String(localized: "Show Title Bar"),
                                            action: #selector(toggleTitleBar(_:)), keyEquivalent: "")
-    private let toolbarItem = NSMenuItem(title: "Show Toolbar",
+    private let toolbarItem = NSMenuItem(title: String(localized: "Show Toolbar"),
                                          action: #selector(toggleToolbar(_:)), keyEquivalent: "")
-    private let toolbarLabelsItem = NSMenuItem(title: "Show Button Labels",
+    private let toolbarLabelsItem = NSMenuItem(title: String(localized: "Show Button Labels"),
                                                action: #selector(toggleToolbarLabels(_:)), keyEquivalent: "")
-    private let sidebarLabelsItem = NSMenuItem(title: "Show Labels in Sidebar",
+    private let sidebarLabelsItem = NSMenuItem(title: String(localized: "Show Labels in Sidebar"),
                                                action: #selector(toggleSidebarLabels(_:)), keyEquivalent: "")
     /// The one Settings window (General + per-server settings), created lazily on first open.
     private var settingsController: SettingsWindowController?
@@ -339,7 +339,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc private func showAboutPanel(_ sender: Any?) {
         let repoURL = URL(string: "https://github.com/nickv2002/Transmission-Remote-MacOS")!
-        let linkStr = NSMutableAttributedString(string: "GitHub Project")
+        let linkStr = NSMutableAttributedString(string: String(localized: "GitHub Project"))
         let range = NSRange(location: 0, length: linkStr.length)
         linkStr.addAttribute(.link, value: repoURL, range: range)
         linkStr.addAttribute(.font, value: NSFont.systemFont(ofSize: NSFont.smallSystemFontSize), range: range)
@@ -370,8 +370,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 guard await sheet.present(on: parent), parent.isVisible else { return }
                 let currentPlan = planImport(document)
                 guard currentPlan.rows == preview.rows else {
-                    await showProfileTransferError("Couldn’t import server profiles",
-                                                   detail: "Saved server profiles changed. Open Import Server Profiles again to review the updated list.",
+                    await showProfileTransferError(String(localized: "Couldn’t import server profiles"),
+                                                   detail: String(localized: "Saved server profiles changed. Open Import Server Profiles again to review the updated list."),
                                                    on: parent)
                     return
                 }
@@ -386,7 +386,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 windowController?.applyConfig(updated)
                 rebuildServerMenu()
             } catch {
-                await showProfileTransferError("Couldn’t import server profiles", detail: error.localizedDescription, on: parent)
+                await showProfileTransferError(String(localized: "Couldn’t import server profiles"), detail: error.localizedDescription, on: parent)
             }
         }
     }
@@ -402,8 +402,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             defer { profileTransferInProgress = false }
             guard let url = await profileTransferPanels.save(parent) else { return }
             guard !Self.isProtectedProfileExportDestination(url) else {
-                await showProfileTransferError("Couldn’t export server profiles",
-                                               detail: "Choose a file that doesn’t replace Transmission Remote’s preferences or import history.",
+                await showProfileTransferError(String(localized: "Couldn’t export server profiles"),
+                                               detail: String(localized: "Choose a file that doesn’t replace Transmission Remote’s preferences or import history."),
                                                on: parent)
                 return
             }
@@ -413,7 +413,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     try ProfileTransfer.export(profiles).write(to: url, options: .atomic)
                 }.value
             } catch {
-                await showProfileTransferError("Couldn’t export server profiles", detail: error.localizedDescription, on: parent)
+                await showProfileTransferError(String(localized: "Couldn’t export server profiles"), detail: error.localizedDescription, on: parent)
             }
         }
     }
@@ -440,7 +440,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         alert.alertStyle = .warning
         alert.messageText = title
         alert.informativeText = detail
-        alert.addButton(withTitle: "OK")
+        alert.addButton(withTitle: String(localized: "OK"))
         await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
             alert.beginSheetModal(for: parent) { _ in continuation.resume() }
         }
@@ -481,12 +481,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func presentAutoUpdatePrompt() -> Bool {
         let alert = NSAlert()
         alert.alertStyle = .informational
-        alert.messageText = "Automatically Check for Updates?"
-        alert.informativeText = "Transmission Remote can check for new versions automatically "
-            + "(at most once a day) and let you know when one is available. You can change this "
-            + "later in Settings."
-        alert.addButton(withTitle: "Enable")
-        alert.addButton(withTitle: "Disable")
+        alert.messageText = String(localized: "Automatically Check for Updates?")
+        alert.informativeText = String(localized: "Transmission Remote can check for new versions automatically (at most once a day) and let you know when one is available. You can change this later in Settings.")
+        alert.addButton(withTitle: String(localized: "Enable"))
+        alert.addButton(withTitle: String(localized: "Disable"))
         return alert.runModal() == .alertFirstButtonReturn
     }
     #endif
@@ -494,9 +492,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func presentStartupError(_ error: Error) {
         let alert = NSAlert()
         alert.alertStyle = .critical
-        alert.messageText = "Could not start"
+        alert.messageText = String(localized: "Could not start")
         alert.informativeText = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
-        alert.addButton(withTitle: "Quit")
+        alert.addButton(withTitle: String(localized: "Quit"))
         alert.runModal()
         NSApp.terminate(nil)
     }
@@ -511,12 +509,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let appMenuItem = NSMenuItem()
         mainMenu.addItem(appMenuItem)
         let appMenu = NSMenu()
-        let about = appMenu.addItem(withTitle: "About \(appName)",
+        let about = appMenu.addItem(withTitle: String(localized: "About \(appName)"),
                         action: #selector(showAboutPanel(_:)), keyEquivalent: "")
         about.target = self
         #if !DEBUG
         let checkUpdate = appMenu.addItem(
-            withTitle: "Check for Update…",
+            withTitle: String(localized: "Check for Update…"),
             action: #selector(SPUStandardUpdaterController.checkForUpdates(_:)),
             keyEquivalent: ""
         )
@@ -524,43 +522,43 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         #endif
         appMenu.addItem(.separator())
         // Standard "Settings…" (⌘,) opens the native preferences window.
-        let settings = appMenu.addItem(withTitle: "Settings…",
+        let settings = appMenu.addItem(withTitle: String(localized: "Settings…"),
                         action: #selector(showSettings(_:)), keyEquivalent: ",")
         settings.target = self
         appMenu.addItem(.separator())
         // Standard Hide / Hide Others / Show All (⌘H, ⌥⌘H). Without these explicit
         // items the key equivalents are unbound and ⌘H does nothing.
-        appMenu.addItem(withTitle: "Hide \(appName)",
+        appMenu.addItem(withTitle: String(localized: "Hide \(appName)"),
                         action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
-        let hideOthers = appMenu.addItem(withTitle: "Hide Others",
+        let hideOthers = appMenu.addItem(withTitle: String(localized: "Hide Others"),
                         action: #selector(NSApplication.hideOtherApplications(_:)), keyEquivalent: "h")
         hideOthers.keyEquivalentModifierMask = [.command, .option]
-        appMenu.addItem(withTitle: "Show All",
+        appMenu.addItem(withTitle: String(localized: "Show All"),
                         action: #selector(NSApplication.unhideAllApplications(_:)), keyEquivalent: "")
         appMenu.addItem(.separator())
-        appMenu.addItem(withTitle: "Quit \(appName)",
+        appMenu.addItem(withTitle: String(localized: "Quit \(appName)"),
                         action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         appMenuItem.submenu = appMenu
 
         // File menu.
         let fileMenuItem = NSMenuItem()
         mainMenu.addItem(fileMenuItem)
-        let fileMenu = NSMenu(title: "File")
-        let addFile = fileMenu.addItem(withTitle: "Add Torrent File…",
+        let fileMenu = NSMenu(title: String(localized: "File"))
+        let addFile = fileMenu.addItem(withTitle: String(localized: "Add Torrent File…"),
                                        action: #selector(addTorrentFile(_:)), keyEquivalent: "o")
         addFile.target = self
-        let addLink = fileMenu.addItem(withTitle: "Add Magnet or URL…",
+        let addLink = fileMenu.addItem(withTitle: String(localized: "Add Magnet or URL…"),
                                        action: #selector(addTorrentLink(_:)), keyEquivalent: "l")
         addLink.target = self
         fileMenu.addItem(.separator())
-        fileMenu.addItem(withTitle: "Import Server Profiles…", action: #selector(importServerProfiles(_:)), keyEquivalent: "").target = self
-        fileMenu.addItem(withTitle: "Export Server Profiles…", action: #selector(exportServerProfiles(_:)), keyEquivalent: "").target = self
+        fileMenu.addItem(withTitle: String(localized: "Import Server Profiles…"), action: #selector(importServerProfiles(_:)), keyEquivalent: "").target = self
+        fileMenu.addItem(withTitle: String(localized: "Export Server Profiles…"), action: #selector(exportServerProfiles(_:)), keyEquivalent: "").target = self
         fileMenu.addItem(.separator())
         // Standard Close (⌘W) — routes via the responder chain to the key window,
         // so it closes the Settings window (and any other) with a nil target.
-        fileMenu.addItem(withTitle: "Close",
+        fileMenu.addItem(withTitle: String(localized: "Close"),
                          action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
-        let reveal = fileMenu.addItem(withTitle: "Reveal Preferences in Finder",
+        let reveal = fileMenu.addItem(withTitle: String(localized: "Reveal Preferences in Finder"),
                                       action: #selector(revealPreferences(_:)), keyEquivalent: "")
         reveal.target = self
         fileMenuItem.submenu = fileMenu
@@ -568,27 +566,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Edit menu (gives text fields standard cut/copy/paste + select all).
         let editMenuItem = NSMenuItem()
         mainMenu.addItem(editMenuItem)
-        let editMenu = NSMenu(title: "Edit")
+        let editMenu = NSMenu(title: String(localized: "Edit"))
         // Undo/Redo route to the key window's undo manager (text fields; Settings'
         // Remove Server is undoable).
-        editMenu.addItem(withTitle: "Undo", action: Selector(("undo:")), keyEquivalent: "z")
-        editMenu.addItem(withTitle: "Redo", action: Selector(("redo:")), keyEquivalent: "Z")
+        editMenu.addItem(withTitle: String(localized: "Undo"), action: Selector(("undo:")), keyEquivalent: "z")
+        editMenu.addItem(withTitle: String(localized: "Redo"), action: Selector(("redo:")), keyEquivalent: "Z")
         editMenu.addItem(.separator())
-        editMenu.addItem(withTitle: "Cut", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
-        editMenu.addItem(withTitle: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
-        editMenu.addItem(withTitle: "Paste", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
-        editMenu.addItem(withTitle: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+        editMenu.addItem(withTitle: String(localized: "Cut"), action: #selector(NSText.cut(_:)), keyEquivalent: "x")
+        editMenu.addItem(withTitle: String(localized: "Copy"), action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+        editMenu.addItem(withTitle: String(localized: "Paste"), action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+        editMenu.addItem(withTitle: String(localized: "Select All"), action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
         editMenu.addItem(.separator())
         // Torrent copy actions. "Copy Name" carries no key equivalent — the standard
         // Copy above (⌘C) already copies selected names when the table is focused
         // (shared `copy:` selector); a second ⌘C here would just duplicate it.
-        editMenu.addItem(withTitle: "Copy Name",
+        editMenu.addItem(withTitle: String(localized: "Copy Name"),
                          action: #selector(MainWindowController.copyNameSelected(_:)), keyEquivalent: "")
-        editMenu.addItem(withTitle: "Copy Remote Path",
+        editMenu.addItem(withTitle: String(localized: "Copy Remote Path"),
                          action: #selector(MainWindowController.copyRemotePathSelected(_:)), keyEquivalent: "c")
             .keyEquivalentModifierMask = [.command, .shift]
         editMenu.addItem(.separator())
-        let find = editMenu.addItem(withTitle: "Find", action: #selector(findInList(_:)), keyEquivalent: "f")
+        let find = editMenu.addItem(withTitle: String(localized: "Find"), action: #selector(findInList(_:)), keyEquivalent: "f")
         find.target = self
         editMenuItem.submenu = editMenu
 
@@ -596,7 +594,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // window, and AppKit disables them when it has no toolbar (e.g. Settings).
         let viewMenuItem = NSMenuItem()
         mainMenu.addItem(viewMenuItem)
-        let viewMenu = NSMenu(title: "View")
+        let viewMenu = NSMenu(title: String(localized: "View"))
         // Keep the window layout controls grouped together.
         titleBarItem.target = self
         viewMenu.addItem(titleBarItem)
@@ -604,7 +602,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         viewMenu.addItem(toolbarLabelsItem)
         toolbarItem.target = self
         viewMenu.addItem(toolbarItem)
-        viewMenu.addItem(withTitle: "Customize Toolbar…",
+        viewMenu.addItem(withTitle: String(localized: "Customize Toolbar…"),
                          action: #selector(NSWindow.runToolbarCustomizationPalette(_:)), keyEquivalent: "")
         viewMenu.addItem(.separator())
         sidebarLabelsItem.target = self
@@ -615,69 +613,69 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // actions route through the first-responder chain to MainWindowController.
         let torrentMenuItem = NSMenuItem()
         mainMenu.addItem(torrentMenuItem)
-        let torrentMenu = NSMenu(title: "Torrent")
+        let torrentMenu = NSMenu(title: String(localized: "Torrent"))
 
-        torrentMenu.addItem(withTitle: "Start",
+        torrentMenu.addItem(withTitle: String(localized: "Start"),
                             action: #selector(MainWindowController.startSelected(_:)),
                             keyEquivalent: "s")
             .keyEquivalentModifierMask = [.command]
-        torrentMenu.addItem(withTitle: "Stop",
+        torrentMenu.addItem(withTitle: String(localized: "Stop"),
                             action: #selector(MainWindowController.stopSelected(_:)),
                             keyEquivalent: ".")
             .keyEquivalentModifierMask = [.command]
-        torrentMenu.addItem(withTitle: "Force Start",
+        torrentMenu.addItem(withTitle: String(localized: "Force Start"),
                             action: #selector(MainWindowController.forceStartSelected(_:)),
                             keyEquivalent: "s")
             .keyEquivalentModifierMask = [.command, .option]
 
         torrentMenu.addItem(.separator())
 
-        torrentMenu.addItem(withTitle: "Verify",
+        torrentMenu.addItem(withTitle: String(localized: "Verify"),
                             action: #selector(MainWindowController.verifySelected(_:)),
                             keyEquivalent: "")
-        torrentMenu.addItem(withTitle: "Reannounce",
+        torrentMenu.addItem(withTitle: String(localized: "Reannounce"),
                             action: #selector(MainWindowController.reannounceSelected(_:)),
                             keyEquivalent: "")
 
-        let queueSub = NSMenu(title: "Queue")
-        for (title, tag) in [("Move to Top", 0), ("Move Up", 1),
-                              ("Move Down", 2), ("Move to Bottom", 3)] {
+        let queueSub = NSMenu(title: String(localized: "Queue"))
+        for (title, tag) in [(String(localized: "Move to Top"), 0), (String(localized: "Move Up"), 1),
+                              (String(localized: "Move Down"), 2), (String(localized: "Move to Bottom"), 3)] {
             queueSub.addItem(withTitle: title,
                              action: #selector(MainWindowController.queueMoveSelected(_:)),
                              keyEquivalent: "").tag = tag
         }
-        torrentMenu.addItem(withTitle: "Queue", action: nil, keyEquivalent: "")
+        torrentMenu.addItem(withTitle: String(localized: "Queue"), action: nil, keyEquivalent: "")
             .submenu = queueSub
 
-        torrentMenu.addItem(withTitle: "Bandwidth Group…", action: #selector(MainWindowController.assignBandwidthGroupSelected(_:)), keyEquivalent: "")
-        let prioritySub = NSMenu(title: "Priority")
+        torrentMenu.addItem(withTitle: String(localized: "Bandwidth Group…"), action: #selector(MainWindowController.assignBandwidthGroupSelected(_:)), keyEquivalent: "")
+        let prioritySub = NSMenu(title: String(localized: "Priority"))
         for p in [BandwidthPriority.high, .normal, .low] {
-            prioritySub.addItem(withTitle: p.displayName,
+            prioritySub.addItem(withTitle: p.localizedName,
                                 action: #selector(MainWindowController.setPrioritySelected(_:)),
                                 keyEquivalent: "").tag = p.rawValue
         }
-        torrentMenu.addItem(withTitle: "Priority", action: nil, keyEquivalent: "")
+        torrentMenu.addItem(withTitle: String(localized: "Priority"), action: nil, keyEquivalent: "")
             .submenu = prioritySub
         MainWindowController.addLabelMenuItems(to: torrentMenu)
 
         torrentMenu.addItem(.separator())
 
-        torrentMenu.addItem(withTitle: "Reveal in Finder",
+        torrentMenu.addItem(withTitle: String(localized: "Reveal in Finder"),
                             action: #selector(MainWindowController.revealInFinderSelected(_:)),
                             keyEquivalent: "r")
             .keyEquivalentModifierMask = [.command, .shift]
-        torrentMenu.addItem(withTitle: "Open",
+        torrentMenu.addItem(withTitle: String(localized: "Open"),
                             action: #selector(MainWindowController.openSelected(_:)),
                             keyEquivalent: "\r")
             .keyEquivalentModifierMask = [.command]
 
         torrentMenu.addItem(.separator())
 
-        torrentMenu.addItem(withTitle: "Rename…",
+        torrentMenu.addItem(withTitle: String(localized: "Rename…"),
                             action: #selector(MainWindowController.renameSelected(_:)),
                             keyEquivalent: "\r")
             .keyEquivalentModifierMask = []
-        torrentMenu.addItem(withTitle: "Move…",
+        torrentMenu.addItem(withTitle: String(localized: "Move…"),
                             action: #selector(MainWindowController.moveSelected(_:)),
                             keyEquivalent: "m")
             .keyEquivalentModifierMask = [.command, .shift]
@@ -685,17 +683,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         torrentMenu.addItem(.separator())
 
         // "Remove Torrent" needs no confirmation; "Remove + Data…" does — Option skips it.
-        torrentMenu.addItem(withTitle: "Remove Torrent",
+        torrentMenu.addItem(withTitle: String(localized: "Remove Torrent"),
                             action: #selector(MainWindowController.removeTorrentDirectly(_:)),
                             keyEquivalent: "\u{08}")
         do {
-            let item = torrentMenu.addItem(withTitle: "Remove Torrent + Data…",
+            let item = torrentMenu.addItem(withTitle: String(localized: "Remove Torrent + Data…"),
                                            action: #selector(MainWindowController.removeTorrentWithDataConfirm(_:)),
                                            keyEquivalent: "\u{08}")
             item.keyEquivalentModifierMask = [.command, .shift]
         }
         do {
-            let alt = torrentMenu.addItem(withTitle: "Remove + Data Without Confirmation",
+            let alt = torrentMenu.addItem(withTitle: String(localized: "Remove + Data Without Confirmation"),
                                           action: #selector(MainWindowController.removeTorrentWithDataDirectly(_:)),
                                           keyEquivalent: "\u{08}")
             alt.isAlternate = true
@@ -715,8 +713,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // built-in "Search" field for menu items for free.
         let helpMenuItem = NSMenuItem()
         mainMenu.addItem(helpMenuItem)
-        let helpMenu = NSMenu(title: "Help")
-        let projectHome = helpMenu.addItem(withTitle: "\(appName) on GitHub",
+        let helpMenu = NSMenu(title: String(localized: "Help"))
+        let projectHome = helpMenu.addItem(withTitle: String(localized: "\(appName) on GitHub"),
                                             action: #selector(openProjectHome), keyEquivalent: "")
         projectHome.target = self
         helpMenuItem.submenu = helpMenu
@@ -778,23 +776,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         serverMenu.addItem(.separator())
         // ⌥⌘, — the conventional sibling of ⌘, (Settings…). Always enabled: an
         // offline server opens on its "Can't reach" state, with Retry.
-        let optionsItem = serverMenu.addItem(withTitle: "Server Settings…",
+        let optionsItem = serverMenu.addItem(withTitle: String(localized: "Server Settings…"),
                                             action: #selector(showServerSettings(_:)), keyEquivalent: ",")
         optionsItem.keyEquivalentModifierMask = [.command, .option]
         optionsItem.target = self
-        let manageItem = serverMenu.addItem(withTitle: "Manage Servers…",
+        let manageItem = serverMenu.addItem(withTitle: String(localized: "Manage Servers…"),
                                             action: #selector(manageServers(_:)), keyEquivalent: "")
         manageItem.target = self
-        let accessItem = serverMenu.addItem(withTitle: "Sign In to Cloudflare Access…",
+        let accessItem = serverMenu.addItem(withTitle: String(localized: "Sign In to Cloudflare Access…"),
                                             action: #selector(signInToCloudflareAccess(_:)), keyEquivalent: "")
         accessItem.target = self
         accessItem.tag = Self.accessMenuItemTag
         updateAccessItem(controller)
-        let refreshItem = serverMenu.addItem(withTitle: "Refresh Now",
+        let refreshItem = serverMenu.addItem(withTitle: String(localized: "Refresh Now"),
                                               action: #selector(refreshNow(_:)), keyEquivalent: "r")
         refreshItem.target = self
         refreshItem.isEnabled = true
-        let statisticsItem = serverMenu.addItem(withTitle: "Statistics…",
+        let statisticsItem = serverMenu.addItem(withTitle: String(localized: "Statistics…"),
                                                 action: #selector(showServerStatistics(_:)), keyEquivalent: "")
         statisticsItem.target = self
         statisticsItem.isEnabled = true
@@ -804,7 +802,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         serverMenu.addItem(startAllTorrentsItem)
         serverMenu.addItem(stopAllTorrentsItem)
         serverMenu.addItem(.separator())
-        let speedItem = serverMenu.addItem(withTitle: "Speed Limits", action: nil, keyEquivalent: "")
+        let speedItem = serverMenu.addItem(withTitle: String(localized: "Speed Limits"), action: nil, keyEquivalent: "")
         speedItem.tag = Self.speedMenuItemTag
         refreshSpeedSubmenu(controller)
     }

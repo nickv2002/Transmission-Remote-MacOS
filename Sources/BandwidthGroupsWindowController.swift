@@ -7,19 +7,19 @@ final class BandwidthGroupsWindowController: NSWindowController, NSWindowDelegat
     let groupPicker = NSPopUpButton()
     let nameField = NSTextField()
     private(set) var controls: [BandwidthGroup.Field: NSControl] = [:]
-    private let saveButton = NSButton(title: "Apply Group", target: nil, action: nil)
-    private let reloadButton = NSButton(title: "Reload", target: nil, action: nil)
-    private let newButton = NSButton(title: "New Group", target: nil, action: nil)
+    private let saveButton = NSButton(title: String(localized: "Apply Group"), target: nil, action: nil)
+    private let reloadButton = NSButton(title: String(localized: "Reload"), target: nil, action: nil)
+    private let newButton = NSButton(title: String(localized: "New Group"), target: nil, action: nil)
     /// Ends the sheet (Settings ▸ Speed ▸ Manage Groups…); asks first if a group edit is pending.
-    private let doneButton = NSButton(title: "Done", target: nil, action: nil)
-    private let status = NSTextField(wrappingLabelWithString: "Loading bandwidth groups…")
+    private let doneButton = NSButton(title: String(localized: "Done"), target: nil, action: nil)
+    private let status = NSTextField(wrappingLabelWithString: String(localized: "Loading bandwidth groups…"))
     private var working = false
 
     init(serverName: String, service: any ServerOptionsService) {
         session = BandwidthGroupSession(service: service)
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 540, height: 420),
                               styleMask: [.titled, .closable, .miniaturizable], backing: .buffered, defer: false)
-        window.title = "Bandwidth Groups — \(serverName)"
+        window.title = String(localized: "Bandwidth Groups — \(serverName)")
         window.isReleasedWhenClosed = false
         super.init(window: window)
         window.delegate = self
@@ -39,13 +39,13 @@ final class BandwidthGroupsWindowController: NSWindowController, NSWindowDelegat
         ])
         groupPicker.target = self
         groupPicker.action = #selector(selectGroup(_:))
-        groupPicker.setAccessibilityLabel("Bandwidth group")
+        groupPicker.setAccessibilityLabel(String(localized: "Bandwidth group"))
         groupPicker.setAccessibilityIdentifier("bandwidth-group-picker")
         stack.addArrangedSubview(groupPicker)
         groupPicker.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true
         nameField.delegate = self
-        nameField.placeholderString = "New group name"
-        nameField.setAccessibilityLabel("Group name")
+        nameField.placeholderString = String(localized: "New group name")
+        nameField.setAccessibilityLabel(String(localized: "Group name"))
         nameField.setAccessibilityIdentifier("bandwidth-group-name")
         stack.addArrangedSubview(nameField)
         nameField.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true
@@ -55,7 +55,7 @@ final class BandwidthGroupsWindowController: NSWindowController, NSWindowDelegat
                 control = NSButton(checkboxWithTitle: field.title, target: self, action: #selector(edit(_:)))
                 stack.addArrangedSubview(control)
             } else {
-                let label = NSTextField(labelWithString: field.title + ":")
+                let label = NSTextField(labelWithString: String(localized: "\(field.title):"))
                 let input = NSTextField()
                 input.delegate = self
                 input.widthAnchor.constraint(equalToConstant: 120).isActive = true
@@ -69,7 +69,7 @@ final class BandwidthGroupsWindowController: NSWindowController, NSWindowDelegat
             control.setAccessibilityLabel(field.title)
             controls[field] = control
         }
-        let note = NSTextField(wrappingLabelWithString: "Assign torrents using Bandwidth Group… in the Torrent menu. Transmission does not provide group deletion or renaming through RPC.")
+        let note = NSTextField(wrappingLabelWithString: String(localized: "Assign torrents using Bandwidth Group… in the Torrent menu. Transmission does not provide group deletion or renaming through RPC."))
         note.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
         note.textColor = .secondaryLabelColor
         stack.addArrangedSubview(note)
@@ -93,17 +93,17 @@ final class BandwidthGroupsWindowController: NSWindowController, NSWindowDelegat
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
     func loadGroups() {
-        performOperation("Loading bandwidth groups…") { [self] in
+        performOperation(String(localized: "Loading bandwidth groups…")) { [self] in
             try await session.load()
             render()
-            return "Changes apply only when you click Apply Group."
+            return String(localized: "Changes apply only when you click Apply Group.")
         }
     }
     func render() {
         groupPicker.removeAllItems()
         groupPicker.addItems(withTitles: session.groups.map(\.name))
         if let group = session.editor.baseline { groupPicker.selectItem(withTitle: group.name) }
-        else { groupPicker.addItem(withTitle: "New group (unsaved)"); groupPicker.selectItem(at: groupPicker.numberOfItems - 1) }
+        else { groupPicker.addItem(withTitle: String(localized: "New group (unsaved)")); groupPicker.selectItem(at: groupPicker.numberOfItems - 1) }
         nameField.stringValue = session.editor.name
         for (field, control) in controls {
             if let button = control as? NSButton { button.state = session.editor.draft[field] == "true" ? .on : .off }
@@ -150,10 +150,10 @@ final class BandwidthGroupsWindowController: NSWindowController, NSWindowDelegat
     @objc private func reload(_ sender: Any?) { if confirmDiscard() { loadGroups() } }
     @objc func save(_ sender: Any?) {
         window?.makeFirstResponder(nil)
-        performOperation("Saving and verifying group…") { [self] in
+        performOperation(String(localized: "Saving and verifying group…")) { [self] in
             try await session.save()
             render()
-            return "Group saved and verified."
+            return String(localized: "Group saved and verified.")
         }
     }
     private func performOperation(_ message: String, action: @escaping @MainActor () async throws -> String) {
@@ -165,7 +165,8 @@ final class BandwidthGroupsWindowController: NSWindowController, NSWindowDelegat
         Task { [self] in
             do { status.stringValue = try await action() }
             catch {
-                status.stringValue = error.localizedDescription + (session.needsReload ? " Reload before trying again." : "")
+                let detail = error.localizedDescription
+                status.stringValue = session.needsReload ? String(localized: "\(detail) Reload before trying again.") : detail
                 status.textColor = .systemRed
             }
             working = false
@@ -176,10 +177,10 @@ final class BandwidthGroupsWindowController: NSWindowController, NSWindowDelegat
         guard !working else { return false }
         guard session.editor.isDirty || session.needsReload else { return true }
         let alert = NSAlert()
-        alert.messageText = "Discard unsaved group edits?"
-        alert.informativeText = "Settings already accepted by the server remain in effect."
-        alert.addButton(withTitle: "Keep Editing")
-        alert.addButton(withTitle: "Discard")
+        alert.messageText = String(localized: "Discard unsaved group edits?")
+        alert.informativeText = String(localized: "Settings already accepted by the server remain in effect.")
+        alert.addButton(withTitle: String(localized: "Keep Editing"))
+        alert.addButton(withTitle: String(localized: "Discard"))
         return alert.runModal() == .alertSecondButtonReturn
     }
     @objc private func done(_ sender: Any?) {

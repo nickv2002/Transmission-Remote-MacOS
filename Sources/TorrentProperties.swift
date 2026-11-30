@@ -45,17 +45,17 @@ enum TorrentProperty: String, CaseIterable, Sendable {
     /// Labels match the server Speed tab where the setting has a server counterpart.
     var title: String {
         switch self {
-        case .downloadLimited: ServerOption.downEnabled.definition.title
-        case .downloadLimit: ServerOption.down.definition.title
-        case .uploadLimited: ServerOption.upEnabled.definition.title
-        case .uploadLimit: ServerOption.up.definition.title
-        case .honorsSessionLimits: "Honor server speed limits"
-        case .seedRatioMode: "Seed ratio limit"
-        case .seedRatioLimit: "Stop at ratio"
-        case .seedIdleMode: "Idle seeding limit"
-        case .seedIdleLimit: "Stop when idle for (minutes)"
-        case .peerLimit: "Peer limit"
-        case .trackerList: "Trackers"
+        case .downloadLimited: ServerOption.downEnabled.definition.displayTitle
+        case .downloadLimit: ServerOption.down.definition.displayTitle
+        case .uploadLimited: ServerOption.upEnabled.definition.displayTitle
+        case .uploadLimit: ServerOption.up.definition.displayTitle
+        case .honorsSessionLimits: String(localized: "Honor server speed limits")
+        case .seedRatioMode: String(localized: "Seed ratio limit")
+        case .seedRatioLimit: String(localized: "Stop at ratio")
+        case .seedIdleMode: String(localized: "Idle seeding limit")
+        case .seedIdleLimit: String(localized: "Stop when idle for (minutes)")
+        case .peerLimit: String(localized: "Peer limit")
+        case .trackerList: String(localized: "Trackers")
         }
     }
 }
@@ -144,7 +144,7 @@ enum TrackerListText {
         return true
     }
 
-    static let invalidMessage = "use one HTTP, HTTPS or UDP tracker URL per line, with blank lines between tiers."
+    static let invalidMessage = String(localized: "use one HTTP, HTTPS or UDP tracker URL per line, with blank lines between tiers.")
 
     /// Trimmed lines grouped into tiers; runs of blank lines collapse, a repeated URL
     /// keeps only its first occurrence, and empty tiers vanish.
@@ -198,17 +198,17 @@ struct ServerSeedDefaults: Sendable, Equatable {
 
     init(_ snapshot: ServerOptionsSnapshot) {
         if case .bool(let enabled)? = snapshot.values[.ratioEnabled] {
-            if !enabled { ratio = "no limit" }
+            if !enabled { ratio = String(localized: "no limit") }
             else if case .decimal(let value)? = snapshot.values[.ratio] { ratio = ServerDecimal.render(value); ratioValue = ratio }
         }
         if case .bool(let enabled)? = snapshot.values[.idleEnabled] {
-            if !enabled { idle = "no limit" }
-            else if case .int(let value)? = snapshot.values[.idleMinutes] { idle = "\(value) min"; idleValue = String(value) }
+            if !enabled { idle = String(localized: "no limit") }
+            else if case .int(let value)? = snapshot.values[.idleMinutes] { idle = String(localized: "\(value) min"); idleValue = String(value) }
         }
     }
 
-    var ratioTitle: String { ratio.map { "Server default (\($0))" } ?? "Server default" }
-    var idleTitle: String { idle.map { "Server default (\($0))" } ?? "Server default" }
+    var ratioTitle: String { ratio.map { String(localized: "Server default (\($0))") } ?? String(localized: "Server default") }
+    var idleTitle: String { idle.map { String(localized: "Server default (\($0))") } ?? String(localized: "Server default") }
 }
 
 extension ServerOptionsSnapshot {
@@ -244,8 +244,8 @@ struct TorrentPropertiesEditor: Sendable {
         let idle = supportsSeedIdle && baseline[.seedIdleMode] != nil
         if !idle { baseline[.seedIdleMode] = nil; baseline[.seedIdleLimit] = nil }
         let reason: String? =
-            torrents.count != 1 ? "Trackers can be edited for one torrent at a time."
-            : !supportsTrackerList || baseline[.trackerList] == nil ? "Editing trackers needs Transmission 4.0 or later."
+            torrents.count != 1 ? String(localized: "Trackers can be edited for one torrent at a time.")
+            : !supportsTrackerList || baseline[.trackerList] == nil ? String(localized: "Editing trackers needs Transmission 4.0 or later.")
             : nil
         if reason != nil { baseline[.trackerList] = nil }
         self.baseline = baseline
@@ -306,27 +306,27 @@ struct TorrentPropertiesEditor: Sendable {
 
     func parsed(_ property: TorrentProperty) throws -> ServerOptionValue {
         let raw = text(property).trimmingCharacters(in: .whitespacesAndNewlines)
-        func invalid(_ detail: String) -> ServerOptionsError { ServerOptionsError(message: "\(property.title): \(detail)") }
+        func invalid(_ detail: String) -> ServerOptionsError { ServerOptionsError(message: String(localized: "\(property.title): \(detail)")) }
         switch property.kind {
         case .boolean:
-            guard raw == "true" || raw == "false" else { throw invalid("choose on or off.") }
+            guard raw == "true" || raw == "false" else { throw invalid(String(localized: "choose on or off.")) }
             return .bool(raw == "true")
         case .mode:
-            guard let n = Int(raw), SeedRatioMode(rawValue: n) != nil else { throw invalid("choose a limit.") }
+            guard let n = Int(raw), SeedRatioMode(rawValue: n) != nil else { throw invalid(String(localized: "choose a limit.")) }
             return .int(n)
         case .integer(let range):
             guard let n = Int(raw), range.contains(n) else {
-                throw invalid("enter a whole number from \(range.lowerBound) to \(range.upperBound).")
+                throw invalid(String(localized: "enter a whole number from \(range.lowerBound) to \(range.upperBound)."))
             }
             return .int(n)
         case .decimal:
             guard let n = ServerDecimal.parse(raw), n <= Double(Float.greatestFiniteMagnitude) else {
-                throw invalid("enter a finite, non-negative ratio.")
+                throw invalid(String(localized: "enter a finite, non-negative ratio."))
             }
             return .decimal(n)
         case .trackers:
             if let repeated = TrackerListText.duplicate(in: text(property)) {
-                throw invalid("\(repeated) is listed more than once. List each tracker once.")
+                throw invalid(String(localized: "\(repeated) is listed more than once. List each tracker once."))
             }
             let normalized = TrackerListText.normalized(text(property))
             guard TrackerListText.isValid(normalized) else { throw invalid(TrackerListText.invalidMessage) }
@@ -356,7 +356,7 @@ struct TorrentPropertiesEditor: Sendable {
         let changes = try patch()
         let now = Dictionary(latest.map { ($0.hashString, $0) }, uniquingKeysWith: { a, _ in a })
         guard Set(now.keys) == Set(torrents.map(\.hashString)) else {
-            throw ServerOptionsError(message: "The selected torrents changed on the server. Click Revert to reload them.")
+            throw ServerOptionsError(message: String(localized: "The selected torrents changed on the server. Click Revert to reload them."))
         }
         var conflicts: [TorrentProperty] = []
         for property in TorrentProperty.allCases {
@@ -374,8 +374,8 @@ struct TorrentPropertiesEditor: Sendable {
             }
         }
         guard conflicts.isEmpty else {
-            throw ServerOptionsError(message: "These settings changed on the server: "
-                + conflicts.map(\.title).joined(separator: ", ") + ". Click Revert to load the current values.")
+            let titles = conflicts.map(\.title).joined(separator: ", ")
+            throw ServerOptionsError(message: String(localized: "These settings changed on the server: \(titles). Click Revert to load the current values."))
         }
         return changes
     }
@@ -431,7 +431,7 @@ final class TorrentPropertiesSession {
         try checkOptions(options)
         let torrents = try await service.fetchTorrentProperties(hashes: hashes)
         guard Set(torrents.map(\.hashString)) == Set(hashes) else {
-            throw ServerOptionsError(message: "Some selected torrents are no longer available.")
+            throw ServerOptionsError(message: String(localized: "Some selected torrents are no longer available."))
         }
         let ordered = hashes.compactMap { hash in torrents.first { $0.hashString == hash } }
         defaults = ServerSeedDefaults(options)
@@ -445,7 +445,7 @@ final class TorrentPropertiesSession {
     func apply(checkLatest: ([TorrentProperties]) throws -> Void = { _ in },
                matchesReadback: (TorrentProperty, ServerOptionValue?, ServerOptionValue?) -> Bool = TorrentProperties.same) async throws {
         guard !isBusy, let editor else { return }
-        guard !needsReload else { throw ServerOptionsError(message: "Click Revert to load the current values before applying again.") }
+        guard !needsReload else { throw ServerOptionsError(message: String(localized: "Click Revert to load the current values before applying again.")) }
         let initial = try editor.patch()
         guard !initial.isEmpty else { return }
         isBusy = true
@@ -459,14 +459,15 @@ final class TorrentPropertiesSession {
             let verified = try await service.fetchTorrentProperties(hashes: hashes)
             let wrong = TorrentPropertiesEditor.mismatches(changes, in: verified, hashes: hashes, matches: matchesReadback)
             guard wrong.isEmpty else {
-                throw ServerOptionsError(message: "The server did not keep: " + wrong.map(\.title).joined(separator: ", ") + ".")
+                let titles = wrong.map(\.title).joined(separator: ", ")
+                throw ServerOptionsError(message: String(localized: "The server did not keep: \(titles)."))
             }
             let ordered = hashes.compactMap { hash in verified.first { $0.hashString == hash } }
             self.editor = TorrentPropertiesEditor(ordered, supportsSeedIdle: capabilities.seedIdle,
                                                   supportsTrackerList: capabilities.trackerList)
             needsReload = false
         } catch {
-            throw ServerOptionsError(message: "The change could not be fully verified. \(error.localizedDescription) Click Revert to load the current values.")
+            throw ServerOptionsError(message: String(localized: "The change could not be fully verified. \(error.localizedDescription) Click Revert to load the current values."))
         }
     }
 }

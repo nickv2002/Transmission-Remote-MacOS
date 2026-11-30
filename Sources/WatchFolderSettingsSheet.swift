@@ -21,16 +21,16 @@ final class WatchFolderSettingsSheet: NSObject, NSTextFieldDelegate {
         self.choose = choose
         enabled = settings.enabled
         localFolder = settings.localFolder
-        alert.messageText = "Watch Folder"
-        saveButton = alert.addButton(withTitle: "Save")
+        alert.messageText = String(localized: "Watch Folder")
+        saveButton = alert.addButton(withTitle: String(localized: "Save"))
         super.init()
 
         saveButton.setAccessibilityIdentifier("watch-folder-save")
-        let cancel = alert.addButton(withTitle: "Cancel")
+        let cancel = alert.addButton(withTitle: String(localized: "Cancel"))
         cancel.setAccessibilityIdentifier("watch-folder-cancel")
         cancel.keyEquivalent = "\u{1b}"
 
-        let chooseButton = NSButton(title: "Choose Folder…", target: self, action: #selector(chooseLocalFolder))
+        let chooseButton = NSButton(title: String(localized: "Choose Folder…"), target: self, action: #selector(chooseLocalFolder))
         chooseButton.bezelStyle = .push
         chooseButton.setAccessibilityIdentifier("watch-folder-choose")
         path.lineBreakMode = .byTruncatingHead
@@ -39,7 +39,7 @@ final class WatchFolderSettingsSheet: NSObject, NSTextFieldDelegate {
         let localRow = NSStackView(views: [path, chooseButton])
         localRow.alignment = .centerY
         localRow.spacing = 8
-        let profilePrompt = "Choose a server profile."
+        let profilePrompt = String(localized: "Choose a server profile.")
         profiles.addItem(withTitle: profilePrompt)
         profiles.menu?.autoenablesItems = false
         profiles.item(at: 0)?.isEnabled = false
@@ -62,12 +62,12 @@ final class WatchFolderSettingsSheet: NSObject, NSTextFieldDelegate {
         validation.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
         validation.textColor = .secondaryLabelColor
 
-        let help = NSTextField(wrappingLabelWithString: "While Transmission Remote is running, fully copied .torrent files go to the server selected here when it’s reachable. The destination stays the same when you switch servers in the main window. Original files stay in the folder.")
+        let help = NSTextField(wrappingLabelWithString: String(localized: "While Transmission Remote is running, fully copied .torrent files go to the server selected here when it’s reachable. The destination stays the same when you switch servers in the main window. Original files stay in the folder."))
         help.font = validation.font
         help.textColor = .secondaryLabelColor
-        let localLabel = NSTextField(labelWithString: "Folder on This Mac")
-        let profileLabel = NSTextField(labelWithString: "Server Profile")
-        let destinationLabel = NSTextField(labelWithString: "Download Folder on Server")
+        let localLabel = NSTextField(labelWithString: String(localized: "Folder on This Mac"))
+        let profileLabel = NSTextField(labelWithString: String(localized: "Server Profile"))
+        let destinationLabel = NSTextField(labelWithString: String(localized: "Download Folder on Server"))
         for (control, label) in [(path as NSControl, localLabel), (profiles as NSControl, profileLabel),
                                  (destination as NSControl, destinationLabel)] {
             control.setAccessibilityLabel(label.stringValue)
@@ -129,11 +129,11 @@ final class WatchFolderSettingsSheet: NSObject, NSTextFieldDelegate {
         let value = selection
         let problem: String
         if !localFolder.hasPrefix("/") {
-            problem = "Choose a folder on this Mac."
+            problem = String(localized: "Choose a folder on this Mac.")
         } else if value.serverID == nil {
-            problem = "Choose a server profile."
+            problem = String(localized: "Choose a server profile.")
         } else if !value.hasValidPaths {
-            problem = "Enter a download folder on the server."
+            problem = String(localized: "Enter a download folder on the server.")
         } else {
             problem = ""
         }
@@ -149,7 +149,7 @@ final class WatchFolderSettingsSheet: NSObject, NSTextFieldDelegate {
         panel.canChooseDirectories = true
         panel.allowsMultipleSelection = false
         panel.canCreateDirectories = false
-        panel.prompt = "Choose"
+        panel.prompt = String(localized: "Choose")
         panel.directoryURL = initial
         panel.beginSheetModal(for: parent) { response in
             completion(response == .OK ? panel.url : nil)

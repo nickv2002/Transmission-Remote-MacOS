@@ -2,11 +2,17 @@ import AppKit
 
 @MainActor
 final class ServerStatisticsWindowController: NSWindowController, NSWindowDelegate {
-    private enum Metric: String, CaseIterable {
-        case downloaded = "Downloaded"
-        case uploaded = "Uploaded"
-        case filesAdded = "Files Added"
-        case activeTime = "Active Time"
+    private enum Metric: CaseIterable {
+        case downloaded, uploaded, filesAdded, activeTime
+
+        var title: String {
+            switch self {
+            case .downloaded: String(localized: "Downloaded")
+            case .uploaded: String(localized: "Uploaded")
+            case .filesAdded: String(localized: "Files Added")
+            case .activeTime: String(localized: "Active Time")
+            }
+        }
 
         func display(_ totals: ServerStatistics.Totals?) -> String {
             let value: String?
@@ -38,7 +44,7 @@ final class ServerStatisticsWindowController: NSWindowController, NSWindowDelega
             backing: .buffered,
             defer: false
         )
-        window.title = "Statistics"
+        window.title = String(localized: "Statistics")
         window.isReleasedWhenClosed = false
         super.init(window: window)
         window.delegate = self
@@ -76,7 +82,7 @@ final class ServerStatisticsWindowController: NSWindowController, NSWindowDelega
         guard canPoll else { stopPolling(); return }
         let profile = refresh.activeServerConfig
         let activeClient = client(for: profile.id)
-        window?.title = profile.name.isEmpty ? "Statistics" : "Statistics — \(profile.name)"
+        window?.title = profile.name.isEmpty ? String(localized: "Statistics") : String(localized: "Statistics — \(profile.name)")
         guard profileID != profile.id || client !== activeClient else {
             if activeClient == nil { renderDisconnectedStatus() }
             return
@@ -89,7 +95,7 @@ final class ServerStatisticsWindowController: NSWindowController, NSWindowDelega
             renderDisconnectedStatus()
             return
         }
-        displayStatus("Loading statistics…")
+        displayStatus(String(localized: "Loading statistics…"))
         let id = profile.id
         pollTask = Task { [weak self] in
             while await self?.poll(client: activeClient, profileID: id) == true {
@@ -111,9 +117,9 @@ final class ServerStatisticsWindowController: NSWindowController, NSWindowDelega
 
     private func renderDisconnectedStatus() {
         if case .failed(let message) = refresh.state {
-            displayStatus("Couldn’t load statistics.\n\(message)")
+            displayStatus(String(localized: "Couldn’t load statistics.\n\(message)"))
         } else {
-            displayStatus("Connect to the server to see its statistics.")
+            displayStatus(String(localized: "Connect to the server to see its statistics."))
         }
     }
 
@@ -134,11 +140,11 @@ final class ServerStatisticsWindowController: NSWindowController, NSWindowDelega
             render(nil)
             let detail: String
             switch error as? TransmissionError {
-            case .rpcError: detail = "The server returned an RPC error."
-            case .decodingFailed: detail = "The server returned an unreadable response."
+            case .rpcError: detail = String(localized: "The server returned an RPC error.")
+            case .decodingFailed: detail = String(localized: "The server returned an unreadable response.")
             default: detail = error.localizedDescription
             }
-            displayStatus("Couldn’t load statistics.\n\(detail)")
+            displayStatus(String(localized: "Couldn’t load statistics.\n\(detail)"))
         }
         return true
     }
@@ -181,9 +187,9 @@ final class ServerStatisticsWindowController: NSWindowController, NSWindowDelega
 
     private func makeContent() -> NSView {
         let content = NSView()
-        let currentHeading = "Current Session"
-        let cumulativeHeading = "All Time"
-        var rows: [[NSView]] = [["Statistic", currentHeading, cumulativeHeading].map { title in
+        let currentHeading = String(localized: "Current Session")
+        let cumulativeHeading = String(localized: "All Time")
+        var rows: [[NSView]] = [[String(localized: "Statistic"), currentHeading, cumulativeHeading].map { title in
             let label = NSTextField(labelWithString: title)
             label.font = .systemFont(ofSize: NSFont.systemFontSize, weight: .semibold)
             return label
@@ -191,10 +197,10 @@ final class ServerStatisticsWindowController: NSWindowController, NSWindowDelega
         for metric in Metric.allCases {
             let current = NSTextField(labelWithString: "—")
             let cumulative = NSTextField(labelWithString: "—")
-            current.setAccessibilityLabel("\(currentHeading), \(metric.rawValue)")
-            cumulative.setAccessibilityLabel("\(cumulativeHeading), \(metric.rawValue)")
+            current.setAccessibilityLabel(String(localized: "\(currentHeading), \(metric.title)"))
+            cumulative.setAccessibilityLabel(String(localized: "\(cumulativeHeading), \(metric.title)"))
             values.append((current, cumulative))
-            rows.append([NSTextField(labelWithString: metric.rawValue), current, cumulative])
+            rows.append([NSTextField(labelWithString: metric.title), current, cumulative])
         }
         let grid = NSGridView(views: rows)
         grid.columnSpacing = 16

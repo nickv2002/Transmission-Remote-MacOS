@@ -54,10 +54,10 @@ enum HeaderSecretError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .keychain(let status):
-            let detail = SecCopyErrorMessageString(status, nil) as String? ?? "error \(status)"
-            return "Couldn’t access the Keychain: \(detail)"
+            let detail = SecCopyErrorMessageString(status, nil) as String? ?? String(localized: "error \(status)")
+            return String(localized: "Couldn’t access the Keychain: \(detail)")
         case .corrupt:
-            return "A value stored in the Keychain couldn’t be read."
+            return String(localized: "A value stored in the Keychain couldn’t be read.")
         }
     }
 }

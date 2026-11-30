@@ -132,7 +132,10 @@ struct ServerSettingsWindowTests {
         try await waitUntil { !c.working }
         #expect(await service.blocklistUpdates == 1)
         #expect(await service.writes.isEmpty)
-        #expect(c.statusLabel.stringValue.hasSuffix("Downloaded 1 rule."))
+        // The application bundle supplies the singular form outside the hostless test runner.
+        let count = 1
+        let serverName = Self.server.name
+        #expect(c.statusLabel.stringValue == String(localized: "Blocklist updated on “\(serverName)”. Downloaded \(count) rules."))
         #expect(c.form.blocklistCount.stringValue == "2 rules loaded")
         #expect(c.form.session?.editor?.text(.downloadDir) == "/data/pending")
         #expect(c.applyButton.isEnabled)

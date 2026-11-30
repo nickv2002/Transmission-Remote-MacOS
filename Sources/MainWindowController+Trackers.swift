@@ -29,12 +29,12 @@ extension MainWindowController {
 
         var title: String {
             switch self {
-            case .name: return "Tracker"
-            case .source: return "Source"
-            case .status: return "Status"
-            case .updateIn: return "Update In"
-            case .seeds: return "Seeds"
-            case .leechers: return "Leechers"
+            case .name: return String(localized: "Tracker")
+            case .source: return String(localized: "Source")
+            case .status: return String(localized: "Status")
+            case .updateIn: return String(localized: "Update In")
+            case .seeds: return String(localized: "Seeds")
+            case .leechers: return String(localized: "Leechers")
             }
         }
 
@@ -61,7 +61,7 @@ extension MainWindowController {
         for column in TrackerColumn.allCases {
             let col = NSTableColumn(identifier: column.identifier)
             col.title = column.title
-            col.width = column.width
+            col.width = max(column.width, col.headerCell.cellSize.width + 12)
             if TrackerSortKey(rawValue: column.rawValue) != nil {
                 col.sortDescriptorPrototype = NSSortDescriptor(key: column.rawValue, ascending: true)
             }
@@ -93,9 +93,9 @@ extension MainWindowController {
         scroll.autohidesScrollers = true
 
         let actions: [(NSButton, String, Selector, String)] = [
-            (addTrackerButton, "Add Tracker…", #selector(addTracker), "torrent-trackers-add"),
-            (editTrackerButton, "Edit Tracker…", #selector(editTracker), "torrent-trackers-edit"),
-            (removeTrackerButton, "Remove Tracker…", #selector(removeTracker), "torrent-trackers-remove"),
+            (addTrackerButton, String(localized: "Add Tracker…"), #selector(addTracker), "torrent-trackers-add"),
+            (editTrackerButton, String(localized: "Edit Tracker…"), #selector(editTracker), "torrent-trackers-edit"),
+            (removeTrackerButton, String(localized: "Remove Tracker…"), #selector(removeTracker), "torrent-trackers-remove"),
         ]
         for (button, title, action, identifier) in actions {
             button.title = title
@@ -225,9 +225,15 @@ extension MainWindowController {
 
     // MARK: - Tracker actions
 
-    private enum TrackerSource: String {
-        case torrent = "Torrent"
-        case server = "Server"
+    private enum TrackerSource {
+        case torrent, server
+
+        var title: String {
+            switch self {
+            case .torrent: String(localized: "Torrent")
+            case .server: String(localized: "Server")
+            }
+        }
     }
 
     private func trackerSource(for announce: String) -> TrackerSource? {
@@ -246,7 +252,7 @@ extension MainWindowController {
         return trackerListURLs?.contains(announce) == true ? announce : nil
     }
 
-    private static let trackerEditingUnsupported = "Editing trackers needs Transmission 4.0 or later."
+    private static let trackerEditingUnsupported = String(localized: "Editing trackers needs Transmission 4.0 or later.")
 
     func updateTrackerActions() {
         let canEdit = trackerTarget != nil && trackerListURLs != nil && trackerMutationTarget == nil
@@ -257,7 +263,7 @@ extension MainWindowController {
         if trackerTarget == nil {
             message = ""
         } else if trackerMutationTarget != nil {
-            message = "Updating trackers…"
+            message = String(localized: "Updating trackers…")
         } else if let trackerActionMessage {
             message = trackerActionMessage
         } else if refresh.session?.supportsTrackerList == false || (trackerListWasRead && trackerListURLs == nil) {
@@ -292,11 +298,11 @@ extension MainWindowController {
               let window, window.attachedSheet == nil else { return }
         let alert = NSAlert()
         alert.alertStyle = .warning
-        alert.messageText = "Remove this tracker?"
-        alert.informativeText = "“\(announce)” will be removed from this torrent."
-        let cancel = alert.addButton(withTitle: "Cancel")
+        alert.messageText = String(localized: "Remove this tracker?")
+        alert.informativeText = String(localized: "“\(announce)” will be removed from this torrent.")
+        let cancel = alert.addButton(withTitle: String(localized: "Cancel"))
         cancel.setAccessibilityIdentifier("torrent-tracker-cancel")
-        let remove = alert.addButton(withTitle: "Remove")
+        let remove = alert.addButton(withTitle: String(localized: "Remove"))
         remove.setAccessibilityIdentifier("torrent-tracker-confirm")
         remove.keyEquivalent = ""
         alert.beginSheetModal(for: window) { [weak self] response in
@@ -325,20 +331,20 @@ extension MainWindowController {
                 case .unsupported:
                     message = Self.trackerEditingUnsupported
                 case .staleTracker, .conflict:
-                    message = "Trackers changed on the server. Check the current list and try again."
+                    message = String(localized: "Trackers changed on the server. Check the current list and try again.")
                 case .invalidURL:
                     message = TrackerURLSheet.invalidURLMessage
                 case .duplicateURL:
                     message = TrackerURLSheet.duplicateURLMessage
                 case .tierConflict:
-                    message = "Another tracker group already uses this host and path. Enter a URL with a different host or path."
+                    message = String(localized: "Another tracker group already uses this host and path. Enter a URL with a different host or path.")
                 case .unverified:
-                    message = "Couldn’t verify tracker changes. Check the tracker list before trying again."
+                    message = String(localized: "Couldn’t verify tracker changes. Check the tracker list before trying again.")
                 case .targetChanged:
                     break
                 }
             } catch {
-                message = "Couldn’t update trackers"
+                message = String(localized: "Couldn’t update trackers")
             }
             guard let self else { return }
             trackerMutationTarget = nil
@@ -353,7 +359,7 @@ extension MainWindowController {
     /// "Trackers (N)" while a torrent's trackers are loaded, plain "Trackers" otherwise.
     private func updateTrackersTabLabel() {
         guard let item = detailTabView.tabViewItems.first(where: { ($0.identifier as? String) == "trackers" }) else { return }
-        item.label = !trackers.isEmpty ? "Trackers (\(trackers.count))" : "Trackers"
+        item.label = !trackers.isEmpty ? String(localized: "Trackers (\(trackers.count))") : String(localized: "Trackers")
     }
 
     /// Re-derive the sorted display, preserving the selected announce URLs and focus.
@@ -413,7 +419,7 @@ extension MainWindowController {
         let value: String
         switch column {
         case .name: value = tracker.announce
-        case .source: value = trackerSource(for: tracker.announce)?.rawValue ?? "—"
+        case .source: value = trackerSource(for: tracker.announce)?.title ?? "—"
         case .status: value = tracker.statusText
         case .updateIn: value = tracker.updateInText()
         case .seeds: value = tracker.seedsText
@@ -429,8 +435,8 @@ extension MainWindowController {
 
 @MainActor
 private final class TrackerURLSheet: NSObject, NSTextFieldDelegate {
-    static let invalidURLMessage = "Enter an HTTP, HTTPS, or UDP tracker URL."
-    static let duplicateURLMessage = "This torrent already has that tracker."
+    static let invalidURLMessage = String(localized: "Enter an HTTP, HTTPS, or UDP tracker URL.")
+    static let duplicateURLMessage = String(localized: "This torrent already has that tracker.")
 
     private let alert = NSAlert()
     private let field = NSTextField()
@@ -442,21 +448,21 @@ private final class TrackerURLSheet: NSObject, NSTextFieldDelegate {
     init(announce: String?, existing: Set<String>) {
         original = announce
         self.existing = existing
-        alert.messageText = announce == nil ? "Add Tracker" : "Edit Tracker"
-        confirm = alert.addButton(withTitle: announce == nil ? "Add" : "Save")
+        alert.messageText = announce == nil ? String(localized: "Add Tracker") : String(localized: "Edit Tracker")
+        confirm = alert.addButton(withTitle: announce == nil ? String(localized: "Add") : String(localized: "Save"))
         super.init()
 
         confirm.setAccessibilityIdentifier("torrent-tracker-confirm")
-        let cancel = alert.addButton(withTitle: "Cancel")
+        let cancel = alert.addButton(withTitle: String(localized: "Cancel"))
         cancel.setAccessibilityIdentifier("torrent-tracker-cancel")
         cancel.keyEquivalent = "\u{1b}"
 
-        let label = NSTextField(labelWithString: "Tracker URL")
+        let label = NSTextField(labelWithString: String(localized: "Tracker URL"))
         field.stringValue = announce ?? ""
         field.delegate = self
         field.cell?.usesSingleLineMode = true
         field.setAccessibilityIdentifier("torrent-tracker-url")
-        field.setAccessibilityLabel("Tracker URL")
+        field.setAccessibilityLabel(String(localized: "Tracker URL"))
         field.setAccessibilityTitleUIElement(label)
         validation.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
         validation.textColor = .secondaryLabelColor

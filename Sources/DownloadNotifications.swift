@@ -118,9 +118,7 @@ final class DownloadNotifications {
 
     func deliver(completedCount: Int) async {
         guard canDeliver, completedCount > 0 else { return }
-        let body = completedCount == 1
-            ? "A torrent finished downloading."
-            : "\(completedCount.formatted()) torrents finished downloading."
+        let body = String(localized: "\(completedCount) torrents finished downloading.")
         do {
             try await environment.deliver(body)
         } catch {

@@ -7,14 +7,14 @@ enum StatusFilter: String, CaseIterable, Sendable {
 
     var displayName: String {
         switch self {
-        case .all: return "All"
-        case .downloading: return "Downloading"
-        case .completed: return "Completed"
-        case .active: return "Active"
-        case .inactive: return "Inactive"
-        case .stopped: return "Stopped"
-        case .error: return "Error"
-        case .waiting: return "Waiting"
+        case .all: return String(localized: "All")
+        case .downloading: return String(localized: "sidebar.status.downloading", defaultValue: "Downloading")
+        case .completed: return String(localized: "Completed")
+        case .active: return String(localized: "Active")
+        case .inactive: return String(localized: "Inactive")
+        case .stopped: return String(localized: "sidebar.status.stopped", defaultValue: "Stopped")
+        case .error: return String(localized: "Error")
+        case .waiting: return String(localized: "Waiting")
         }
     }
 

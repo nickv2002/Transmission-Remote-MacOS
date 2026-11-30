@@ -127,7 +127,7 @@ enum ServerPort {
 
     /// The message to show for an unusable port, or nil when `text` is valid.
     static func validationMessage(for text: String) -> String? {
-        parse(text) == nil ? "Enter a port number from 1 to 65535." : nil
+        parse(text) == nil ? String(localized: "Enter a port number from 1 to 65535.") : nil
     }
 }
 
@@ -145,9 +145,9 @@ enum TorrentFileRemoval: String, Codable, Sendable, CaseIterable {
 
     var displayName: String {
         switch self {
-        case .none: return "Don't remove the .torrent file"
-        case .trash: return "Move the .torrent file to Trash"
-        case .delete: return "Delete the .torrent file permanently"
+        case .none: return String(localized: "Don't remove the .torrent file")
+        case .trash: return String(localized: "Move the .torrent file to Trash")
+        case .delete: return String(localized: "Delete the .torrent file permanently")
         }
     }
 }
@@ -160,8 +160,8 @@ enum TitleBarStyle: String, Codable, Sendable, CaseIterable {
 
     var displayName: String {
         switch self {
-        case .full: return "Full"
-        case .hidden: return "Hidden"
+        case .full: return String(localized: "Full")
+        case .hidden: return String(localized: "Hidden")
         }
     }
 }
@@ -401,8 +401,8 @@ enum ConfigError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .unreadable(let detail): return "Could not read the preferences file: \(detail)"
-        case .malformed(let detail): return "The preferences file is not valid: \(detail)"
+        case .unreadable(let detail): return String(localized: "Could not read the preferences file: \(detail)")
+        case .malformed(let detail): return String(localized: "The preferences file is not valid: \(detail)")
         }
     }
 }

@@ -32,14 +32,14 @@ enum ProfileTransfer {
 
         var errorDescription: String? {
             switch self {
-            case .unreadable: return "The file could not be read. Check access to the file and try again."
-            case .tooLarge: return "Choose a profile file no larger than 4 MB."
-            case .unrecognizedFormat: return "Choose a Transmission Remote profiles file or a transgui.ini file."
+            case .unreadable: return String(localized: "The file could not be read. Check access to the file and try again.")
+            case .tooLarge: return String(localized: "Choose a profile file no larger than 4 MB.")
+            case .unrecognizedFormat: return String(localized: "Choose a Transmission Remote profiles file or a transgui.ini file.")
             case .unsupportedVersion(let version):
-                return "This profile file uses version \(version). Update Transmission Remote or export the profiles again in a supported format."
-            case .malformed: return "The profile file is damaged. Export a new copy and try again."
-            case .noProfiles: return "The file contains no connection profiles."
-            case .invalidExport: return "Check the server names and connection addresses in Settings before exporting."
+                return String(localized: "This profile file uses version \(version). Update Transmission Remote or export the profiles again in a supported format.")
+            case .malformed: return String(localized: "The profile file is damaged. Export a new copy and try again.")
+            case .noProfiles: return String(localized: "The file contains no connection profiles.")
+            case .invalidExport: return String(localized: "Check the server names and connection addresses in Settings before exporting.")
             }
         }
     }

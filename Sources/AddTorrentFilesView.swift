@@ -15,10 +15,10 @@ final class AddTorrentFilesView: NSView, NSOutlineViewDataSource, NSOutlineViewD
     private let outline = AddFilesOutlineView()
     private let scroll = NSScrollView()
     private let search = NSSearchField()
-    private let empty = NSTextField(labelWithString: "No files match your search.")
+    private let empty = NSTextField(labelWithString: String(localized: "No files match your search."))
     private let summary = NSTextField(labelWithString: "")
-    private lazy var selectAll = NSButton(title: "Select All", target: self, action: #selector(selectEveryFile))
-    private lazy var deselectAll = NSButton(title: "Deselect All", target: self, action: #selector(deselectEveryFile))
+    private lazy var selectAll = NSButton(title: String(localized: "Select All"), target: self, action: #selector(selectEveryFile))
+    private lazy var deselectAll = NSButton(title: String(localized: "Deselect All"), target: self, action: #selector(deselectEveryFile))
 
     private(set) var selectedIndices: Set<Int>
     var onSelectionChange: ((Bool) -> Void)?
@@ -44,10 +44,10 @@ final class AddTorrentFilesView: NSView, NSOutlineViewDataSource, NSOutlineViewD
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
     private func build() {
-        let title = NSTextField(labelWithString: "Files")
+        let title = NSTextField(labelWithString: String(localized: "Files"))
         title.font = .systemFont(ofSize: NSFont.systemFontSize, weight: .semibold)
-        search.placeholderString = "Search File Names"
-        search.setAccessibilityLabel("Search File Names")
+        search.placeholderString = String(localized: "Search File Names")
+        search.setAccessibilityLabel(String(localized: "Search File Names"))
         search.sendsSearchStringImmediately = true
         search.target = self
         search.action = #selector(filterFiles)
@@ -59,13 +59,13 @@ final class AddTorrentFilesView: NSView, NSOutlineViewDataSource, NSOutlineViewD
         wanted.width = 30
         wanted.resizingMask = []
         let name = NSTableColumn(identifier: Self.nameColumn)
-        name.title = "Name"
+        name.title = String(localized: "Name")
         name.minWidth = 80
         name.width = 300
         name.resizingMask = []
         name.sortDescriptorPrototype = NSSortDescriptor(key: name.identifier.rawValue, ascending: true)
         let size = NSTableColumn(identifier: Self.sizeColumn)
-        size.title = "Size"
+        size.title = String(localized: "Size")
         size.minWidth = 94
         size.maxWidth = 94
         size.width = 94
@@ -82,7 +82,7 @@ final class AddTorrentFilesView: NSView, NSOutlineViewDataSource, NSOutlineViewD
         outline.allowsColumnReordering = false
         outline.indentationPerLevel = 14
         outline.usesAlternatingRowBackgroundColors = true
-        outline.setAccessibilityLabel("Files to Download")
+        outline.setAccessibilityLabel(String(localized: "Files to Download"))
         outline.dataSource = self
         outline.delegate = self
         outline.sortDescriptors = [NSSortDescriptor(key: name.identifier.rawValue, ascending: true)]
@@ -111,8 +111,8 @@ final class AddTorrentFilesView: NSView, NSOutlineViewDataSource, NSOutlineViewD
             empty.centerYAnchor.constraint(equalTo: list.centerYAnchor)
         ])
 
-        selectAll.toolTip = "Select all files in this torrent."
-        deselectAll.toolTip = "Deselect all files in this torrent."
+        selectAll.toolTip = String(localized: "Select all files in this torrent.")
+        deselectAll.toolTip = String(localized: "Deselect all files in this torrent.")
         let buttons = NSStackView(views: [selectAll, deselectAll])
         buttons.spacing = 6
         summary.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
@@ -214,7 +214,7 @@ final class AddTorrentFilesView: NSView, NSOutlineViewDataSource, NSOutlineViewD
                 return button
             }()
             button.fileNode = node
-            button.setAccessibilityLabel("Download \(node.displayName)")
+            button.setAccessibilityLabel(String(localized: "Download \(node.displayName)"))
             updateCheckbox(button, for: node)
             return button
         }
@@ -266,8 +266,11 @@ final class AddTorrentFilesView: NSView, NSOutlineViewDataSource, NSOutlineViewD
         let selectedSize = files.reduce(Int64(0)) { sum, file in
             sum + (selectedIndices.contains(file.index) ? file.length : 0)
         }
-        let sizes = "\(Formatters.size(selectedSize)) of \(Formatters.size(totalSize)) selected"
-        summary.stringValue = selectedIndices.isEmpty ? sizes + ". Select at least one file to download." : sizes
+        let selected = Formatters.size(selectedSize)
+        let total = Formatters.size(totalSize)
+        summary.stringValue = selectedIndices.isEmpty
+            ? String(localized: "\(selected) of \(total) selected. Select at least one file to download.")
+            : String(localized: "\(selected) of \(total) selected")
         selectAll.isEnabled = selectedIndices.count != files.count
         deselectAll.isEnabled = !selectedIndices.isEmpty
     }

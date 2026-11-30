@@ -32,28 +32,28 @@ enum TransmissionError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .invalidURL:
-            return "The server URL in the config is invalid."
+            return String(localized: "The server URL in the config is invalid.")
         case .authenticationFailed:
-            return "Authentication failed — check the username and password."
+            return String(localized: "Authentication failed — check the username and password.")
         case .connectionFailed(let detail):
-            return "Connection failed — \(detail)"
+            return String(localized: "Connection failed — \(detail)")
         case .httpError(let code):
-            return "The server returned HTTP \(code)."
+            return String(localized: "The server returned HTTP \(code).")
         case .rpcError(let message):
-            return "The server reported an error: \(message)"
+            return String(localized: "The server reported an error: \(message)")
         case .decodingFailed(let detail):
-            return "Could not read the server response: \(detail)"
+            return String(localized: "Could not read the server response: \(detail)")
         case .redirected(let status, let location):
             if let host = location?.host {
-                return "The server redirected the request to \(host) (HTTP \(status)) instead of answering it."
+                return String(localized: "The server redirected the request to \(host) (HTTP \(status)) instead of answering it.")
             }
-            return "The server answered with a redirect (HTTP \(status)) instead of answering the request."
+            return String(localized: "The server answered with a redirect (HTTP \(status)) instead of answering the request.")
         case .accessSignInRequired(.expired):
-            return "Your Cloudflare Access session has expired. Sign in again."
+            return String(localized: "Your Cloudflare Access session has expired. Sign in again.")
         case .accessSignInRequired(.signedOut):
-            return "Cloudflare Access needs you to sign in."
+            return String(localized: "Cloudflare Access needs you to sign in.")
         case .accessSignInRequired(.managedOAuthOff):
-            return "This Cloudflare Access application doesn’t have Managed OAuth turned on, which signing in needs."
+            return String(localized: "This Cloudflare Access application doesn’t have Managed OAuth turned on, which signing in needs.")
         }
     }
 }
@@ -150,7 +150,7 @@ actor TransmissionClient: ServerOptionsService, TorrentPropertiesService, Torren
     func fetchSession() async throws -> SessionInfo {
         let response: RPCResponse<SessionInfo> = try await send(method: "session-get", arguments: [:])
         guard let info = response.arguments else {
-            throw TransmissionError.decodingFailed("missing session arguments")
+            throw TransmissionError.decodingFailed(String(localized: "missing session arguments"))
         }
         return info
     }
@@ -158,7 +158,7 @@ actor TransmissionClient: ServerOptionsService, TorrentPropertiesService, Torren
     func fetchServerStatistics() async throws -> ServerStatistics {
         let response: RPCResponse<ServerStatistics> = try await send(method: "session-stats", arguments: [:])
         guard let statistics = response.arguments else {
-            throw TransmissionError.decodingFailed("missing server statistics")
+            throw TransmissionError.decodingFailed(String(localized: "missing server statistics"))
         }
         return statistics
     }
@@ -166,7 +166,7 @@ actor TransmissionClient: ServerOptionsService, TorrentPropertiesService, Torren
     func fetchServerOptions() async throws -> ServerOptionsSnapshot {
         let response: RPCResponse<ServerOptionsSnapshot> = try await send(method: "session-get", arguments: [:])
         guard let options = response.arguments else {
-            throw TransmissionError.decodingFailed("missing server options")
+            throw TransmissionError.decodingFailed(String(localized: "missing server options"))
         }
         return options
     }
@@ -184,7 +184,7 @@ actor TransmissionClient: ServerOptionsService, TorrentPropertiesService, Torren
         }
         let response: RPCResponse<Result> = try await send(method: "blocklist-update", arguments: [:], timeout: 180)
         guard let count = response.arguments?.size, count >= 0 else {
-            throw TransmissionError.decodingFailed("missing or invalid blocklist size")
+            throw TransmissionError.decodingFailed(String(localized: "missing or invalid blocklist size"))
         }
         return count
     }
@@ -196,9 +196,9 @@ actor TransmissionClient: ServerOptionsService, TorrentPropertiesService, Torren
     func testPeerPort(protocol choice: PeerPortProtocol) async throws -> PeerPortResult {
         let arguments: [String: Any] = choice == .automatic ? [:] : ["ip_protocol": choice.rawValue]
         let response: RPCResponse<PeerPortResult> = try await send(method: "port-test", arguments: arguments)
-        guard let result = response.arguments else { throw TransmissionError.decodingFailed("missing port-test result") }
+        guard let result = response.arguments else { throw TransmissionError.decodingFailed(String(localized: "missing port-test result")) }
         if choice != .automatic, let actual = result.ipProtocol, actual != choice.rawValue {
-            throw TransmissionError.decodingFailed("the server tested a different IP protocol")
+            throw TransmissionError.decodingFailed(String(localized: "the server tested a different IP protocol"))
         }
         return result
     }
@@ -208,7 +208,7 @@ actor TransmissionClient: ServerOptionsService, TorrentPropertiesService, Torren
     func fetchBandwidthGroups() async throws -> [BandwidthGroup] {
         struct Result: Decodable { let group: [BandwidthGroup] }
         let response: RPCResponse<Result> = try await send(method: "group-get", arguments: [:])
-        guard let groups = response.arguments?.group else { throw TransmissionError.decodingFailed("missing bandwidth groups") }
+        guard let groups = response.arguments?.group else { throw TransmissionError.decodingFailed(String(localized: "missing bandwidth groups")) }
         return groups
     }
 
@@ -228,7 +228,7 @@ actor TransmissionClient: ServerOptionsService, TorrentPropertiesService, Torren
         guard !hashes.isEmpty else { return [] }
         struct Result: Decodable { let torrents: [TorrentGroup] }
         let response: RPCResponse<Result> = try await send(method: "torrent-get", arguments: ["ids": hashes, "fields": ["hashString", "group"]])
-        guard let torrents = response.arguments?.torrents else { throw TransmissionError.decodingFailed("missing torrent groups") }
+        guard let torrents = response.arguments?.torrents else { throw TransmissionError.decodingFailed(String(localized: "missing torrent groups")) }
         return torrents
     }
 
@@ -239,13 +239,13 @@ actor TransmissionClient: ServerOptionsService, TorrentPropertiesService, Torren
         let latest = try await fetchTorrentGroups(hashes: hashes)
         guard Set(latest.map(\.hashString)) == Set(hashes), latest.allSatisfy({ torrent in
             baseline.contains { $0.hashString == torrent.hashString && ($0.group == torrent.group || torrent.group == name) }
-        }) else { throw ServerOptionsError(message: "The selected torrents changed on the server. Reopen the group selector.") }
+        }) else { throw ServerOptionsError(message: String(localized: "The selected torrents changed on the server. Reopen the group selector.")) }
         let changed = latest.filter { $0.group != name }.map(\.hashString)
         guard !changed.isEmpty else { return }
         try await sendIgnoringResult(method: "torrent-set", arguments: ["ids": changed, "group": name])
         let verified = try await fetchTorrentGroups(hashes: changed)
         guard Set(verified.map(\.hashString)) == Set(changed), verified.allSatisfy({ $0.group == name }) else {
-            throw ServerOptionsError(message: "The group assignment could not be verified. Reopen the selector to inspect the current assignments.")
+            throw ServerOptionsError(message: String(localized: "The group assignment could not be verified. Reopen the selector to inspect the current assignments."))
         }
     }
 
@@ -255,7 +255,7 @@ actor TransmissionClient: ServerOptionsService, TorrentPropertiesService, Torren
         struct Result: Decodable { let torrents: [TorrentProperties] }
         let response: RPCResponse<Result> = try await send(
             method: "torrent-get", arguments: ["ids": hashes, "fields": TorrentProperties.requestedFields])
-        guard let torrents = response.arguments?.torrents else { throw TransmissionError.decodingFailed("missing torrent properties") }
+        guard let torrents = response.arguments?.torrents else { throw TransmissionError.decodingFailed(String(localized: "missing torrent properties")) }
         return torrents
     }
 
@@ -273,7 +273,7 @@ actor TransmissionClient: ServerOptionsService, TorrentPropertiesService, Torren
         let response: RPCResponse<Result> = try await send(
             method: "torrent-get", arguments: ["ids": hashes, "fields": ["hashString", "labels"]])
         guard let torrents = response.arguments?.torrents else {
-            throw TransmissionError.decodingFailed("missing torrent labels")
+            throw TransmissionError.decodingFailed(String(localized: "missing torrent labels"))
         }
         return torrents
     }
@@ -483,7 +483,7 @@ actor TransmissionClient: ServerOptionsService, TorrentPropertiesService, Torren
               let acknowledgement = arguments.added ?? arguments.duplicate,
               let id = acknowledgement.id, id > 0,
               acknowledgement.hashString?.lowercased() == infoHash else {
-            throw TransmissionError.decodingFailed("missing or mismatched watch folder acknowledgement")
+            throw TransmissionError.decodingFailed(String(localized: "missing or mismatched watch folder acknowledgement"))
         }
     }
 
@@ -613,7 +613,7 @@ actor TransmissionClient: ServerOptionsService, TorrentPropertiesService, Torren
             }
 
             guard let http = response as? HTTPURLResponse else {
-                throw TransmissionError.connectionFailed("non-HTTP response")
+                throw TransmissionError.connectionFailed(String(localized: "non-HTTP response"))
             }
 
             if (300..<400).contains(http.statusCode) {

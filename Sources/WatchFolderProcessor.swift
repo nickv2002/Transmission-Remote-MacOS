@@ -234,7 +234,7 @@ actor WatchFolderProcessor {
                   (try? await probe.fetchSession()) != nil else { return nil as ServerConfig? }
             return candidate
         }
-        guard let reachable else { throw TransmissionError.connectionFailed("The watch folder server is unavailable.") }
+        guard let reachable else { throw TransmissionError.connectionFailed(String(localized: "The watch folder server is unavailable.")) }
         return try TransmissionClient(server: reachable, timeout: 30)
     }
 }

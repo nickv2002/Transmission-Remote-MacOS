@@ -24,6 +24,18 @@ enum TorrentStatus: Int, Sendable {
         }
     }
 
+    var localizedName: String {
+        switch self {
+        case .stopped: return String(localized: "Stopped")
+        case .checkWait: return String(localized: "Queued (check)")
+        case .checking: return String(localized: "Checking")
+        case .downloadWait: return String(localized: "Queued (down)")
+        case .downloading: return String(localized: "Downloading")
+        case .seedWait: return String(localized: "Queued (seed)")
+        case .seeding: return String(localized: "torrent.status.seeding", defaultValue: "Seeding")
+        }
+    }
+
     /// True while the daemon is actively running this torrent (not stopped).
     var isActive: Bool { self != .stopped }
 }
@@ -39,6 +51,14 @@ enum BandwidthPriority: Int, Sendable, CaseIterable {
         case .low: return "Low"
         case .normal: return "Normal"
         case .high: return "High"
+        }
+    }
+
+    var localizedName: String {
+        switch self {
+        case .low: return String(localized: "Low")
+        case .normal: return String(localized: "Normal")
+        case .high: return String(localized: "High")
         }
     }
 }
@@ -61,9 +81,9 @@ enum FilePriority: Int, Sendable, CaseIterable {
 
     var displayName: String {
         switch self {
-        case .low: return "Low"
-        case .normal: return "Normal"
-        case .high: return "High"
+        case .low: return String(localized: "Low")
+        case .normal: return String(localized: "Normal")
+        case .high: return String(localized: "High")
         }
     }
 }
@@ -225,6 +245,8 @@ struct Torrent: Codable, Sendable, Identifiable, Equatable {
     /// Status column text: "Finished" for a limit-stopped torrent, else the status name.
     var statusDisplayName: String { isFinishedStopped ? "Finished" : status.displayName }
 
+    var localizedStatusName: String { isFinishedStopped ? String(localized: "Finished") : status.localizedName }
+
     /// Status column sort key: the raw status, except finished torrents rank after
     /// every other status so they sink to the bottom of an ascending sort.
     var statusSortRank: Int { isFinishedStopped ? TorrentStatus.seeding.rawValue + 1 : statusRaw }
@@ -352,7 +374,7 @@ struct Torrent: Codable, Sendable, Identifiable, Equatable {
     /// this torrent's own limit, or ∞ for "seed regardless".
     var seedRatioDisplay: String {
         switch seedRatioMode {
-        case .global: return "Default"
+        case .global: return String(localized: "Default")
         case .single: return Formatters.ratio(seedRatioLimit)
         case .unlimited: return "∞"
         }
@@ -543,11 +565,11 @@ struct TrackerStatsInfo: Codable, Sendable, Equatable, Identifiable {
     /// but whose scrape failed shows the scrape error — the "tracker doesn't
     /// recognize this torrent" case.
     var statusText: String {
-        if isUpdating { return "Updating" }
+        if isUpdating { return String(localized: "Updating") }
         guard hasAnnounced else { return "" }
         guard lastAnnounceSucceeded else { return lastAnnounceResult }
         if hasScraped, !lastScrapeSucceeded, !lastScrapeResult.isEmpty { return lastScrapeResult }
-        return "Working"
+        return String(localized: "Working")
     }
 
     /// Seconds until the next announce: `nil` when none is scheduled (or one is
@@ -562,10 +584,10 @@ extension TrackerStatsInfo {
     /// The Update In cell: "Updating…" mid-announce, a countdown, or "–" when
     /// nothing is scheduled.
     func updateInText(now: Date = Date()) -> String {
-        if isUpdating { return "Updating…" }
+        if isUpdating { return String(localized: "Updating…") }
         guard let seconds = secondsUntilNextAnnounce(now: now) else { return "–" }
         // `eta(0)` reads "Done"; an announce that is due now is "0s", not done.
-        return seconds == 0 ? "0s" : Formatters.eta(seconds)
+        return seconds == 0 ? String(localized: "0s") : Formatters.eta(seconds)
     }
 
     /// Seeds / Leechers cells: blank while the tracker hasn't reported (`< 0`).
@@ -1013,26 +1035,26 @@ struct TorrentPeersArguments: Decodable, Sendable {
 /// for the Flags column tooltip.
 enum PeerFlagLegend {
     static let meanings: [Character: String] = [
-        "O": "Optimistic unchoke",
-        "D": "Downloading from this peer",
-        "d": "Would download from this peer, but it is choking us",
-        "U": "Uploading to this peer",
-        "u": "Would upload to this peer, but it isn't interested",
-        "K": "Peer has unchoked us, but we aren't interested",
-        "?": "We unchoked this peer, but it isn't interested",
-        "E": "Encrypted connection",
-        "X": "Peer found via peer exchange (PEX)",
-        "H": "Peer found via DHT",
-        "L": "Peer found via local peer discovery",
-        "I": "Incoming connection",
-        "T": "Connected over µTP",
+        "O": String(localized: "Optimistic unchoke"),
+        "D": String(localized: "Downloading from this peer"),
+        "d": String(localized: "Would download from this peer, but it is choking us"),
+        "U": String(localized: "Uploading to this peer"),
+        "u": String(localized: "Would upload to this peer, but it isn't interested"),
+        "K": String(localized: "Peer has unchoked us, but we aren't interested"),
+        "?": String(localized: "We unchoked this peer, but it isn't interested"),
+        "E": String(localized: "Encrypted connection"),
+        "X": String(localized: "Peer found via peer exchange (PEX)"),
+        "H": String(localized: "Peer found via DHT"),
+        "L": String(localized: "Peer found via local peer discovery"),
+        "I": String(localized: "Incoming connection"),
+        "T": String(localized: "Connected over µTP"),
     ]
 
     /// One "X — meaning" line per flag present, in the order given; unknown
     /// letters are shown as-is. Nil when there are no flags to explain.
     static func tooltip(for flagStr: String) -> String? {
         let lines = flagStr.filter { !$0.isWhitespace }.map { flag in
-            "\(flag) — \(meanings[flag] ?? "Unknown flag")"
+            "\(flag) — \(meanings[flag] ?? String(localized: "Unknown flag"))"
         }
         return lines.isEmpty ? nil : lines.joined(separator: "\n")
     }
@@ -1255,9 +1277,14 @@ struct TorrentPieces: Decodable, Sendable, Equatable {
     /// "310 of 1203 pieces · 4.00 MB each" — the legacy `txPieces` caption,
     /// used as the piece map's tooltip and accessibility description.
     var summary: String {
-        guard pieceCount > 0 else { return "No pieces yet" }
-        var text = "\(haveCount) of \(pieceCount) pieces"
-        if pieceSize > 0 { text += " · \(Formatters.size(pieceSize)) each" }
+        guard pieceCount > 0 else { return String(localized: "No pieces yet") }
+        let text: String
+        if pieceSize > 0 {
+            let size = Formatters.size(pieceSize)
+            text = String(localized: "\(haveCount) of \(pieceCount) pieces · \(size) each")
+        } else {
+            text = String(localized: "\(haveCount) of \(pieceCount) pieces")
+        }
         return text
     }
 }
