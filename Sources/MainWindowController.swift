@@ -715,6 +715,11 @@ final class MainWindowController: NSWindowController {
         guard let key = sender.representedObject as? String,
               let col = tableView.tableColumns.first(where: { $0.identifier.rawValue == key }) else { return }
         col.isHidden.toggle()
+        if key == Column.status.rawValue,
+           let nameIndex = tableView.tableColumns.firstIndex(where: { $0.identifier == Column.name.identifier }),
+           !displayed.isEmpty {
+            tableView.reloadData(forRowIndexes: IndexSet(0..<displayed.count), columnIndexes: IndexSet(integer: nameIndex))
+        }
         applyFieldGroups()
     }
 
@@ -739,7 +744,8 @@ final class MainWindowController: NSWindowController {
             var maxWidth = (col.title as NSString).size(withAttributes: attrs).width + 16
             for t in displayed {
                 let text = cellText(for: column, torrent: t, dateReference: reference)
-                let w = (text as NSString).size(withAttributes: attrs).width + 16
+                let decoration = column == .name && t.hasError ? TorrentNameCellView.warningWidth : 0
+                let w = (text as NSString).size(withAttributes: attrs).width + 16 + decoration
                 if w > maxWidth { maxWidth = w }
             }
             col.width = min(max(maxWidth, col.minWidth), 600)
@@ -1043,7 +1049,11 @@ final class MainWindowController: NSWindowController {
         case .name: return { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
         case .size: return { $0.totalSize < $1.totalSize }
         case .remaining: return { $0.leftUntilDone < $1.leftUntilDone }
-        case .status: return { $0.statusSortRank < $1.statusSortRank }
+        case .status:
+            return {
+                if $0.hasError != $1.hasError { return !$0.hasError }
+                return !$0.hasError && $0.statusSortRank < $1.statusSortRank
+            }
         case .progress: return { $0.displayProgress < $1.displayProgress }
         case .down: return { [torrentSpeedHistory] in torrentSpeedHistory.rates(for: $0).down < torrentSpeedHistory.rates(for: $1).down }
         case .up: return { [torrentSpeedHistory] in torrentSpeedHistory.rates(for: $0).up < torrentSpeedHistory.rates(for: $1).up }
@@ -1221,15 +1231,19 @@ final class MainWindowController: NSWindowController {
         return Formatters.relativeDate(epoch, relativeTo: reference ?? .now, formatter: relativeTorrentDateFormatter)
     }
 
+    private var isStatusColumnHidden: Bool {
+        tableView.tableColumn(withIdentifier: Column.status.identifier)?.isHidden != false
+    }
+
     /// Text shown for a torrent in a given column (shared by the cell view and the
     /// auto-size routine). Progress renders as a bar, so it returns "".
     private func cellText(for column: Column, torrent t: Torrent, dateReference: Date? = nil) -> String {
         switch column {
         case .queue: return "\(t.queuePosition + 1)"
-        case .name: return t.name
+        case .name: return TorrentNameCellView.displayName(t.name, showError: t.hasError && isStatusColumnHidden)
         case .size: return Formatters.size(t.totalSize)
         case .remaining: return Formatters.size(t.leftUntilDone)
-        case .status: return t.localizedStatusName
+        case .status: return t.hasError ? String(localized: "Error") : t.localizedStatusName
         case .progress: return ""
         case .down: return Formatters.speed(torrentSpeedHistory.rates(for: t).down)
         case .up: return Formatters.speed(torrentSpeedHistory.rates(for: t).up)
@@ -1388,6 +1402,13 @@ extension MainWindowController: NSTableViewDataSource, NSTableViewDelegate {
               displayed.indices.contains(row) else { return nil }
         let t = displayed[row]
 
+        if column == .name {
+            let cell = (tableView.makeView(withIdentifier: TorrentNameCellView.reuseIdentifier, owner: self) as? TorrentNameCellView)
+                ?? TorrentNameCellView()
+            cell.configure(name: t.name, hasError: t.hasError, showErrorText: isStatusColumnHidden)
+            return cell
+        }
+
         if column == .progress {
             let cell = (tableView.makeView(withIdentifier: ProgressCellView.reuseIdentifier, owner: self) as? ProgressCellView)
                 ?? {
@@ -1542,6 +1563,60 @@ extension MainWindowController: NSTableViewDataSource, NSTableViewDelegate {
         guard !rowIndexes.contains(where: { rowResolvesForDrag(tableView, row: $0) }),
               let row = rowIndexes.first, let message = unresolvedDragMessage(tableView, row: row) else { return }
         showToast(message)
+    }
+}
+
+/// The Name column always gives errored torrents a warning shape. If the Status
+/// column is hidden, it also shows and announces the error status beside the name.
+final class TorrentNameCellView: NSTableCellView {
+    static let reuseIdentifier = NSUserInterfaceItemIdentifier("TorrentNameCell")
+    private static let warningSize: CGFloat = 13
+    private static let spacing: CGFloat = 5
+    static let warningWidth = warningSize + spacing
+    private let warning = NSImageView()
+    private let label = NSTextField(labelWithString: "")
+
+    static func displayName(_ name: String, showError: Bool) -> String {
+        guard showError else { return name }
+        let status = String(localized: "Error")
+        return String(localized: "\(status): \(name)")
+    }
+
+    override init(frame frameRect: NSRect) {
+        super.init(frame: frameRect)
+        identifier = Self.reuseIdentifier
+        warning.image = NSImage(systemSymbolName: "exclamationmark.triangle.fill", accessibilityDescription: nil)
+        warning.contentTintColor = .systemOrange
+        warning.imageScaling = .scaleProportionallyDown
+        warning.setAccessibilityElement(false)
+        imageView = warning
+        label.font = .systemFont(ofSize: NSFont.systemFontSize)
+        label.lineBreakMode = .byTruncatingTail
+        label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        textField = label
+
+        let contents = NSStackView(views: [warning, label])
+        contents.orientation = .horizontal
+        contents.alignment = .centerY
+        contents.spacing = Self.spacing
+        contents.detachesHiddenViews = true
+        contents.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(contents)
+        NSLayoutConstraint.activate([
+            warning.widthAnchor.constraint(equalToConstant: Self.warningSize),
+            warning.heightAnchor.constraint(equalToConstant: Self.warningSize),
+            contents.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 4),
+            contents.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -4),
+            contents.centerYAnchor.constraint(equalTo: centerYAnchor),
+        ])
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    func configure(name: String, hasError: Bool, showErrorText: Bool) {
+        warning.isHidden = !hasError
+        label.stringValue = Self.displayName(name, showError: hasError && showErrorText)
     }
 }
 
