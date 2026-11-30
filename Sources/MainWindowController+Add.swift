@@ -177,8 +177,9 @@ extension MainWindowController {
     // MARK: - Options sheet
 
     /// One sheet shared by both routes: editable link field (link route only), a
-    /// destination folder prefilled with the most recently used one (falling
-    /// back to the daemon's default), and a "Start when added" checkbox.
+    /// destination folder prefilled with the most recently used one this server
+    /// uses (falling back to the daemon's default), and a "Start when added"
+    /// checkbox.
     /// `link == nil` means the file route.
     /// `onFinish` runs once the sheet is dismissed (either button) — or right
     /// away if there's no window to show it on — so the queue can advance.
@@ -219,11 +220,14 @@ extension MainWindowController {
         // Same folder history the Move dialog reads/writes (`RecentFolders`),
         // plus every folder a current torrent already lives in — so the list is
         // useful the first time, not just after using Add once.
-        let candidates = RecentFolders.candidates(extra: torrents.map(\.normalizedDownloadDir))
+        let serverDirs = torrents.map(\.normalizedDownloadDir)
+        let candidates = RecentFolders.candidates(extra: serverDirs)
         let destField = NSComboBox()
-        // Most recently used destination first (RecentFolders.load is MRU);
-        // the daemon's default is the fallback when nothing has been chosen yet.
-        destField.stringValue = RecentFolders.load(from: .standard).first
+        // Most recently used destination this server already uses; otherwise the
+        // daemon's default. The history is global (all servers, plus Move), so an
+        // unknown recent folder is never prefilled.
+        destField.stringValue = RecentFolders.mostRecent(
+            among: serverDirs + [refresh.defaultDownloadDir].compactMap { $0 })
             ?? refresh.defaultDownloadDir ?? candidates.first ?? ""
         destField.placeholderString = "Server download directory"
         destField.lineBreakMode = .byTruncatingHead

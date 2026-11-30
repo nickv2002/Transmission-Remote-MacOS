@@ -16,8 +16,8 @@ enum RecentFolders {
     static let defaultsKey = "RecentMoveDirs"
     static let maxEntries = 20
 
-    /// Most-recent-first list of remembered destination folders, normalized so
-    /// entries that differ only by trailing/doubled slashes collapse into one.
+    /// Most-recent-first list of remembered destination folders, as stored
+    /// (`record` normalizes on write; older entries may not be normalized).
     static func load(from defaults: UserDefaults = .standard) -> [String] {
         defaults.stringArray(forKey: defaultsKey) ?? []
     }
@@ -33,6 +33,15 @@ enum RecentFolders {
         list.insert(normalized, at: 0)
         if list.count > maxEntries { list.removeLast(list.count - maxEntries) }
         defaults.set(list, forKey: defaultsKey)
+    }
+
+    /// The most recently used folder that this server is known to use (one of
+    /// `known`, compared normalized), or nil. The history is global and also fed
+    /// by the Move dialog, so this keeps the Add sheet from prefilling a folder
+    /// from another server or a one-off move target.
+    static func mostRecent(among known: [String], from defaults: UserDefaults = .standard) -> String? {
+        let knownSet = Set(known.map(Torrent.normalizeDownloadDir))
+        return load(from: defaults).lazy.map(Torrent.normalizeDownloadDir).first { knownSet.contains($0) }
     }
 
     /// The full set of folders worth offering in a destination picker: recorded

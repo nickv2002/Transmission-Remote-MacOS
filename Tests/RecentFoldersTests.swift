@@ -102,4 +102,28 @@ final class RecentFoldersTests: XCTestCase {
         }
         XCTAssertEqual(RecentFolders.load(from: defaults).count, RecentFolders.maxEntries)
     }
+
+    func testMostRecentReturnsNewestKnownFolder() {
+        RecentFolders.record("/downloads/a", in: defaults)
+        RecentFolders.record("/downloads/b", in: defaults)
+        XCTAssertEqual(RecentFolders.mostRecent(among: ["/downloads/a", "/downloads/b"], from: defaults),
+                       "/downloads/b")
+    }
+
+    func testMostRecentSkipsFoldersThisServerDoesNotUse() {
+        RecentFolders.record("/downloads/a", in: defaults)
+        RecentFolders.record("/other-server/x", in: defaults)
+        XCTAssertEqual(RecentFolders.mostRecent(among: ["/downloads/a"], from: defaults), "/downloads/a")
+    }
+
+    func testMostRecentIsNilWhenNothingMatches() {
+        RecentFolders.record("/other-server/x", in: defaults)
+        XCTAssertNil(RecentFolders.mostRecent(among: ["/downloads/a"], from: defaults))
+        XCTAssertNil(RecentFolders.mostRecent(among: [], from: defaults))
+    }
+
+    func testMostRecentMatchesIgnoringSlashDifferences() {
+        defaults.set(["/downloads//a/"], forKey: RecentFolders.defaultsKey)
+        XCTAssertEqual(RecentFolders.mostRecent(among: ["/downloads/a"], from: defaults), "/downloads/a")
+    }
 }
