@@ -1015,6 +1015,16 @@
         }
       }
     },
+    "Adjust refresh interval in seconds": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Изменить интервал обновления в секундах"
+          }
+        }
+      }
+    },
     "Advanced": {
       "localizations": {
         "ru": {
@@ -2599,6 +2609,16 @@
         }
       }
     },
+    "Current transfer speeds": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Текущие скорости передачи"
+          }
+        }
+      }
+    },
     "Custom Headers:": {
       "localizations": {
         "ru": {
@@ -2875,6 +2895,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Скачивать «%@»"
+          }
+        }
+      }
+    },
+    "Download %@, upload %@": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Загрузка %1$@, отдача %2$@"
           }
         }
       }
@@ -4507,6 +4537,26 @@
         }
       }
     },
+    "Make Default for .torrent Files": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сделать приложением по умолчанию для файлов .torrent"
+          }
+        }
+      }
+    },
+    "Make Default for Magnet Links": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сделать приложением по умолчанию для магнет-ссылок"
+          }
+        }
+      }
+    },
     "Make this the default server": {
       "localizations": {
         "ru": {
@@ -5663,6 +5713,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Обновлять каждые:"
+          }
+        }
+      }
+    },
+    "Refresh interval in seconds": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Интервал обновления в секундах"
           }
         }
       }
