@@ -177,8 +177,9 @@ extension MainWindowController {
     // MARK: - Options sheet
 
     /// One sheet shared by both routes: editable link field (link route only), a
-    /// destination folder prefilled from the daemon's default, and a "Start when
-    /// added" checkbox. `link == nil` means the file route.
+    /// destination folder prefilled with the most recently used one (falling
+    /// back to the daemon's default), and a "Start when added" checkbox.
+    /// `link == nil` means the file route.
     /// `onFinish` runs once the sheet is dismissed (either button) — or right
     /// away if there's no window to show it on — so the queue can advance.
     private func presentAddOptions(files: [URL], link: String?, onFinish: (() -> Void)? = nil) {
@@ -220,7 +221,10 @@ extension MainWindowController {
         // useful the first time, not just after using Add once.
         let candidates = RecentFolders.candidates(extra: torrents.map(\.normalizedDownloadDir))
         let destField = NSComboBox()
-        destField.stringValue = refresh.defaultDownloadDir ?? candidates.first ?? ""
+        // Most recently used destination first (RecentFolders.load is MRU);
+        // the daemon's default is the fallback when nothing has been chosen yet.
+        destField.stringValue = RecentFolders.load(from: .standard).first
+            ?? refresh.defaultDownloadDir ?? candidates.first ?? ""
         destField.placeholderString = "Server download directory"
         destField.lineBreakMode = .byTruncatingHead
         destField.addItems(withObjectValues: candidates)
