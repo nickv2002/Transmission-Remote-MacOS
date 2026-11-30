@@ -6561,6 +6561,16 @@
         }
       }
     },
+    "Shows average download and upload speeds from the last three polls.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Показывает среднюю скорость загрузки и отдачи за последние три обновления."
+          }
+        }
+      }
+    },
     "Sign In Again…": {
       "localizations": {
         "ru": {
@@ -6713,6 +6723,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Пропустить"
+          }
+        }
+      }
+    },
+    "Smooth displayed torrent speeds": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сглаживать показания скорости торрентов"
           }
         }
       }

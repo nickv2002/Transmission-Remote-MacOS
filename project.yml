@@ -149,6 +149,7 @@ targets:
       - path: Sources/ServerIdentity.swift
       - path: Sources/TorrentFileRemover.swift
       - path: Sources/TorrentFileTree.swift
+      - path: Sources/TorrentSpeedHistory.swift
       - path: Sources/DownloadFolderRule.swift
       - path: Sources/TorrentLabels.swift
       - path: Sources/TorrentLink.swift

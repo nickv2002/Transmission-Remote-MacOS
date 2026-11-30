@@ -47,6 +47,7 @@ struct SettingsEditor: Equatable {
     var showPieceMap: Bool { working.showPieceMap }
     var showPeerCountry: Bool { working.showPeerCountry }
     var showPeerHostnames: Bool { working.showPeerHostnames }
+    var smoothTorrentSpeeds: Bool { working.smoothTorrentSpeeds }
     var toolbarLayout: ToolbarLayout { working.toolbarLayout }
     var watchFolder: WatchFolderSettings { working.watchFolder }
 
@@ -138,7 +139,7 @@ struct SettingsEditor: Equatable {
                   removeTorrentFileMethod: c.removeTorrentFileMethod,
                   showAddOptions: c.showAddOptions, addLinksFromClipboard: c.addLinksFromClipboard,
                   filesFoldersFirst: c.filesFoldersFirst, showPieceMap: c.showPieceMap, showPeerCountry: c.showPeerCountry,
-                  showPeerHostnames: c.showPeerHostnames,
+                  showPeerHostnames: c.showPeerHostnames, smoothTorrentSpeeds: c.smoothTorrentSpeeds,
                   toolbarLayout: c.toolbarLayout, watchFolder: c.watchFolder)
     }
 
@@ -343,6 +344,11 @@ struct SettingsEditor: Equatable {
     @discardableResult
     mutating func setShowPeerHostnames(_ enabled: Bool) -> AppConfig {
         applyImmediately(\.showPeerHostnames, enabled)
+    }
+
+    @discardableResult
+    mutating func setSmoothTorrentSpeeds(_ enabled: Bool) -> AppConfig {
+        applyImmediately(\.smoothTorrentSpeeds, enabled)
     }
 
     @discardableResult

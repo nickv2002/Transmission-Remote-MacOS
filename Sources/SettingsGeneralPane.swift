@@ -32,6 +32,7 @@ final class SettingsGeneralPane: NSObject, NSTextFieldDelegate {
     private let pieceMapBox = NSButton(checkboxWithTitle: String(localized: "Show piece map in the Info tab"), target: nil, action: nil)
     private let peerCountryBox = NSButton(checkboxWithTitle: String(localized: "Show peer countries in the Peers tab"), target: nil, action: nil)
     private let peerHostnamesBox = NSButton(checkboxWithTitle: String(localized: "Show peer hostnames in the Peers tab"), target: nil, action: nil)
+    private let smoothTorrentSpeedsBox = NSButton(checkboxWithTitle: String(localized: "Smooth displayed torrent speeds"), target: nil, action: nil)
     private let peerCountryStatus = NSTextField(wrappingLabelWithString: "")
     private let peerCountryButton = NSButton(title: String(localized: "Update Now"), target: nil, action: nil)
     private var geoObserver: NSObjectProtocol?
@@ -115,6 +116,12 @@ final class SettingsGeneralPane: NSObject, NSTextFieldDelegate {
         peerHostnamesBox.setAccessibilityIdentifier("settings-peer-hostnames")
         peerHostnamesBox.toolTip = hostnameHelp
         peerHostnamesBox.setAccessibilityHelp(hostnameHelp)
+        let smoothingHelp = String(localized: "Shows average download and upload speeds from the last three polls.")
+        smoothTorrentSpeedsBox.target = self
+        smoothTorrentSpeedsBox.action = #selector(smoothTorrentSpeedsChanged)
+        smoothTorrentSpeedsBox.setAccessibilityIdentifier("settings-smooth-torrent-speeds")
+        smoothTorrentSpeedsBox.toolTip = smoothingHelp
+        smoothTorrentSpeedsBox.setAccessibilityHelp(smoothingHelp)
         geoObserver = NotificationCenter.default.addObserver(forName: .geoIPDatabaseDidChange, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.reloadPeerCountryStatus() }
         }
@@ -174,6 +181,7 @@ final class SettingsGeneralPane: NSObject, NSTextFieldDelegate {
             stack([peerCountryStatus, peerCountryButton]),
             attributionCaption(),
             peerHostnamesBox,
+            smoothTorrentSpeedsBox,
         ]
         let separator = NSBox()
         separator.boxType = .separator
@@ -277,6 +285,7 @@ final class SettingsGeneralPane: NSObject, NSTextFieldDelegate {
         clipboardBox.state = editor.addLinksFromClipboard ? .on : .off
         peerCountryBox.state = editor.showPeerCountry ? .on : .off
         peerHostnamesBox.state = editor.showPeerHostnames ? .on : .off
+        smoothTorrentSpeedsBox.state = editor.smoothTorrentSpeeds ? .on : .off
         reloadPeerCountryStatus()
         reloadHandlerStatus()
         reloadDownloadNotificationStatus()
@@ -444,6 +453,11 @@ final class SettingsGeneralPane: NSObject, NSTextFieldDelegate {
     @objc private func peerHostnamesChanged() {
         let on = peerHostnamesBox.state == .on
         apply { $0.setShowPeerHostnames(on) }
+    }
+
+    @objc private func smoothTorrentSpeedsChanged() {
+        let on = smoothTorrentSpeedsBox.state == .on
+        apply { $0.setSmoothTorrentSpeeds(on) }
     }
     #if !DEBUG
     @objc private func autoCheckChanged() { let on = autoCheckBox.state == .on; apply { $0.setAutoCheckForUpdates(on) } }

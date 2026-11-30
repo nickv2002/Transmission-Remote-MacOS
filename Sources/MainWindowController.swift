@@ -116,6 +116,9 @@ final class MainWindowController: NSWindowController {
 
     /// Full sorted model — every torrent from the server.
     var torrents: [Torrent] = []
+    private var smoothTorrentSpeeds = false
+    private var torrentSpeedSamplingActive = false
+    private var torrentSpeedHistory = TorrentSpeedHistory()
 
     /// Default disposition of a `.torrent` file after the daemon accepts it
     /// (from Settings); the Add dialog seeds its per-add dropdown from this.
@@ -318,6 +321,7 @@ final class MainWindowController: NSWindowController {
         self.showPieceMap = config.showPieceMap
         self.showPeerCountry = config.showPeerCountry
         self.showPeerHostnames = config.showPeerHostnames
+        self.smoothTorrentSpeeds = config.smoothTorrentSpeeds
         self.addLinksFromClipboard = config.addLinksFromClipboard
 
         let window = NSWindow(
@@ -386,6 +390,10 @@ final class MainWindowController: NSWindowController {
             showPeerHostnames = config.showPeerHostnames
             applyPeerHostnameSetting()
         }
+        if smoothTorrentSpeeds != config.smoothTorrentSpeeds {
+            smoothTorrentSpeeds = config.smoothTorrentSpeeds
+            resetTorrentSpeedHistory()
+        }
         if config.addLinksFromClipboard && !addLinksFromClipboard {
             // Just enabled: only react to copies made from now on.
             lastPasteboardChangeCount = NSPasteboard.general.changeCount
@@ -409,6 +417,7 @@ final class MainWindowController: NSWindowController {
 
     private func clearTorrentListForServerChange() {
         labelOperationStatus = nil
+        torrentSpeedHistory = TorrentSpeedHistory()
         torrents = []
         sidebar.update(with: torrents)   // drop the old server's counts too
         rebuildDisplayed()
@@ -735,6 +744,10 @@ final class MainWindowController: NSWindowController {
             self?.applyTorrents(torrents)
         }
         refresh.onState = { [weak self] state in
+            switch state {
+            case .idle, .connecting, .failed: self?.resetTorrentSpeedHistory()
+            case .connected: break
+            }
             self?.resetPropertiesForInactiveServer()
             self?.invalidateTrackerSelectionIfNeeded()
             self?.invalidatePeerSelectionIfNeeded()
@@ -778,11 +791,34 @@ final class MainWindowController: NSWindowController {
         // there.
         let detailResponder = window?.firstResponder
         let previousIds = displayed.map(\.id)
+        if smoothTorrentSpeeds, torrentSpeedSamplingActive, let client = refresh.activeClient,
+           refresh.resolvedServer?.id == refresh.activeServerConfig.id {
+            if trackersSourceClient !== client { torrentSpeedHistory = TorrentSpeedHistory() }
+            torrentSpeedHistory.observe(incoming)
+        } else {
+            torrentSpeedHistory = TorrentSpeedHistory()
+        }
         trackersSourceClient = refresh.activeClient
         torrents = incoming
         sortTorrents()
         sidebar.update(with: torrents)
         rebuildDisplayed()
+        refreshTorrentRows(previousIds: previousIds, restoring: selectedIds)
+        updateLabelSelectionRevision()
+        updateDetail()
+        loadFilesIfNeeded()
+        loadTrackersIfNeeded()
+        loadPeersIfNeeded()
+        loadPropertiesIfNeeded()
+        loadPiecesIfNeeded()
+        updateStatusBar(state: refresh.state)
+        window?.toolbar?.validateVisibleItems()
+        if detailResponder === filesOutline || detailResponder === trackersTable || detailResponder === peersTable {
+            window?.makeFirstResponder(detailResponder)
+        }
+    }
+
+    private func refreshTorrentRows(previousIds: [Int], restoring selectedIds: Set<Int>) {
         if displayed.map(\.id) == previousIds {
             // Same rows in the same order: refresh cell content in place.
             // A full reloadData() recreates every row view, which — if it
@@ -796,17 +832,19 @@ final class MainWindowController: NSWindowController {
         } else {
             reloadTorrentRows(restoring: selectedIds)
         }
-        updateLabelSelectionRevision()
-        updateDetail()
-        loadFilesIfNeeded()
-        loadTrackersIfNeeded()
-        loadPeersIfNeeded()
-        loadPropertiesIfNeeded()
-        loadPiecesIfNeeded()
-        updateStatusBar(state: refresh.state)
-        window?.toolbar?.validateVisibleItems()
-        if detailResponder === filesOutline || detailResponder === trackersTable || detailResponder === peersTable {
-            window?.makeFirstResponder(detailResponder)
+    }
+
+    private func resetTorrentSpeedHistory() {
+        guard !torrentSpeedHistory.isEmpty else { return }
+        let selectedIds = selectedTorrentIds()
+        let previousIds = displayed.map(\.id)
+        let responder = window?.firstResponder
+        torrentSpeedHistory = TorrentSpeedHistory()
+        sortTorrents()
+        rebuildDisplayed()
+        refreshTorrentRows(previousIds: previousIds, restoring: selectedIds)
+        if let responder, window?.firstResponder !== responder {
+            window?.makeFirstResponder(responder)
         }
     }
 
@@ -978,7 +1016,7 @@ final class MainWindowController: NSWindowController {
         let levels: [(ascending: Bool, before: (Torrent, Torrent) -> Bool)] =
             tableView.sortDescriptors.compactMap { descriptor in
                 guard let key = descriptor.key, let column = Column(rawValue: key) else { return nil }
-                return (descriptor.ascending, Self.comparator(for: column))
+                return (descriptor.ascending, comparator(for: column))
             }
         guard !levels.isEmpty else {
             torrents.sort { $0.addedDate < $1.addedDate }
@@ -987,7 +1025,7 @@ final class MainWindowController: NSWindowController {
         torrents = Torrent.ordered(torrents, levels: levels)
     }
 
-    private static func comparator(for column: Column) -> (Torrent, Torrent) -> Bool {
+    private func comparator(for column: Column) -> (Torrent, Torrent) -> Bool {
         switch column {
         case .queue: return { $0.queuePosition < $1.queuePosition }
         case .name: return { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
@@ -995,8 +1033,8 @@ final class MainWindowController: NSWindowController {
         case .remaining: return { $0.leftUntilDone < $1.leftUntilDone }
         case .status: return { $0.statusSortRank < $1.statusSortRank }
         case .progress: return { $0.displayProgress < $1.displayProgress }
-        case .down: return { $0.rateDownload < $1.rateDownload }
-        case .up: return { $0.rateUpload < $1.rateUpload }
+        case .down: return { [torrentSpeedHistory] in torrentSpeedHistory.rates(for: $0).down < torrentSpeedHistory.rates(for: $1).down }
+        case .up: return { [torrentSpeedHistory] in torrentSpeedHistory.rates(for: $0).up < torrentSpeedHistory.rates(for: $1).up }
         case .eta: return { $0.eta < $1.eta }
         case .ratio: return { $0.uploadRatio < $1.uploadRatio }
         case .uploaded: return { $0.uploadedEver < $1.uploadedEver }
@@ -1166,8 +1204,8 @@ final class MainWindowController: NSWindowController {
         case .remaining: return Formatters.size(t.leftUntilDone)
         case .status: return t.localizedStatusName
         case .progress: return ""
-        case .down: return Formatters.speed(t.rateDownload)
-        case .up: return Formatters.speed(t.rateUpload)
+        case .down: return Formatters.speed(torrentSpeedHistory.rates(for: t).down)
+        case .up: return Formatters.speed(torrentSpeedHistory.rates(for: t).up)
         case .eta: return t.etaDisplay
         case .ratio: return Formatters.ratio(t.uploadRatio)
         case .uploaded: return Formatters.size(t.uploadedEver)
@@ -1232,6 +1270,8 @@ final class MainWindowController: NSWindowController {
 
     @objc private func windowHidden() {
         refresh.setPaused(true)
+        torrentSpeedSamplingActive = false
+        resetTorrentSpeedHistory()
         clearPeers()
     }
 
@@ -1243,6 +1283,8 @@ final class MainWindowController: NSWindowController {
     @objc func updatePollingVisibility() {
         let paused = NSApp.isHidden || window?.isVisible != true || window?.isMiniaturized == true
         refresh.setPaused(paused)
+        torrentSpeedSamplingActive = !paused
+        if paused { resetTorrentSpeedHistory() }
         synchronizePeerVisibility()
     }
 
