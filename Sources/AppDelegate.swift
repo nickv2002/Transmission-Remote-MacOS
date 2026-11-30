@@ -1,5 +1,7 @@
 import AppKit
+#if !DEBUG
 import Sparkle
+#endif
 import UserNotifications
 
 @MainActor
@@ -30,7 +32,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// The live app config (servers + poll interval), kept in sync with the
     /// preferences store and the Settings window.
     private var config = AppConfig.default
+    #if !DEBUG
     private var updaterController: SPUStandardUpdaterController?
+    #endif
     /// URLs delivered via `application(_:open:)` before the window controller
     /// exists (cold launch by opening a `.torrent` or clicking a magnet link). Held here and flushed once
     /// `applicationDidFinishLaunching` has built the controller.
@@ -43,6 +47,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Single-window app: keeps AppKit from adding Show Tab Bar / Show All Tabs
         // to the View menu.
         NSWindow.allowsAutomaticWindowTabbing = false
+        #if !DEBUG
+        // Release updates can replace a locally built Debug bundle.
         // Sparkle must be initialized before setupMainMenu() so the
         // "Check for Update…" item can target the controller. Its automatic
         // background checking is deliberately NOT started yet — the app decides
@@ -53,6 +59,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             updaterDelegate: nil,
             userDriverDelegate: nil
         )
+        #endif
 
         NSApp.setActivationPolicy(.regular)
         // Escape macOS 26+'s "squircle jail": a runtime icon set from raw pixels
@@ -73,13 +80,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return
         }
 
-        // Activate before the first-run alert so it isn't hidden behind other apps.
-        // Skipped under test isolation so a scripted run never steals focus from
-        // whatever app is frontmost (it never shows the alert anyway, see below).
+        // Bring the first-run UI forward without stealing focus in isolated tests.
         if !TestIsolation.isActive {
             NSApp.activate(ignoringOtherApps: true)
         }
 
+        #if !DEBUG
         let hasPromptedKey = "HasPromptedAutoUpdateCheck"
         if !TestIsolation.isActive, !UserDefaults.standard.bool(forKey: hasPromptedKey) {
             config.autoCheckForUpdates = presentAutoUpdatePrompt()
@@ -88,6 +94,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         updaterController?.updater.automaticallyChecksForUpdates = config.autoCheckForUpdates
         updaterController?.startUpdater()
+        #endif
 
         let controller = MainWindowController(config: config)
         windowController = controller
@@ -297,7 +304,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 self.downloadNotifications?.setEnabled(updated.notifyOnDownloadCompletion)
                 self.updateWatchFolder()
                 self.rebuildServerMenu()
+                #if !DEBUG
                 self.updaterController?.updater.automaticallyChecksForUpdates = updated.autoCheckForUpdates
+                #endif
             }
             controller.onApplied = { [weak self] _ in
                 // The toolbar speed pull-down and Server ▸ Speed Limits re-render
@@ -466,6 +475,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         #endif
     }
 
+    #if !DEBUG
     /// Asked once, on first launch, before Sparkle's updater starts. Returns
     /// whether automatic update checks should be enabled.
     private func presentAutoUpdatePrompt() -> Bool {
@@ -479,6 +489,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         alert.addButton(withTitle: "Disable")
         return alert.runModal() == .alertFirstButtonReturn
     }
+    #endif
 
     private func presentStartupError(_ error: Error) {
         let alert = NSAlert()
@@ -503,12 +514,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let about = appMenu.addItem(withTitle: "About \(appName)",
                         action: #selector(showAboutPanel(_:)), keyEquivalent: "")
         about.target = self
+        #if !DEBUG
         let checkUpdate = appMenu.addItem(
             withTitle: "Check for Update…",
             action: #selector(SPUStandardUpdaterController.checkForUpdates(_:)),
             keyEquivalent: ""
         )
         checkUpdate.target = updaterController
+        #endif
         appMenu.addItem(.separator())
         // Standard "Settings…" (⌘,) opens the native preferences window.
         let settings = appMenu.addItem(withTitle: "Settings…",
@@ -1037,6 +1050,8 @@ extension AppDelegate {
             NSLog("Failed to save preferences: \(error.localizedDescription)")
         }
         windowController?.applyConfig(config)
+        #if !DEBUG
         updaterController?.updater.automaticallyChecksForUpdates = config.autoCheckForUpdates
+        #endif
     }
 }

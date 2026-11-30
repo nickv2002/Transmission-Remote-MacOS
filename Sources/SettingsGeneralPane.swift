@@ -16,7 +16,9 @@ final class SettingsGeneralPane: NSObject, NSTextFieldDelegate {
 
     let refreshField = NSTextField()
     private let refreshStepper = NSStepper()
+    #if !DEBUG
     private let autoCheckBox = NSButton(checkboxWithTitle: "Automatically check for updates", target: nil, action: nil)
+    #endif
     private let downloadNotificationsBox = NSButton(checkboxWithTitle: "Notify when downloads finish", target: nil, action: nil)
     private let downloadNotificationStatus = NSTextField(wrappingLabelWithString: "")
     private let downloadNotificationAction = NSButton()
@@ -67,8 +69,6 @@ final class SettingsGeneralPane: NSObject, NSTextFieldDelegate {
         refreshStepper.maxValue = 600
         refreshStepper.increment = 1
         refreshStepper.valueWraps = false
-        autoCheckBox.target = self
-        autoCheckBox.action = #selector(autoCheckChanged)
         downloadNotificationsBox.target = self
         downloadNotificationsBox.action = #selector(downloadNotificationsChanged)
         let notificationHelp = "Get notifications for the active server while Transmission Remote is running. "
@@ -133,10 +133,16 @@ final class SettingsGeneralPane: NSObject, NSTextFieldDelegate {
         watchFolderReceiptStatus.setAccessibilityIdentifier("settings-watch-folder-receipt-status")
         watchFolderReceiptStatus.isHidden = true
 
-        let generalRows: [NSView] = [
+        var generalRows: [NSView] = [
             sectionHeader("General"),
             stack([label("Refresh every:"), refreshField, refreshStepper, label("seconds")]),
-            autoCheckBox,
+        ]
+        #if !DEBUG
+        autoCheckBox.target = self
+        autoCheckBox.action = #selector(autoCheckChanged)
+        generalRows.append(autoCheckBox)
+        #endif
+        generalRows += [
             downloadNotificationsBox,
             downloadNotificationRow,
             foldersFirstBox,
@@ -259,7 +265,9 @@ final class SettingsGeneralPane: NSObject, NSTextFieldDelegate {
         let editor = read()
         refreshField.stringValue = String(format: "%g", editor.refreshSeconds)
         refreshStepper.doubleValue = editor.refreshSeconds
+        #if !DEBUG
         autoCheckBox.state = editor.autoCheckForUpdates ? .on : .off
+        #endif
         downloadNotificationsBox.state = editor.notifyOnDownloadCompletion ? .on : .off
         removeFileMethodPopup.select(editor.removeTorrentFileMethod)
         showAddOptionsBox.state = editor.showAddOptions ? .on : .off
@@ -432,7 +440,9 @@ final class SettingsGeneralPane: NSObject, NSTextFieldDelegate {
     @objc private func pieceMapChanged() { let on = pieceMapBox.state == .on; apply { $0.setShowPieceMap(on) } }
     @objc private func showAddOptionsChanged() { let on = showAddOptionsBox.state == .on; apply { $0.setShowAddOptions(on) } }
     @objc private func clipboardChanged() { let on = clipboardBox.state == .on; apply { $0.setAddLinksFromClipboard(on) } }
+    #if !DEBUG
     @objc private func autoCheckChanged() { let on = autoCheckBox.state == .on; apply { $0.setAutoCheckForUpdates(on) } }
+    #endif
 
     @objc private func removeFileMethodChanged() {
         let method = removeFileMethodPopup.selectedCase(default: TorrentFileRemoval.none)
