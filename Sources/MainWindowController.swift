@@ -334,6 +334,7 @@ final class MainWindowController: NSWindowController {
             defer: false
         )
         window.title = "Transmission Remote"
+        window.isReleasedWhenClosed = false
         // The proxy icon puts the app icon beside the title. It only appears
         // with a `representedURL`; AppKit draws it from the bundle's own icon.
         window.representedURL = Bundle.main.bundleURL

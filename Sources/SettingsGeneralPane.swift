@@ -34,6 +34,8 @@ final class SettingsGeneralPane: NSObject, NSTextFieldDelegate {
     private let peerHostnamesBox = NSButton(checkboxWithTitle: String(localized: "Show peer hostnames in the Peers tab"), target: nil, action: nil)
     private let smoothTorrentSpeedsBox = NSButton(checkboxWithTitle: String(localized: "Smooth displayed torrent speeds"), target: nil, action: nil)
     private let relativeTorrentDatesBox = NSButton(checkboxWithTitle: String(localized: "Show relative dates in the torrent list"), target: nil, action: nil)
+    private let keepInMenuBarBox = NSButton(checkboxWithTitle: String(localized: "Keep app in the menu bar when the main window closes"), target: nil, action: nil)
+    private let hideDockIconBox = NSButton(checkboxWithTitle: String(localized: "Hide Dock icon"), target: nil, action: nil)
     private let peerCountryStatus = NSTextField(wrappingLabelWithString: "")
     private let peerCountryButton = NSButton(title: String(localized: "Update Now"), target: nil, action: nil)
     private var geoObserver: NSObjectProtocol?
@@ -129,6 +131,15 @@ final class SettingsGeneralPane: NSObject, NSTextFieldDelegate {
         relativeTorrentDatesBox.setAccessibilityIdentifier("settings-relative-torrent-dates")
         relativeTorrentDatesBox.toolTip = relativeDateHelp
         relativeTorrentDatesBox.setAccessibilityHelp(relativeDateHelp)
+        let menuBarHelp = String(localized: "Use the menu bar icon to reopen the main window. Choose Quit Transmission Remote to exit.")
+        keepInMenuBarBox.target = self
+        keepInMenuBarBox.action = #selector(keepInMenuBarChanged)
+        keepInMenuBarBox.setAccessibilityIdentifier("settings-keep-in-menu-bar-on-close")
+        keepInMenuBarBox.toolTip = menuBarHelp
+        keepInMenuBarBox.setAccessibilityHelp(menuBarHelp)
+        hideDockIconBox.target = self
+        hideDockIconBox.action = #selector(hideDockIconChanged)
+        hideDockIconBox.setAccessibilityIdentifier("settings-hide-dock-icon")
         geoObserver = NotificationCenter.default.addObserver(forName: .geoIPDatabaseDidChange, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.reloadPeerCountryStatus() }
         }
@@ -190,6 +201,8 @@ final class SettingsGeneralPane: NSObject, NSTextFieldDelegate {
             peerHostnamesBox,
             smoothTorrentSpeedsBox,
             relativeTorrentDatesBox,
+            keepInMenuBarBox,
+            hideDockIconBox,
         ]
         let separator = NSBox()
         separator.boxType = .separator
@@ -295,6 +308,7 @@ final class SettingsGeneralPane: NSObject, NSTextFieldDelegate {
         peerHostnamesBox.state = editor.showPeerHostnames ? .on : .off
         smoothTorrentSpeedsBox.state = editor.smoothTorrentSpeeds ? .on : .off
         relativeTorrentDatesBox.state = editor.showRelativeTorrentDates ? .on : .off
+        reloadMenuBarSettings(editor)
         reloadPeerCountryStatus()
         reloadHandlerStatus()
         reloadDownloadNotificationStatus()
@@ -472,6 +486,28 @@ final class SettingsGeneralPane: NSObject, NSTextFieldDelegate {
     @objc private func relativeTorrentDatesChanged() {
         let on = relativeTorrentDatesBox.state == .on
         apply { $0.setShowRelativeTorrentDates(on) }
+    }
+
+    private func reloadMenuBarSettings(_ editor: SettingsEditor) {
+        keepInMenuBarBox.state = editor.keepInMenuBarOnClose ? .on : .off
+        hideDockIconBox.state = editor.hideDockIcon ? .on : .off
+        hideDockIconBox.isEnabled = editor.keepInMenuBarOnClose
+        let help = editor.keepInMenuBarOnClose
+            ? String(localized: "macOS hides the Dock icon and the app’s menus. Use Settings from the menu bar icon to show them again.")
+            : String(localized: "Available when the menu bar icon is enabled.")
+        hideDockIconBox.toolTip = help
+        hideDockIconBox.setAccessibilityHelp(help)
+    }
+
+    @objc private func keepInMenuBarChanged() {
+        let on = keepInMenuBarBox.state == .on
+        apply { $0.setKeepInMenuBarOnClose(on) }
+        reloadMenuBarSettings(read())
+    }
+
+    @objc private func hideDockIconChanged() {
+        let on = hideDockIconBox.state == .on
+        apply { $0.setHideDockIcon(on) }
     }
     #if !DEBUG
     @objc private func autoCheckChanged() { let on = autoCheckBox.state == .on; apply { $0.setAutoCheckForUpdates(on) } }

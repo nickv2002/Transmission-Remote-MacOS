@@ -49,6 +49,8 @@ struct SettingsEditor: Equatable {
     var showPeerHostnames: Bool { working.showPeerHostnames }
     var smoothTorrentSpeeds: Bool { working.smoothTorrentSpeeds }
     var showRelativeTorrentDates: Bool { working.showRelativeTorrentDates }
+    var keepInMenuBarOnClose: Bool { working.keepInMenuBarOnClose }
+    var hideDockIcon: Bool { working.hideDockIcon }
     var toolbarLayout: ToolbarLayout { working.toolbarLayout }
     var watchFolder: WatchFolderSettings { working.watchFolder }
 
@@ -142,6 +144,7 @@ struct SettingsEditor: Equatable {
                   filesFoldersFirst: c.filesFoldersFirst, showPieceMap: c.showPieceMap, showPeerCountry: c.showPeerCountry,
                   showPeerHostnames: c.showPeerHostnames, smoothTorrentSpeeds: c.smoothTorrentSpeeds,
                   showRelativeTorrentDates: c.showRelativeTorrentDates,
+                  keepInMenuBarOnClose: c.keepInMenuBarOnClose, hideDockIcon: c.hideDockIcon,
                   toolbarLayout: c.toolbarLayout, watchFolder: c.watchFolder)
     }
 
@@ -356,6 +359,20 @@ struct SettingsEditor: Equatable {
     @discardableResult
     mutating func setShowRelativeTorrentDates(_ enabled: Bool) -> AppConfig {
         applyImmediately(\.showRelativeTorrentDates, enabled)
+    }
+
+    @discardableResult
+    mutating func setKeepInMenuBarOnClose(_ enabled: Bool) -> AppConfig {
+        if !enabled {
+            working.hideDockIcon = false
+            savedBaseline.hideDockIcon = false
+        }
+        return applyImmediately(\.keepInMenuBarOnClose, enabled)
+    }
+
+    @discardableResult
+    mutating func setHideDockIcon(_ enabled: Bool) -> AppConfig {
+        applyImmediately(\.hideDockIcon, enabled && working.keepInMenuBarOnClose)
     }
 
     @discardableResult

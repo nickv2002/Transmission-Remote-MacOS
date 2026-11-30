@@ -573,6 +573,21 @@ struct TorrentPropertiesPaneTests {
         #expect(await service.writes.count == (choice == .apply ? 1 : 0))
     }
 
+    @Test func quittingWithoutAWindowKeepsDetachedDraft() async throws {
+        let (pane, service) = await loaded([F.torrent("a")], hashes: ["a"])
+        pane.checkboxes[.honorsSessionLimits]?.performClick(nil)
+        let host = try #require(pane.view.window)
+        host.contentView = NSView()
+        #expect(pane.view.window == nil)
+        #expect(pane.hasUnsavedEdits)
+
+        var reply: Bool?
+        pane.confirmQuit { reply = $0 }
+        #expect(reply == false)
+        #expect(pane.hasUnsavedEdits)
+        #expect(await service.writes.isEmpty)
+    }
+
     @Test func unverifiedApplyDoesNotAskWhenRetargeting() async throws {
         let (w, service) = await loaded([F.torrent("a"), F.torrent("b")], hashes: ["a"], ignoreWrites: true)
         var asked = 0

@@ -1377,6 +1377,16 @@
         }
       }
     },
+    "Available when the menu bar icon is enabled.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Доступно, когда включён значок в строке меню."
+          }
+        }
+      }
+    },
     "Bandwidth Groups — %@": {
       "localizations": {
         "ru": {
@@ -4051,6 +4061,16 @@
         }
       }
     },
+    "Hide Dock icon": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Скрывать значок в Dock"
+          }
+        }
+      }
+    },
     "Hide Others": {
       "localizations": {
         "ru": {
@@ -4297,6 +4317,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Продолжить редактирование"
+          }
+        }
+      }
+    },
+    "Keep app in the menu bar when the main window closes": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Оставлять приложение в строке меню при закрытии главного окна"
           }
         }
       }
@@ -5131,6 +5161,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Открыть общий ресурс"
+          }
+        }
+      }
+    },
+    "Open Transmission Remote": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Открыть Transmission Remote"
           }
         }
       }
@@ -8499,6 +8539,16 @@
         }
       }
     },
+    "Use the menu bar icon to reopen the main window. Choose Quit Transmission Remote to exit.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Чтобы снова открыть главное окно, нажмите значок в строке меню. Для выхода выберите «Завершить»."
+          }
+        }
+      }
+    },
     "Username:": {
       "localizations": {
         "ru": {
@@ -9069,6 +9119,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Уведомления ещё не разрешены в macOS."
+          }
+        }
+      }
+    },
+    "macOS hides the Dock icon and the app’s menus. Use Settings from the menu bar icon to show them again.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS скрывает значок Dock и меню приложения. Их можно вернуть через «Настройки» в строке меню."
           }
         }
       }

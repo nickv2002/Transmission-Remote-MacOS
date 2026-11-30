@@ -506,6 +506,36 @@ final class SettingsEditorTests: XCTestCase {
         XCTAssertTrue(SettingsEditor(config).showRelativeTorrentDates)
     }
 
+    func testMenuBarPreferencesDefaultOffAndIgnoreStandaloneHideDock() throws {
+        let legacy = try PreferencesStore.decode(Data("{}".utf8))
+        XCTAssertFalse(legacy.keepInMenuBarOnClose)
+        XCTAssertFalse(legacy.hideDockIcon)
+        let inconsistent = try PreferencesStore.decode(Data(#"{"hideDockIcon":true}"#.utf8))
+        XCTAssertFalse(inconsistent.keepInMenuBarOnClose)
+        XCTAssertFalse(inconsistent.hideDockIcon)
+        var editor = SettingsEditor(legacy)
+        XCTAssertFalse(editor.setHideDockIcon(true).hideDockIcon)
+    }
+
+    func testMenuBarPreferencesPersistTogetherAndDisablingClearsHideDock() throws {
+        let original = sample()
+        var editor = SettingsEditor(original)
+        XCTAssertTrue(editor.setKeepInMenuBarOnClose(true).keepInMenuBarOnClose)
+        XCTAssertFalse(editor.isDirty)
+        editor.updateServer(at: 0, to: server("A", host: "dirty.local"), normalizeName: true)
+        let enabled = editor.setHideDockIcon(true)
+        XCTAssertEqual(enabled.servers, original.servers)
+        let persisted = try PreferencesStore.decode(PreferencesStore.encode(enabled))
+        XCTAssertTrue(persisted.keepInMenuBarOnClose)
+        XCTAssertTrue(persisted.hideDockIcon)
+
+        let disabled = editor.setKeepInMenuBarOnClose(false)
+        XCTAssertFalse(disabled.keepInMenuBarOnClose)
+        XCTAssertFalse(disabled.hideDockIcon)
+        XCTAssertTrue(editor.isDirty)
+        XCTAssertFalse(editor.setKeepInMenuBarOnClose(true).hideDockIcon)
+    }
+
     func testRemoveTorrentFileSettingsSurviveOpenAndUnrelatedSave() {
         // The editor rebuilds AppConfig when it opens and on save; the removal
         // setting must carry through both rather than reset to its default.
