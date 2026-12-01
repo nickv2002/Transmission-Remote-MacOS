@@ -2,7 +2,7 @@ import AppKit
 import Synchronization
 
 /// Owns the `TransmissionClient` and polls `torrent-get` on an interval, publishing
-/// results to its delegate on the main actor. Pauses while the window is hidden.
+/// results on the main actor. A hidden window suspends automatic list refreshes.
 @MainActor
 final class RefreshController {
     enum State: Equatable {
@@ -26,6 +26,8 @@ final class RefreshController {
     /// Called when the active server starts or stops needing a Cloudflare Access
     /// sign-in (nil once it connects again).
     var onAccessSignInRequired: ((AccessSignInReason?) -> Void)?
+    /// Names of torrents whose selected files just finished on the active server.
+    var onDownloadCompleted: (([String]) -> Void)?
 
     /// Set when the active server couldn't be reached because Cloudflare Access
     /// wants a sign-in; cleared when it connects.
@@ -45,10 +47,8 @@ final class RefreshController {
     /// Ids (not names) so a rename keeps the selection.
     private var selectedServerID: UUID
 
-    /// Count of fetch spans currently in flight (drives the bottom-left spinner).
-    /// A count, not a Bool, because refreshNow() and the scheduled poll loop can
-    /// overlap — the spinner must stay on until the *last* one finishes, not
-    /// whichever finishes first.
+    /// Drives the spinner while fetching the visible list. A cancelled loop can
+    /// still unwind while a replacement starts.
     private var fetchSpanCount = 0 {
         didSet {
             let isFetching = fetchSpanCount > 0
@@ -56,10 +56,6 @@ final class RefreshController {
             if wasFetching != isFetching { onFetchingChanged?(isFetching) }
         }
     }
-
-    /// True while a poll (resolve+fetch) is in progress — guards refreshNow()
-    /// from racing the scheduled poll loop's own poll(client:) call.
-    private var isPolling = false
 
     /// The live client, if connected — used by one-shot actions (start/stop/etc.).
     var activeClient: TransmissionClient? { client }
@@ -93,7 +89,15 @@ final class RefreshController {
     /// The path `freeSpace` describes.
     var freeSpaceDir: String? { freeSpacePath ?? defaultDownloadDir }
     private var loopTask: Task<Void, Never>?
+    private var pollDelay: Task<Void, Never>?
+    private var fullRefreshRequest: UUID?
     private var paused = false
+    private var downloadNotificationsAuthorized = false
+    private var completionDetector = DownloadCompletionDetector()
+    private var downloadNotificationsEnabled: Bool {
+        config.notifyOnDownloadCompletion && downloadNotificationsAuthorized
+    }
+
     /// Set once the first handshake succeeds. Until then, connection errors keep
     /// the state at `.connecting` (the loop retries) rather than `.failed`, so the
     /// first paint never shows an offline/error message.
@@ -171,6 +175,7 @@ final class RefreshController {
     /// If the previously selected server no longer exists, fall back to the resolved default.
     func updateConfig(_ config: AppConfig) {
         let previousActiveServer = activeServer
+        let previouslyEnabled = downloadNotificationsEnabled
         self.config = config
         if config.server(id: selectedServerID) == nil {
             selectedServerID = Self.resolveSelectedID(config: config)
@@ -178,8 +183,9 @@ final class RefreshController {
         }
         if activeServer.requiresReconnect(from: previousActiveServer) {
             restart()
-        } else if activeServer != previousActiveServer {
-            onSessionChanged?()
+        } else {
+            notificationEligibilityChanged(previouslyEnabled: previouslyEnabled)
+            if activeServer != previousActiveServer { onSessionChanged?() }
         }
     }
 
@@ -190,26 +196,36 @@ final class RefreshController {
     func stop() {
         loopTask?.cancel()
         loopTask = nil
+        pollDelay?.cancel()
+        pollDelay = nil
+        fullRefreshRequest = nil
+        completionDetector = DownloadCompletionDetector()
     }
 
-    /// Pause/resume polling without tearing down the connection — used when the
-    /// window is hidden or minimized.
+    /// Switch between visible and hidden polling without dropping the client.
     func setPaused(_ paused: Bool) {
         guard self.paused != paused else { return }
         self.paused = paused
+        if loopTask != nil { startPollingLoop() }
     }
 
-    /// Force an immediate refresh (e.g. right after an action). If the poll fails,
-    /// drop the client so the loop re-resolves a reachable host next tick.
+    func setDownloadNotificationsAuthorized(_ allowed: Bool) {
+        let previouslyEnabled = downloadNotificationsEnabled
+        downloadNotificationsAuthorized = allowed
+        notificationEligibilityChanged(previouslyEnabled: previouslyEnabled)
+    }
+
+    private func notificationEligibilityChanged(previouslyEnabled: Bool) {
+        guard previouslyEnabled != downloadNotificationsEnabled else { return }
+        completionDetector = DownloadCompletionDetector()
+        if loopTask != nil { startPollingLoop() }
+    }
+
+    /// Request one list refresh, including while the window is hidden.
     func refreshNow() {
-        guard let client, !isPolling else { return }
-        Task {
-            await self.withFetchingSpan {
-                self.isPolling = true
-                defer { self.isPolling = false }
-                if !(await self.poll(client: client)) { self.client = nil }
-            }
-        }
+        guard client != nil, loopTask != nil else { return }
+        fullRefreshRequest = UUID()
+        pollDelay?.cancel()
     }
 
     /// Runs a `session-set` through `action`, then refetches the session straight
@@ -270,34 +286,42 @@ final class RefreshController {
         rateHistory.removeAll()
         state = .connecting
         onSessionChanged?()
+        startPollingLoop()
+    }
+
+    private func startPollingLoop() {
+        loopTask?.cancel()
+        pollDelay?.cancel()
+        pollDelay = nil
         loopTask = Task { [weak self] in
-            await self?.runLoop()
+            guard let self else { return }
+            await self.runLoop()
         }
     }
 
     private func runLoop() async {
         while !Task.isCancelled {
-            // Coalesce resolve+poll into one `isFetching` span so a reconnect
-            // (both steps run back-to-back) shows one continuous spinner instead
-            // of flickering off between the two.
-            if client == nil || !paused {
-                await withFetchingSpan {
-                    if client == nil {
-                        await resolveReachableClient()
-                    }
-                    if let client, !paused, !isPolling {
-                        isPolling = true
-                        defer { isPolling = false }
-                        if !(await poll(client: client)) {
-                            // Lost the connection — re-resolve (the network may
-                            // have changed, e.g. left the tailnet) next iteration.
-                            self.client = nil
-                        }
-                    }
-                }
+            let background = paused && downloadNotificationsEnabled
+            if !paused || fullRefreshRequest != nil {
+                let request = fullRefreshRequest
+                await withFetchingSpan { await poll(background: false) }
+                // Keep newer requests and requests interrupted by a polling-mode change.
+                if !Task.isCancelled, fullRefreshRequest == request { fullRefreshRequest = nil }
+            } else if background {
+                await poll(background: true)
+            } else if client == nil {
+                // Actions and profile switching still need a live connection.
+                await withFetchingSpan { await resolveReachableClient() }
             }
-            let seconds = config.refreshSeconds
-            try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
+            guard !Task.isCancelled else { return }
+            if fullRefreshRequest != nil { continue }
+            let normalInterval = config.refreshSeconds
+            let seconds = background ? max(30, normalInterval * 2) : normalInterval
+            let delay = Task<Void, Never> { _ = try? await Task.sleep(for: .seconds(seconds)) }
+            pollDelay = delay
+            await delay.value
+            guard !Task.isCancelled else { return }
+            pollDelay = nil
         }
     }
 
@@ -411,54 +435,81 @@ final class RefreshController {
         }
     }
 
-    /// Poll torrents (+ free space). Returns false if the request failed, so the
-    /// caller can re-resolve a reachable host.
-    @discardableResult
-    private func poll(client: TransmissionClient) async -> Bool {
+    private func poll(background: Bool) async {
+        if client == nil { await resolveReachableClient() }
+        guard !Task.isCancelled, let client else { return }
+        let profileID = activeServer.id
+
+        do {
+            if background {
+                let samples = try await client.fetchTorrentCompletionSamples()
+                if isCurrentPoll(client: client, profileID: profileID) {
+                    observeDownloadCompletion(samples, profileID: profileID)
+                }
+            } else {
+                try await pollVisibleTorrents(client: client, profileID: profileID)
+            }
+        } catch {
+            guard isCurrentPoll(client: client, profileID: profileID) else { return }
+            completionDetector = DownloadCompletionDetector()
+            // Resolve a reachable host at the next poll after a connection loss.
+            self.client = nil
+            state = hasConnectedOnce
+                ? .failed((error as? LocalizedError)?.errorDescription ?? error.localizedDescription)
+                : .connecting
+        }
+    }
+
+    private func isCurrentPoll(client: TransmissionClient, profileID: UUID) -> Bool {
+        !Task.isCancelled && self.client === client && activeServer.id == profileID
+    }
+
+    private func observeDownloadCompletion(_ samples: [TorrentCompletionSample], profileID: UUID) {
+        guard downloadNotificationsEnabled else { return }
+        let completed = completionDetector.observe(samples, profileID: profileID)
+        if !completed.isEmpty { onDownloadCompleted?(completed) }
+    }
+
+    private func pollVisibleTorrents(client: TransmissionClient, profileID: UUID) async throws {
         // The first poll after a fresh connect uses a slim field set for a faster
         // cold paint; later polls request the base fields plus the groups whose
         // columns or tab are on screen.
         let firstFetch = !hasFetchedTorrentsOnce
+        let checkCompletion = downloadNotificationsEnabled
         let groups = session?.supportsLabels == true ? fieldGroups : fieldGroups.subtracting(.labels)
-        let fields = Torrent.fields(for: groups, firstFetch: firstFetch)
+        let baseFields = Torrent.fields(for: groups, firstFetch: firstFetch)
+        let fields = checkCompletion
+            ? baseFields + TorrentCompletionSample.fields.filter { !baseFields.contains($0) }
+            : baseFields
         let started = Date()
 
-        do {
-            // Fetch torrents and free space concurrently so free space no longer
-            // adds a serial round-trip in front of the first paint.
-            let dir = freeSpaceDir
-            async let torrentsTask = client.fetchTorrents(fields: fields)
-            async let freeTask: Int64? = {
-                guard let dir else { return nil }
-                return try? await client.freeSpace(path: dir)
-            }()
-            // Best-effort: a daemon that can't answer this must not fail the poll.
-            async let sessionTask: SessionInfo? = try? await client.fetchSession()
-            let (torrents, free, fresh) = try await (torrentsTask, freeTask, sessionTask)
-            guard !Task.isCancelled, self.client === client else { return true }
-            if dir == freeSpaceDir { freeSpace = free }
-            if let fresh {
-                session = fresh
-                onSessionChanged?()
-            }
-            guard !Task.isCancelled, self.client === client else { return true }
-            rateHistory.append(
-                down: torrents.reduce(0) { $0 + $1.rateDownload },
-                up: torrents.reduce(0) { $0 + $1.rateUpload })
-            if firstFetch {
-                perfLog("first list: \(torrents.count) torrents, fetch \(ms(since: started)) (slim)")
-                hasFetchedTorrentsOnce = true
-            }
-            onTorrents?(torrents)
-            return true
-        } catch {
-            // A poll from the old profile may finish after the connection was
-            // replaced. Only the current client may publish a failure.
-            guard !Task.isCancelled, self.client === client else { return true }
-            state = hasConnectedOnce
-                ? .failed((error as? LocalizedError)?.errorDescription ?? error.localizedDescription)
-                : .connecting
-            return false
+        // Fetch in parallel; the auxiliary requests are best-effort.
+        let dir = freeSpaceDir
+        async let torrentsTask = client.fetchTorrents(fields: fields)
+        async let freeTask: Int64? = {
+            guard let dir else { return nil }
+            return try? await client.freeSpace(path: dir)
+        }()
+        async let sessionTask: SessionInfo? = try? await client.fetchSession()
+        let (torrents, free, fresh) = try await (torrentsTask, freeTask, sessionTask)
+
+        guard isCurrentPoll(client: client, profileID: profileID) else { return }
+        if dir == freeSpaceDir { freeSpace = free }
+        if let fresh {
+            session = fresh
+            onSessionChanged?()
+        }
+        guard isCurrentPoll(client: client, profileID: profileID) else { return }
+        rateHistory.append(
+            down: torrents.reduce(0) { $0 + $1.rateDownload },
+            up: torrents.reduce(0) { $0 + $1.rateUpload })
+        if firstFetch {
+            perfLog("first list: \(torrents.count) torrents, fetch \(ms(since: started)) (slim)")
+            hasFetchedTorrentsOnce = true
+        }
+        onTorrents?(torrents)
+        if checkCompletion, isCurrentPoll(client: client, profileID: profileID) {
+            observeDownloadCompletion(torrents.map(\.completionSample), profileID: profileID)
         }
     }
 }

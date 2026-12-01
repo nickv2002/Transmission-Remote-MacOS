@@ -2,20 +2,31 @@ import AppKit
 
 /// The Peers tab of the detail pane: a flat, sortable table of the selected
 /// torrent's connected peers — address, client, flags, progress, and transfer
-/// rates (the legacy app's peers list minus its GeoIP/hostname extras).
+/// rates, with optional hostnames and countries.
 ///
 /// Fetched on demand per selected torrent, like the Files tab: only while the
 /// tab is visible and exactly one torrent is selected, refreshed on each poll
 /// with the selection (by peer identity) and focus preserved across reloads.
 extension MainWindowController {
+    struct PeerTarget: Equatable {
+        let profileID: UUID
+        let hash: String
+        let client: TransmissionClient
+
+        static func == (lhs: Self, rhs: Self) -> Bool {
+            lhs.profileID == rhs.profileID && lhs.hash == rhs.hash && lhs.client === rhs.client
+        }
+    }
+
     /// Column identifiers for the peers table. Raw values double as
     /// `PeerSortKey`s (which are the `NSSortDescriptor` keys).
     enum PeerColumn: String, CaseIterable {
-        case address, country, client, flags, progress, down, up
+        case address, hostname, country, client, flags, progress, down, up
 
         var title: String {
             switch self {
             case .address: return String(localized: "Address")
+            case .hostname: return String(localized: "Hostname")
             case .country: return String(localized: "Country")
             case .client: return String(localized: "Client")
             case .flags: return String(localized: "Flags")
@@ -28,6 +39,7 @@ extension MainWindowController {
         var width: CGFloat {
             switch self {
             case .address: return 140
+            case .hostname: return 200
             case .country: return 70
             case .client: return 150
             case .flags: return 70
@@ -49,7 +61,7 @@ extension MainWindowController {
             col.title = column.title
             col.width = column.width
             col.sortDescriptorPrototype = NSSortDescriptor(key: column.rawValue, ascending: true)
-            col.isHidden = column == .country && !showPeerCountry
+            col.isHidden = (column == .country && !showPeerCountry) || (column == .hostname && !showPeerHostnames)
             peersTable.addTableColumn(col)
         }
         restorePeersColumnWidths()
@@ -61,13 +73,18 @@ extension MainWindowController {
 
         peersTable.usesAlternatingRowBackgroundColors = true
         peersTable.allowsMultipleSelection = true
+        peersTable.columnAutoresizingStyle = .noColumnAutoresizing
         peersTable.rowHeight = 20
         peersTable.dataSource = self
         peersTable.delegate = self
+        peerHostnameResolver.onChange = { [weak self] address, hostname in
+            self?.peerHostnameChanged(address, hostname: hostname)
+        }
 
         let scroll = NSScrollView()
         scroll.documentView = peersTable
         scroll.hasVerticalScroller = true
+        scroll.hasHorizontalScroller = true
         scroll.autohidesScrollers = true
         if showPeerCountry { GeoIPStore.shared.loadIfPresent() }
         return scroll
@@ -90,6 +107,18 @@ extension MainWindowController {
         geoIPDatabaseChanged()
     }
 
+    func applyPeerHostnameSetting() {
+        peersTable.tableColumn(withIdentifier: PeerColumn.hostname.identifier)?.isHidden = !showPeerHostnames
+        invalidatePeerSelectionIfNeeded()
+        peers = annotated(peers)
+        updatePeerHostnameAddresses()
+        if !showPeerHostnames, peersTable.sortDescriptors.contains(where: { $0.key == PeerColumn.hostname.rawValue }) {
+            peersTable.sortDescriptors = peersTable.sortDescriptors.filter { $0.key != PeerColumn.hostname.rawValue }
+        } else {
+            reloadPeersData()
+        }
+    }
+
     @objc private func geoIPDatabaseChanged() {
         peers = annotated(peers)
         reloadPeersData()
@@ -100,8 +129,23 @@ extension MainWindowController {
         return list.map { peer in
             var p = peer
             p.countryCode = showPeerCountry ? (store.country(for: peer.address) ?? "") : ""
+            p.hostname = showPeerHostnames ? peerHostnameResolver.cachedHostname(for: peer.address) : nil
             return p
         }
+    }
+
+    private func updatePeerHostnameAddresses() {
+        peerHostnameResolver.updateAddresses(showPeerHostnames && peersTarget != nil ? peers.map(\.address) : [])
+    }
+
+    private func peerHostnameChanged(_ address: String, hostname: String?) {
+        guard showPeerHostnames, let peersTarget, peersTarget == currentPeerTarget() else { return }
+        var changed = false
+        for index in peers.indices where peers[index].address == address && peers[index].hostname != hostname {
+            peers[index].hostname = hostname
+            changed = true
+        }
+        if changed { reloadPeersData() }
     }
 
     @objc private func peersColumnResized(_ notification: Notification) {
@@ -114,61 +158,55 @@ extension MainWindowController {
 
     // MARK: - Fetching
 
-    /// Refresh the Peers tab for the current main-table selection. Fetches
-    /// only when exactly one torrent is selected and the Peers tab is visible;
-    /// otherwise clears the table. Cheap to call on every poll and selection
-    /// change — mirrors `loadFilesIfNeeded`.
-    func loadPeersIfNeeded() {
-        let isPeersTabVisible = detailTabView.selectedTabViewItem?.identifier as? String == "peers"
+    private func currentPeerTarget() -> PeerTarget? {
+        guard !NSApp.isHidden, window?.isVisible == true, window?.isMiniaturized == false,
+              isDetailPaneVisible,
+              detailTabView.selectedTabViewItem?.identifier as? String == "peers",
+              let client = activeTorrentListClient else { return nil }
         let selection = selectedTorrents
-        guard isPeersTabVisible, selection.count == 1, let torrent = selection.first else {
-            if peersTorrentId != nil || !peers.isEmpty {
-                peersFetchTask?.cancel()
-                peersTorrentId = nil
-                peers = []
-                reloadPeersData()
-            }
-            updatePeersTabLabel()
-            return
-        }
+        guard selection.count == 1, let torrent = selection.first, !torrent.hashString.isEmpty else { return nil }
+        return PeerTarget(profileID: refresh.activeServerConfig.id, hash: torrent.hashString, client: client)
+    }
 
-        // Changed torrent: drop the stale rows immediately so we don't show
-        // another torrent's peers while the new ones load.
-        if peersTorrentId != torrent.id {
-            peersTorrentId = torrent.id
-            peers = []
-            reloadPeersData()
-            updatePeersTabLabel()
-        }
+    @objc func synchronizePeerVisibility() {
+        if peersTarget != currentPeerTarget() { loadPeersIfNeeded() }
+    }
 
-        guard let client = refresh.activeClient else { return }
-        let id = torrent.id
+    func invalidatePeerSelectionIfNeeded() {
+        if let peersTarget, peersTarget != currentPeerTarget() { clearPeers() }
+    }
+
+    func clearPeers() {
+        guard peersTarget != nil else { return }
         peersFetchTask?.cancel()
-        peersFetchTask = Task { @MainActor in
+        peersFetchTask = nil
+        peersTarget = nil
+        peerHostnameResolver.updateAddresses([])
+        peers = []
+        peersTable.deselectAll(nil)
+        reloadPeersData()
+        updatePeersTabLabel()
+    }
+
+    /// Refresh only the visible Peers tab for the current single torrent.
+    func loadPeersIfNeeded() {
+        let current = currentPeerTarget()
+        if peersTarget != current { clearPeers() }
+        guard let target = current, peersFetchTask == nil else { return }
+        peersTarget = target
+        peersFetchTask = Task { [weak self] in
+            defer { if !Task.isCancelled { self?.peersFetchTask = nil } }
+            guard !Task.isCancelled else { return }
             do {
-                let fetched = try await client.fetchPeers(id: id)
-                guard !Task.isCancelled, self.peersTorrentId == id else { return }
-                self.applyFetchedPeers(fetched)
+                let fetched = try await target.client.fetchPeers(hash: target.hash)
+                guard !Task.isCancelled, let self, target == currentPeerTarget() else { return }
+                peers = annotated(fetched)
+                updatePeerHostnameAddresses()
+                reloadPeersData()
+                updatePeersTabLabel()
             } catch {
                 // Silent: the list poll surfaces connection errors already.
             }
-        }
-    }
-
-    /// Store a freshly fetched peer list, preserving the user's selection (by
-    /// peer identity — a sort or a peer swap can move a peer to another row)
-    /// and, via `reloadPeersData`, focus.
-    private func applyFetchedPeers(_ fetched: [TorrentPeer]) {
-        let selectedIds = Set(peersTable.selectedRowIndexes.compactMap { row in
-            displayedPeers.indices.contains(row) ? displayedPeers[row].id : nil
-        })
-        peers = annotated(fetched)
-        reloadPeersData()
-        updatePeersTabLabel()
-        guard !selectedIds.isEmpty else { return }
-        let rows = rowsToReselect(ids: selectedIds, in: displayedPeers)
-        if rows != peersTable.selectedRowIndexes {
-            peersTable.selectRowIndexes(rows, byExtendingSelection: false)
         }
     }
 
@@ -183,10 +221,17 @@ extension MainWindowController {
     /// it, same as the Files tab's `reloadFilesData`.
     private func reloadPeersData() {
         let restoreFocus = window?.firstResponder === peersTable
+        let selectedIDs = Set(peersTable.selectedRowIndexes.compactMap { row in
+            displayedPeers.indices.contains(row) ? displayedPeers[row].id : nil
+        })
         let descriptor = peersTable.sortDescriptors.first
         let key = descriptor?.key.flatMap(PeerSortKey.init(rawValue:))
         displayedPeers = PeerSortKey.sorted(peers, by: key, ascending: descriptor?.ascending ?? true)
         peersTable.reloadData()
+        let rows = rowsToReselect(ids: selectedIDs, in: displayedPeers)
+        if rows != peersTable.selectedRowIndexes {
+            peersTable.selectRowIndexes(rows, byExtendingSelection: false)
+        }
         if restoreFocus { window?.makeFirstResponder(peersTable) }
     }
 
@@ -245,6 +290,7 @@ extension MainWindowController {
         let value: String
         switch column {
         case .address: value = "\(peer.address):\(peer.port)"
+        case .hostname: value = peer.hostname ?? ""
         case .country:
             value = peer.countryCode.isEmpty ? "" : "\(GeoIPDatabase.flag(for: peer.countryCode)) \(peer.countryCode)"
         case .client: value = peer.clientName
@@ -254,7 +300,11 @@ extension MainWindowController {
         case .progress: value = ""  // handled above
         }
         cell.textField?.stringValue = value
-        cell.toolTip = column == .flags ? PeerFlagLegend.tooltip(for: peer.flagStr) : nil
+        switch column {
+        case .flags: cell.toolTip = PeerFlagLegend.tooltip(for: peer.flagStr)
+        case .hostname: cell.toolTip = peer.hostname
+        default: cell.toolTip = nil
+        }
         cell.textField?.alignment = column == .down || column == .up ? .right : .left
         return cell
     }

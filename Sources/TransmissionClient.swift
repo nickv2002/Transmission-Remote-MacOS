@@ -344,6 +344,12 @@ actor TransmissionClient: ServerOptionsService, TorrentPropertiesService, Torren
         return response.arguments?.torrents ?? []
     }
 
+    func fetchTorrentCompletionSamples() async throws -> [TorrentCompletionSample] {
+        let args: [String: Any] = ["fields": TorrentCompletionSample.fields]
+        let response: RPCResponse<TorrentCompletionSample.Arguments> = try await send(method: "torrent-get", arguments: args)
+        return response.arguments?.torrents ?? []
+    }
+
     /// An RPC call that just takes a list of torrent ids and returns nothing.
     private func idsAction(_ method: String, ids: [Int]) async throws {
         try await sendIgnoringResult(method: method, arguments: ["ids": ids])
@@ -430,13 +436,14 @@ actor TransmissionClient: ServerOptionsService, TorrentPropertiesService, Torren
         return response.arguments?.torrents.first { $0.hashString == hash }?.files ?? []
     }
 
-    /// Fetch the peer list for one torrent (`peers`). Kept separate from the
-    /// list poll for the same reason as `fetchFiles` — the array is heavy and
-    /// only needed for the selected torrent.
-    func fetchPeers(id: Int) async throws -> [TorrentPeer] {
-        let args: [String: Any] = ["ids": [id], "fields": ["id", "peers"]]
+    /// Fetch peers on demand by stable hash because a restarted daemon can reuse IDs.
+    func fetchPeers(hash: String) async throws -> [TorrentPeer] {
+        guard !hash.isEmpty else { return [] }
+        let args: [String: Any] = ["ids": [hash], "fields": ["id", "hashString", "peers"]]
         let response: RPCResponse<TorrentPeersArguments> = try await send(method: "torrent-get", arguments: args)
-        return response.arguments?.torrents.first?.peers ?? []
+        guard let torrents = response.arguments?.torrents, torrents.count == 1,
+              let torrent = torrents.first, torrent.hashString == hash else { return [] }
+        return torrent.peers
     }
 
     /// The piece bitfield (`pieces` + `pieceCount` + `pieceSize`) for one

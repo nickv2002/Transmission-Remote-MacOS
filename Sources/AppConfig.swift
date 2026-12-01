@@ -216,6 +216,8 @@ struct AppConfig: Codable, Sendable, Equatable {
     /// most, gated by its own last-check time). Defaults to `true`; the app asks
     /// the user to confirm this once on first launch (`AppDelegate`).
     var autoCheckForUpdates: Bool
+    /// Opt in to local notifications for downloads completed on the active server.
+    var notifyOnDownloadCompletion: Bool
     /// Default disposition of a `.torrent` file added via the file route, once
     /// the daemon accepts it (including when it reports the torrent was already
     /// present). The Add dialog seeds its per-add dropdown from this and lets
@@ -239,14 +241,21 @@ struct AppConfig: Codable, Sendable, Equatable {
     /// Peers tab: show a Country column from the optional downloaded DB-IP
     /// database. Off by default; turning it on downloads the file (see `GeoIPStore`).
     var showPeerCountry: Bool
+    /// Peers tab: look up and display hostnames using this Mac’s DNS.
+    var showPeerHostnames: Bool
+    var smoothTorrentSpeeds: Bool
+    var showRelativeTorrentDates: Bool
+    var keepInMenuBarOnClose: Bool
+    var hideDockIcon: Bool
     /// Title bar shown/hidden and toolbar button labels shown/hidden.
     var toolbarLayout: ToolbarLayout
     var watchFolder: WatchFolderSettings
 
     enum CodingKeys: String, CodingKey {
-        case servers, refreshSeconds, currentServer, autoCheckForUpdates
+        case servers, refreshSeconds, currentServer, autoCheckForUpdates, notifyOnDownloadCompletion
         case removeTorrentFileMethod, showAddOptions, addLinksFromClipboard, filesFoldersFirst
-        case showPieceMap, showPeerCountry
+        case showPieceMap, showPeerCountry, showPeerHostnames, smoothTorrentSpeeds, showRelativeTorrentDates
+        case keepInMenuBarOnClose, hideDockIcon
         case titleBar, toolbarLabels
         case toolbarLayout   // legacy single "default"/"compact" setting, decode-only
         case watchFolder
@@ -254,24 +263,36 @@ struct AppConfig: Codable, Sendable, Equatable {
 
     init(servers: [ServerConfig], refreshSeconds: Double, currentServer: String? = nil,
          autoCheckForUpdates: Bool = true,
+         notifyOnDownloadCompletion: Bool = false,
          removeTorrentFileMethod: TorrentFileRemoval = .none,
          showAddOptions: Bool = true,
          addLinksFromClipboard: Bool = false,
          filesFoldersFirst: Bool = true,
          showPieceMap: Bool = true,
          showPeerCountry: Bool = false,
+         showPeerHostnames: Bool = false,
+         smoothTorrentSpeeds: Bool = false,
+         showRelativeTorrentDates: Bool = false,
+         keepInMenuBarOnClose: Bool = false,
+         hideDockIcon: Bool = false,
          toolbarLayout: ToolbarLayout = .default,
          watchFolder: WatchFolderSettings = .init()) {
         self.servers = Self.normalizedServers(servers.isEmpty ? [.localhost] : servers)
         self.refreshSeconds = max(1, refreshSeconds)
         self.currentServer = currentServer
         self.autoCheckForUpdates = autoCheckForUpdates
+        self.notifyOnDownloadCompletion = notifyOnDownloadCompletion
         self.removeTorrentFileMethod = removeTorrentFileMethod
         self.showAddOptions = showAddOptions
         self.addLinksFromClipboard = addLinksFromClipboard
         self.filesFoldersFirst = filesFoldersFirst
         self.showPieceMap = showPieceMap
         self.showPeerCountry = showPeerCountry
+        self.showPeerHostnames = showPeerHostnames
+        self.smoothTorrentSpeeds = smoothTorrentSpeeds
+        self.showRelativeTorrentDates = showRelativeTorrentDates
+        self.keepInMenuBarOnClose = keepInMenuBarOnClose
+        self.hideDockIcon = keepInMenuBarOnClose && hideDockIcon
         self.toolbarLayout = toolbarLayout
         self.watchFolder = watchFolder
     }
@@ -324,6 +345,7 @@ struct AppConfig: Codable, Sendable, Equatable {
         currentServer = try c.decodeIfPresent(String.self, forKey: .currentServer)
         // Backward-compatible: configs written before this feature have no key.
         autoCheckForUpdates = try c.decodeIfPresent(Bool.self, forKey: .autoCheckForUpdates) ?? true
+        notifyOnDownloadCompletion = try c.decodeIfPresent(Bool.self, forKey: .notifyOnDownloadCompletion) ?? false
         // Decode via the raw string (not the enum directly) so an unrecognized
         // value from a future version — or a downgrade — falls back to the safe
         // default instead of failing the whole config decode. Also covers configs
@@ -336,6 +358,11 @@ struct AppConfig: Codable, Sendable, Equatable {
         filesFoldersFirst = try c.decodeIfPresent(Bool.self, forKey: .filesFoldersFirst) ?? true
         showPieceMap = try c.decodeIfPresent(Bool.self, forKey: .showPieceMap) ?? true
         showPeerCountry = try c.decodeIfPresent(Bool.self, forKey: .showPeerCountry) ?? false
+        showPeerHostnames = try c.decodeIfPresent(Bool.self, forKey: .showPeerHostnames) ?? false
+        smoothTorrentSpeeds = try c.decodeIfPresent(Bool.self, forKey: .smoothTorrentSpeeds) ?? false
+        showRelativeTorrentDates = try c.decodeIfPresent(Bool.self, forKey: .showRelativeTorrentDates) ?? false
+        keepInMenuBarOnClose = try c.decodeIfPresent(Bool.self, forKey: .keepInMenuBarOnClose) ?? false
+        hideDockIcon = keepInMenuBarOnClose ? (try c.decodeIfPresent(Bool.self, forKey: .hideDockIcon) ?? false) : false
         // Raw string, like `removeTorrentFileMethod`: unknown values fall back.
         // The legacy `toolbarLayout` ("compact") only ever meant icon-only buttons
         // (and, wrongly, a hidden title), so it now maps to labels off.
@@ -356,12 +383,18 @@ struct AppConfig: Codable, Sendable, Equatable {
         try c.encode(refreshSeconds, forKey: .refreshSeconds)
         try c.encodeIfPresent(currentServer, forKey: .currentServer)
         try c.encode(autoCheckForUpdates, forKey: .autoCheckForUpdates)
+        try c.encode(notifyOnDownloadCompletion, forKey: .notifyOnDownloadCompletion)
         try c.encode(removeTorrentFileMethod, forKey: .removeTorrentFileMethod)
         try c.encode(showAddOptions, forKey: .showAddOptions)
         try c.encode(addLinksFromClipboard, forKey: .addLinksFromClipboard)
         try c.encode(filesFoldersFirst, forKey: .filesFoldersFirst)
         try c.encode(showPieceMap, forKey: .showPieceMap)
         try c.encode(showPeerCountry, forKey: .showPeerCountry)
+        try c.encode(showPeerHostnames, forKey: .showPeerHostnames)
+        try c.encode(smoothTorrentSpeeds, forKey: .smoothTorrentSpeeds)
+        try c.encode(showRelativeTorrentDates, forKey: .showRelativeTorrentDates)
+        try c.encode(keepInMenuBarOnClose, forKey: .keepInMenuBarOnClose)
+        try c.encode(keepInMenuBarOnClose && hideDockIcon, forKey: .hideDockIcon)
         try c.encode(toolbarLayout.titleBar, forKey: .titleBar)
         try c.encode(toolbarLayout.showsLabels, forKey: .toolbarLabels)
         try c.encode(watchFolder, forKey: .watchFolder)

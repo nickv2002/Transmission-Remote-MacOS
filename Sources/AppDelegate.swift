@@ -1,9 +1,13 @@
 import AppKit
+#if !DEBUG
 import Sparkle
+#endif
+import UserNotifications
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private(set) var windowController: MainWindowController?
+    private(set) var menuBarStatusItem: NSStatusItem?
     /// The Server menu's submenu, rebuilt on demand from the configured servers.
     private let serverMenu = NSMenu(title: String(localized: "Server"))
     private let startAllTorrentsItem = NSMenuItem(title: String(localized: "Start All Torrents…"),
@@ -21,6 +25,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// The one Settings window (General + per-server settings), created lazily on first open.
     private var settingsController: SettingsWindowController?
     private var statisticsController: ServerStatisticsWindowController?
+    private var downloadNotifications: DownloadNotifications?
     private var watchFolderProcessor: WatchFolderProcessor?
     private var watchFolderRevision: UInt64 = 0
     private var isStoppingWatchFolder = false
@@ -28,7 +33,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// The live app config (servers + poll interval), kept in sync with the
     /// preferences store and the Settings window.
     private var config = AppConfig.default
+    #if !DEBUG
     private var updaterController: SPUStandardUpdaterController?
+    #endif
     /// URLs delivered via `application(_:open:)` before the window controller
     /// exists (cold launch by opening a `.torrent` or clicking a magnet link). Held here and flushed once
     /// `applicationDidFinishLaunching` has built the controller.
@@ -41,6 +48,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Single-window app: keeps AppKit from adding Show Tab Bar / Show All Tabs
         // to the View menu.
         NSWindow.allowsAutomaticWindowTabbing = false
+        #if !DEBUG
+        // Release updates can replace a locally built Debug bundle.
         // Sparkle must be initialized before setupMainMenu() so the
         // "Check for Update…" item can target the controller. Its automatic
         // background checking is deliberately NOT started yet — the app decides
@@ -51,6 +60,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             updaterDelegate: nil,
             userDriverDelegate: nil
         )
+        #endif
 
         NSApp.setActivationPolicy(.regular)
         // Escape macOS 26+'s "squircle jail": a runtime icon set from raw pixels
@@ -71,13 +81,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return
         }
 
-        // Activate before the first-run alert so it isn't hidden behind other apps.
-        // Skipped under test isolation so a scripted run never steals focus from
-        // whatever app is frontmost (it never shows the alert anyway, see below).
+        // Bring the first-run UI forward without stealing focus in isolated tests.
         if !TestIsolation.isActive {
             NSApp.activate(ignoringOtherApps: true)
         }
 
+        #if !DEBUG
         let hasPromptedKey = "HasPromptedAutoUpdateCheck"
         if !TestIsolation.isActive, !UserDefaults.standard.bool(forKey: hasPromptedKey) {
             config.autoCheckForUpdates = presentAutoUpdatePrompt()
@@ -86,6 +95,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         updaterController?.updater.automaticallyChecksForUpdates = config.autoCheckForUpdates
         updaterController?.startUpdater()
+        #endif
 
         let controller = MainWindowController(config: config)
         windowController = controller
@@ -101,7 +111,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         controller.onConnectionStateChanged = { [weak self] in
             self?.statisticsController?.synchronizeConnection()
         }
+        configureDownloadNotifications(for: controller.refresh)
         updateWatchFolder()
+        updateMenuBarStatusItem()
         controller.showWindow(nil)
         rebuildServerMenu()
 
@@ -123,7 +135,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
-        true
+        !hasUsableMenuBarStatusItem
+    }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        guard menuBarStatusItem != nil, mainWindowNeedsReopening else { return true }
+        showMainWindowFromMenuBar(nil)
+        return false
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
@@ -137,6 +155,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Apply / Discard / Cancel; Apply is a server round trip, so answer later.
         // The Properties tab is asked first, then Settings.
         DispatchQueue.main.async { [self] in
+            if hasUsableMenuBarStatusItem {
+                if NSApp.isHidden { NSApp.unhide(nil) }
+                if !TestIsolation.isActive { NSApp.activate() }
+            }
             let afterProperties: @MainActor (Bool) -> Void = { ok in
                 guard ok else { self.finishTermination(false); return }
                 guard let settings = self.settingsController, settings.hasPendingEdits else {
@@ -145,7 +167,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 }
                 settings.confirmQuit { self.finishTermination($0) }
             }
-            if let properties { properties.confirmQuit(afterProperties) } else { afterProperties(true) }
+            if let properties {
+                properties.confirmQuit(host: windowController?.window, afterProperties)
+            } else {
+                afterProperties(true)
+            }
         }
         return .terminateLater
     }
@@ -163,6 +189,67 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             await processor.stop(revision: revision)
             NSApp.reply(toApplicationShouldTerminate: true)
         }
+    }
+
+    private var hasUsableMenuBarStatusItem: Bool {
+        menuBarStatusItem?.isVisible == true && menuBarStatusItem?.menu != nil
+    }
+
+    private var mainWindowNeedsReopening: Bool {
+        guard let window = windowController?.window else { return false }
+        return NSApp.isHidden || !window.isVisible || window.isMiniaturized
+    }
+
+    private func updateMenuBarStatusItem() {
+        if config.keepInMenuBarOnClose, menuBarStatusItem == nil {
+            let appName = "Transmission Remote"
+            if let icon = NSImage(systemSymbolName: "arrow.up.arrow.down.circle", accessibilityDescription: appName) {
+                let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+                if let button = item.button {
+                    icon.isTemplate = true
+                    button.image = icon
+                    button.toolTip = appName
+                    button.setAccessibilityLabel(appName)
+                    button.setAccessibilityIdentifier("menu-bar-transmission-remote")
+
+                    let menu = NSMenu()
+                    menu.addItem(withTitle: String(localized: "Open Transmission Remote"),
+                                 action: #selector(showMainWindowFromMenuBar(_:)), keyEquivalent: "").target = self
+                    menu.addItem(withTitle: String(localized: "Settings…"),
+                                 action: #selector(showSettingsFromMenuBar(_:)), keyEquivalent: "").target = self
+                    menu.addItem(.separator())
+                    menu.addItem(withTitle: String(localized: "Quit \(appName)"),
+                                 action: #selector(NSApplication.terminate(_:)), keyEquivalent: "").target = NSApp
+                    item.menu = menu
+                    item.isVisible = true
+                    menuBarStatusItem = item
+                } else {
+                    NSStatusBar.system.removeStatusItem(item)
+                }
+            }
+        }
+
+        let hideDock = config.keepInMenuBarOnClose && config.hideDockIcon && hasUsableMenuBarStatusItem
+        let policy: NSApplication.ActivationPolicy = hideDock ? .accessory : .regular
+        // Keep the status item if AppKit cannot yet restore the Dock icon.
+        guard NSApp.activationPolicy() == policy || NSApp.setActivationPolicy(policy) else { return }
+        if !config.keepInMenuBarOnClose, let item = menuBarStatusItem {
+            NSStatusBar.system.removeStatusItem(item)
+            menuBarStatusItem = nil
+        }
+    }
+
+    @objc private func showMainWindowFromMenuBar(_ sender: Any?) {
+        guard let controller = windowController else { return }
+        if NSApp.isHidden { NSApp.unhide(sender) }
+        if controller.window?.isMiniaturized == true { controller.window?.deminiaturize(sender) }
+        controller.showWindow(sender)
+        if !TestIsolation.isActive { NSApp.activate() }
+    }
+
+    @objc private func showSettingsFromMenuBar(_ sender: Any?) {
+        if NSApp.isHidden { NSApp.unhide(sender) }
+        showSettings(sender)
     }
 
     private func updateWatchFolder() {
@@ -197,16 +284,40 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidHide(_ notification: Notification) {
+        windowController?.updatePollingVisibility()
         statisticsController?.synchronizeConnection()
     }
 
     func applicationDidUnhide(_ notification: Notification) {
+        windowController?.updatePollingVisibility()
         statisticsController?.synchronizeConnection()
+    }
+
+    func applicationDidBecomeActive(_ notification: Notification) {
+        downloadNotifications?.refreshAuthorization()
+    }
+
+    private func configureDownloadNotifications(for refresh: RefreshController) {
+        guard !TestIsolation.isActive else { return }
+        let center = UNUserNotificationCenter.current()
+        center.delegate = self
+        let notifications = DownloadNotifications(environment: .system(center))
+        notifications.onChange = { [weak self, weak notifications, weak refresh] in
+            refresh?.setDownloadNotificationsAuthorized(notifications?.canDeliver == true)
+            self?.settingsController?.generalPane.reloadDownloadNotificationStatus()
+        }
+        refresh.onDownloadCompleted = { [weak notifications] names in
+            let count = names.count
+            Task { await notifications?.deliver(completedCount: count) }
+        }
+        downloadNotifications = notifications
+        notifications.setEnabled(config.notifyOnDownloadCompletion)
     }
 
     /// Clicked `magnet:` links, and Dock drop / "Open With" of `.torrent` files.
     func application(_ application: NSApplication, open urls: [URL]) {
         if let windowController {
+            if menuBarStatusItem != nil, mainWindowNeedsReopening { showMainWindowFromMenuBar(nil) }
             windowController.handleOpened(urls)
         } else {
             // Cold launch: the open event arrives before the controller is built.
@@ -257,6 +368,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             existing.reopen(with: config)   // keeps unsaved edits, even if minimized
         } else {
             controller = SettingsWindowController(config: config)
+            controller.downloadNotifications = downloadNotifications
             controller.generalPane.watchFolderReceiptAvailable = watchFolderReceiptAvailable
             controller.onChange = { [weak self] updated in
                 guard let self else { return }
@@ -267,9 +379,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     NSLog("Failed to save preferences: \(error.localizedDescription)")
                 }
                 self.windowController?.applyConfig(updated)
+                self.downloadNotifications?.setEnabled(updated.notifyOnDownloadCompletion)
                 self.updateWatchFolder()
+                self.updateMenuBarStatusItem()
                 self.rebuildServerMenu()
+                #if !DEBUG
                 self.updaterController?.updater.automaticallyChecksForUpdates = updated.autoCheckForUpdates
+                #endif
             }
             controller.onApplied = { [weak self] _ in
                 // The toolbar speed pull-down and Server ▸ Speed Limits re-render
@@ -438,6 +554,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         #endif
     }
 
+    #if !DEBUG
     /// Asked once, on first launch, before Sparkle's updater starts. Returns
     /// whether automatic update checks should be enabled.
     private func presentAutoUpdatePrompt() -> Bool {
@@ -449,6 +566,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         alert.addButton(withTitle: String(localized: "Disable"))
         return alert.runModal() == .alertFirstButtonReturn
     }
+    #endif
 
     private func presentStartupError(_ error: Error) {
         let alert = NSAlert()
@@ -473,12 +591,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let about = appMenu.addItem(withTitle: String(localized: "About \(appName)"),
                         action: #selector(showAboutPanel(_:)), keyEquivalent: "")
         about.target = self
+        #if !DEBUG
         let checkUpdate = appMenu.addItem(
             withTitle: String(localized: "Check for Update…"),
             action: #selector(SPUStandardUpdaterController.checkForUpdates(_:)),
             keyEquivalent: ""
         )
         checkUpdate.target = updaterController
+        #endif
         appMenu.addItem(.separator())
         // Standard "Settings…" (⌘,) opens the native preferences window.
         let settings = appMenu.addItem(withTitle: String(localized: "Settings…"),
@@ -834,6 +954,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 }
 
+extension AppDelegate: UNUserNotificationCenterDelegate {
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter,
+                                            willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
+        await MainActor.run {
+            let window = windowController?.window
+            let mainWindowIsVisible = NSApp.isActive && !NSApp.isHidden
+                && window?.isVisible == true && window?.isMiniaturized == false
+            return mainWindowIsVisible ? [.list] : [.list, .banner]
+        }
+    }
+}
+
 // MARK: - Server menu refresh
 
 extension AppDelegate: NSMenuItemValidation {
@@ -988,6 +1120,8 @@ extension AppDelegate {
             NSLog("Failed to save preferences: \(error.localizedDescription)")
         }
         windowController?.applyConfig(config)
+        #if !DEBUG
         updaterController?.updater.automaticallyChecksForUpdates = config.autoCheckForUpdates
+        #endif
     }
 }

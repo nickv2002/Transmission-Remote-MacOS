@@ -367,6 +367,19 @@ final class SettingsEditorTests: XCTestCase {
         XCTAssertFalse(e.isDirty)   // still not dirty: it's already the baseline
     }
 
+    func testDownloadNotificationsApplyWithoutSavingPendingServerEdits() {
+        var editor = SettingsEditor(sample())
+        var pending = editor.servers[0]
+        pending.host = "changed.local"
+        editor.updateServer(at: 0, to: pending, normalizeName: true)
+        let applied = editor.setNotifyOnDownloadCompletion(true)
+        XCTAssertTrue(applied.notifyOnDownloadCompletion)
+        XCTAssertTrue(editor.normalized().notifyOnDownloadCompletion)
+        XCTAssertTrue(SettingsEditor(applied).notifyOnDownloadCompletion)
+        XCTAssertEqual(applied.servers[0].host, "a.local")
+        XCTAssertTrue(editor.isDirty)
+    }
+
     func testSetRemoveTorrentFileSettingsAppliesImmediately() {
         var e = SettingsEditor(sample())
         XCTAssertEqual(e.removeTorrentFileMethod, .none)
@@ -455,6 +468,72 @@ final class SettingsEditorTests: XCTestCase {
         XCTAssertFalse(e.isDirty)
         e.setRefreshSeconds(9)
         XCTAssertFalse(e.save().showPieceMap)
+    }
+
+    func testPeerHostnamesDefaultOffAndPersistThroughEditorAndJSON() throws {
+        let legacy = try PreferencesStore.decode(Data("{}".utf8))
+        XCTAssertFalse(legacy.showPeerHostnames)
+        var editor = SettingsEditor(sample())
+        XCTAssertFalse(editor.showPeerHostnames)
+        XCTAssertTrue(editor.setShowPeerHostnames(true).showPeerHostnames)
+        XCTAssertFalse(editor.isDirty)
+        editor.setRefreshSeconds(9)
+        let config = try PreferencesStore.decode(PreferencesStore.encode(editor.save()))
+        XCTAssertTrue(SettingsEditor(config).showPeerHostnames)
+    }
+
+    func testSpeedSmoothingDefaultsOffAndPersistsThroughEditorAndJSON() throws {
+        let legacy = try PreferencesStore.decode(Data("{}".utf8))
+        XCTAssertFalse(legacy.smoothTorrentSpeeds)
+        var editor = SettingsEditor(sample())
+        XCTAssertFalse(editor.smoothTorrentSpeeds)
+        XCTAssertTrue(editor.setSmoothTorrentSpeeds(true).smoothTorrentSpeeds)
+        XCTAssertFalse(editor.isDirty)
+        editor.setRefreshSeconds(9)
+        let config = try PreferencesStore.decode(PreferencesStore.encode(editor.save()))
+        XCTAssertTrue(SettingsEditor(config).smoothTorrentSpeeds)
+    }
+
+    func testRelativeTorrentDatesDefaultOffAndPersistThroughEditorAndJSON() throws {
+        let legacy = try PreferencesStore.decode(Data("{}".utf8))
+        XCTAssertFalse(legacy.showRelativeTorrentDates)
+        var editor = SettingsEditor(sample())
+        XCTAssertFalse(editor.showRelativeTorrentDates)
+        XCTAssertTrue(editor.setShowRelativeTorrentDates(true).showRelativeTorrentDates)
+        XCTAssertFalse(editor.isDirty)
+        editor.setRefreshSeconds(9)
+        let config = try PreferencesStore.decode(PreferencesStore.encode(editor.save()))
+        XCTAssertTrue(SettingsEditor(config).showRelativeTorrentDates)
+    }
+
+    func testMenuBarPreferencesDefaultOffAndIgnoreStandaloneHideDock() throws {
+        let legacy = try PreferencesStore.decode(Data("{}".utf8))
+        XCTAssertFalse(legacy.keepInMenuBarOnClose)
+        XCTAssertFalse(legacy.hideDockIcon)
+        let inconsistent = try PreferencesStore.decode(Data(#"{"hideDockIcon":true}"#.utf8))
+        XCTAssertFalse(inconsistent.keepInMenuBarOnClose)
+        XCTAssertFalse(inconsistent.hideDockIcon)
+        var editor = SettingsEditor(legacy)
+        XCTAssertFalse(editor.setHideDockIcon(true).hideDockIcon)
+    }
+
+    func testMenuBarPreferencesPersistTogetherAndDisablingClearsHideDock() throws {
+        let original = sample()
+        var editor = SettingsEditor(original)
+        XCTAssertTrue(editor.setKeepInMenuBarOnClose(true).keepInMenuBarOnClose)
+        XCTAssertFalse(editor.isDirty)
+        editor.updateServer(at: 0, to: server("A", host: "dirty.local"), normalizeName: true)
+        let enabled = editor.setHideDockIcon(true)
+        XCTAssertEqual(enabled.servers, original.servers)
+        let persisted = try PreferencesStore.decode(PreferencesStore.encode(enabled))
+        XCTAssertTrue(persisted.keepInMenuBarOnClose)
+        XCTAssertTrue(persisted.hideDockIcon)
+
+        let disabled = editor.setKeepInMenuBarOnClose(false)
+        XCTAssertFalse(disabled.keepInMenuBarOnClose)
+        XCTAssertFalse(disabled.hideDockIcon)
+        XCTAssertTrue(editor.isDirty)
+        XCTAssertFalse(editor.setKeepInMenuBarOnClose(true).hideDockIcon)
     }
 
     func testRemoveTorrentFileSettingsSurviveOpenAndUnrelatedSave() {

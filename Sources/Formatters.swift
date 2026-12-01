@@ -85,6 +85,18 @@ enum Formatters {
         return DateFormatter.localizedString(from: d, dateStyle: .medium, timeStyle: .short)
     }
 
+    static func relativeDateFormatter(locale: Locale? = nil) -> RelativeDateTimeFormatter {
+        let formatter = RelativeDateTimeFormatter()
+        if let locale { formatter.locale = locale }
+        formatter.dateTimeStyle = .numeric
+        return formatter
+    }
+
+    static func relativeDate(_ epoch: Double, relativeTo reference: Date, formatter: RelativeDateTimeFormatter) -> String {
+        guard epoch > 0, epoch.isFinite else { return "—" }
+        return formatter.localizedString(for: Date(timeIntervalSince1970: epoch), relativeTo: reference)
+    }
+
     /// Full date + time, used in the detail pane.
     static func dateTime(_ epoch: Double) -> String {
         guard epoch > 0 else { return "—" }

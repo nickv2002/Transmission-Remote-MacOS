@@ -39,12 +39,18 @@ struct SettingsEditor: Equatable {
     var currentServer: String? { working.currentServer }
     var refreshSeconds: Double { working.refreshSeconds }
     var autoCheckForUpdates: Bool { working.autoCheckForUpdates }
+    var notifyOnDownloadCompletion: Bool { working.notifyOnDownloadCompletion }
     var removeTorrentFileMethod: TorrentFileRemoval { working.removeTorrentFileMethod }
     var showAddOptions: Bool { working.showAddOptions }
     var addLinksFromClipboard: Bool { working.addLinksFromClipboard }
     var filesFoldersFirst: Bool { working.filesFoldersFirst }
     var showPieceMap: Bool { working.showPieceMap }
     var showPeerCountry: Bool { working.showPeerCountry }
+    var showPeerHostnames: Bool { working.showPeerHostnames }
+    var smoothTorrentSpeeds: Bool { working.smoothTorrentSpeeds }
+    var showRelativeTorrentDates: Bool { working.showRelativeTorrentDates }
+    var keepInMenuBarOnClose: Bool { working.keepInMenuBarOnClose }
+    var hideDockIcon: Bool { working.hideDockIcon }
     var toolbarLayout: ToolbarLayout { working.toolbarLayout }
     var watchFolder: WatchFolderSettings { working.watchFolder }
 
@@ -132,9 +138,13 @@ struct SettingsEditor: Equatable {
 
     private static func normalize(_ c: AppConfig) -> AppConfig {
         AppConfig(servers: c.servers, refreshSeconds: c.refreshSeconds, currentServer: c.currentServer,
-                  autoCheckForUpdates: c.autoCheckForUpdates, removeTorrentFileMethod: c.removeTorrentFileMethod,
+                  autoCheckForUpdates: c.autoCheckForUpdates, notifyOnDownloadCompletion: c.notifyOnDownloadCompletion,
+                  removeTorrentFileMethod: c.removeTorrentFileMethod,
                   showAddOptions: c.showAddOptions, addLinksFromClipboard: c.addLinksFromClipboard,
                   filesFoldersFirst: c.filesFoldersFirst, showPieceMap: c.showPieceMap, showPeerCountry: c.showPeerCountry,
+                  showPeerHostnames: c.showPeerHostnames, smoothTorrentSpeeds: c.smoothTorrentSpeeds,
+                  showRelativeTorrentDates: c.showRelativeTorrentDates,
+                  keepInMenuBarOnClose: c.keepInMenuBarOnClose, hideDockIcon: c.hideDockIcon,
                   toolbarLayout: c.toolbarLayout, watchFolder: c.watchFolder)
     }
 
@@ -302,6 +312,11 @@ struct SettingsEditor: Equatable {
     }
 
     @discardableResult
+    mutating func setNotifyOnDownloadCompletion(_ enabled: Bool) -> AppConfig {
+        applyImmediately(\.notifyOnDownloadCompletion, enabled)
+    }
+
+    @discardableResult
     mutating func setRemoveTorrentFileMethod(_ method: TorrentFileRemoval) -> AppConfig {
         applyImmediately(\.removeTorrentFileMethod, method)
     }
@@ -329,6 +344,35 @@ struct SettingsEditor: Equatable {
     @discardableResult
     mutating func setShowPeerCountry(_ enabled: Bool) -> AppConfig {
         applyImmediately(\.showPeerCountry, enabled)
+    }
+
+    @discardableResult
+    mutating func setShowPeerHostnames(_ enabled: Bool) -> AppConfig {
+        applyImmediately(\.showPeerHostnames, enabled)
+    }
+
+    @discardableResult
+    mutating func setSmoothTorrentSpeeds(_ enabled: Bool) -> AppConfig {
+        applyImmediately(\.smoothTorrentSpeeds, enabled)
+    }
+
+    @discardableResult
+    mutating func setShowRelativeTorrentDates(_ enabled: Bool) -> AppConfig {
+        applyImmediately(\.showRelativeTorrentDates, enabled)
+    }
+
+    @discardableResult
+    mutating func setKeepInMenuBarOnClose(_ enabled: Bool) -> AppConfig {
+        if !enabled {
+            working.hideDockIcon = false
+            savedBaseline.hideDockIcon = false
+        }
+        return applyImmediately(\.keepInMenuBarOnClose, enabled)
+    }
+
+    @discardableResult
+    mutating func setHideDockIcon(_ enabled: Bool) -> AppConfig {
+        applyImmediately(\.hideDockIcon, enabled && working.keepInMenuBarOnClose)
     }
 
     @discardableResult

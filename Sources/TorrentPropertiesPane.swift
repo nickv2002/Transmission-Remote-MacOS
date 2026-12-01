@@ -582,19 +582,20 @@ final class TorrentPropertiesPane: NSObject, NSTextFieldDelegate {
     var hasUnsavedEdits: Bool { loaded && session?.editor?.isDirty == true && session?.needsReload != true }
 
     /// From `applicationShouldTerminate`: true lets the app quit. Replies exactly once.
-    func confirmQuit(_ reply: @escaping @MainActor (Bool) -> Void) {
+    func confirmQuit(host: NSWindow? = nil, _ reply: @escaping @MainActor (Bool) -> Void) {
         if applying { reply(false); return }
         guard hasUnsavedEdits else { reply(true); return }
+        let window = view.window ?? host
         // A prompt is already up: the user is answering it, so don't queue a second one.
-        if view.window?.attachedSheet != nil { reply(false); return }
+        if window?.attachedSheet != nil { reply(false); return }
         // The prompt hangs off the main window; make sure it is visible before asking.
-        if !TestIsolation.isActive, let window = view.window {
+        if let window, confirmClose == nil {
             if window.isMiniaturized { window.deminiaturize(nil) }
             window.makeKeyAndOrderFront(nil)
-            NSApp.activate(ignoringOtherApps: true)
+            if !TestIsolation.isActive { NSApp.activate() }
         }
-        view.window?.makeFirstResponder(nil)
-        ask(quitting: true) { [weak self] choice in
+        window?.makeFirstResponder(nil)
+        ask(quitting: true, host: window) { [weak self] choice in
             switch choice {
             case .apply: Task { reply(await self?.applyNow() ?? true) }
             case .discard: reply(true)
@@ -603,9 +604,12 @@ final class TorrentPropertiesPane: NSObject, NSTextFieldDelegate {
         }
     }
 
-    private func ask(quitting: Bool, _ done: @escaping @MainActor (CloseChoice) -> Void) {
+    private func ask(quitting: Bool, host: NSWindow? = nil, _ done: @escaping @MainActor (CloseChoice) -> Void) {
         if let confirmClose { confirmClose(quitting, done); return }
-        guard let window = view.window else { done(.discard); return }
+        guard let window = host ?? view.window else {
+            done(quitting ? .keepEditing : .discard)
+            return
+        }
         let alert = NSAlert()
         alert.messageText = quitting ? String(localized: "Apply your torrent property changes before quitting?")
                                      : String(localized: "Apply your changes to these torrents?")

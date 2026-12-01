@@ -114,6 +114,8 @@ targets:
       - path: Sources/Formatters.swift
       - path: Sources/Filtering.swift
       - path: Sources/Models.swift
+      - path: Sources/DownloadCompletionDetector.swift
+      - path: Sources/DownloadNotifications.swift
       - path: Sources/GeoIPDatabase.swift
       - path: Sources/GeoIPStore.swift
       - path: Sources/AppConfig.swift
@@ -148,6 +150,7 @@ targets:
       - path: Sources/ServerIdentity.swift
       - path: Sources/TorrentFileRemover.swift
       - path: Sources/TorrentFileTree.swift
+      - path: Sources/TorrentSpeedHistory.swift
       - path: Sources/DownloadFolderRule.swift
       - path: Sources/TorrentLabels.swift
       - path: Sources/TorrentLink.swift
@@ -167,6 +170,7 @@ targets:
       - path: Sources/MainWindowController+Files.swift
       - path: Sources/MainWindowController+Labels.swift
       - path: Sources/MainWindowController+Peers.swift
+      - path: Sources/PeerHostnameResolver.swift
       - path: Sources/MainWindowController+Pieces.swift
       - path: Sources/MainWindowController+Trackers.swift
       - path: Sources/MainWindowController+Properties.swift

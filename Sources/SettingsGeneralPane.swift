@@ -16,12 +16,26 @@ final class SettingsGeneralPane: NSObject, NSTextFieldDelegate {
 
     let refreshField = NSTextField()
     private let refreshStepper = NSStepper()
+    #if !DEBUG
     private let autoCheckBox = NSButton(checkboxWithTitle: String(localized: "Automatically check for updates"), target: nil, action: nil)
+    #endif
+    private let downloadNotificationsBox = NSButton(checkboxWithTitle: String(localized: "Notify when downloads finish"), target: nil, action: nil)
+    private let downloadNotificationStatus = NSTextField(wrappingLabelWithString: "")
+    private let downloadNotificationAction = NSButton()
+    private lazy var downloadNotificationRow = stack([downloadNotificationStatus, downloadNotificationAction])
+    var downloadNotifications: DownloadNotifications? {
+        didSet { reloadDownloadNotificationStatus() }
+    }
     private let removeFileMethodPopup = NSPopUpButton()
     private let showAddOptionsBox = NSButton(checkboxWithTitle: String(localized: "Show options when adding torrents"), target: nil, action: nil)
     private let foldersFirstBox = NSButton(checkboxWithTitle: String(localized: "List folders before files in the Files tab"), target: nil, action: nil)
     private let pieceMapBox = NSButton(checkboxWithTitle: String(localized: "Show piece map in the Info tab"), target: nil, action: nil)
     private let peerCountryBox = NSButton(checkboxWithTitle: String(localized: "Show peer countries in the Peers tab"), target: nil, action: nil)
+    private let peerHostnamesBox = NSButton(checkboxWithTitle: String(localized: "Show peer hostnames in the Peers tab"), target: nil, action: nil)
+    private let smoothTorrentSpeedsBox = NSButton(checkboxWithTitle: String(localized: "Smooth displayed torrent speeds"), target: nil, action: nil)
+    private let relativeTorrentDatesBox = NSButton(checkboxWithTitle: String(localized: "Show relative dates in the torrent list"), target: nil, action: nil)
+    private let keepInMenuBarBox = NSButton(checkboxWithTitle: String(localized: "Keep app in the menu bar when the main window closes"), target: nil, action: nil)
+    private let hideDockIconBox = NSButton(checkboxWithTitle: String(localized: "Hide Dock icon"), target: nil, action: nil)
     private let peerCountryStatus = NSTextField(wrappingLabelWithString: "")
     private let peerCountryButton = NSButton(title: String(localized: "Update Now"), target: nil, action: nil)
     private var geoObserver: NSObjectProtocol?
@@ -62,8 +76,23 @@ final class SettingsGeneralPane: NSObject, NSTextFieldDelegate {
         refreshStepper.maxValue = 600
         refreshStepper.increment = 1
         refreshStepper.valueWraps = false
-        autoCheckBox.target = self
-        autoCheckBox.action = #selector(autoCheckChanged)
+        downloadNotificationsBox.target = self
+        downloadNotificationsBox.action = #selector(downloadNotificationsChanged)
+        let notificationHelp = String(localized: "Get notifications for the active server while Transmission Remote is running. macOS may ask for permission when you turn this on.")
+        downloadNotificationsBox.setAccessibilityIdentifier("settings-notify-download-completion")
+        downloadNotificationsBox.toolTip = notificationHelp
+        downloadNotificationsBox.setAccessibilityHelp(notificationHelp)
+        downloadNotificationStatus.setAccessibilityIdentifier("settings-download-notification-status")
+        downloadNotificationStatus.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
+        downloadNotificationStatus.textColor = .secondaryLabelColor
+        downloadNotificationStatus.preferredMaxLayoutWidth = 235
+        downloadNotificationStatus.maximumNumberOfLines = 2
+        downloadNotificationAction.target = self
+        downloadNotificationAction.action = #selector(downloadNotificationPermissionAction)
+        downloadNotificationAction.setAccessibilityIdentifier("settings-download-notification-permission")
+        downloadNotificationAction.controlSize = .small
+        downloadNotificationAction.bezelStyle = .push
+        downloadNotificationRow.isHidden = true
         removeFileMethodPopup.target = self
         removeFileMethodPopup.action = #selector(removeFileMethodChanged)
         removeFileMethodPopup.configure(for: TorrentFileRemoval.self)
@@ -86,6 +115,33 @@ final class SettingsGeneralPane: NSObject, NSTextFieldDelegate {
         peerCountryButton.bezelStyle = .push
         peerCountryButton.target = self
         peerCountryButton.action = #selector(peerCountryUpdate)
+        let hostnameHelp = String(localized: "Uses this Mac’s DNS to look up peer hostnames. IP addresses and ports stay visible. If DNS returns no name, the cell stays blank.")
+        peerHostnamesBox.target = self
+        peerHostnamesBox.action = #selector(peerHostnamesChanged)
+        peerHostnamesBox.setAccessibilityIdentifier("settings-peer-hostnames")
+        peerHostnamesBox.toolTip = hostnameHelp
+        peerHostnamesBox.setAccessibilityHelp(hostnameHelp)
+        let smoothingHelp = String(localized: "Shows average download and upload speeds from the last three polls.")
+        smoothTorrentSpeedsBox.target = self
+        smoothTorrentSpeedsBox.action = #selector(smoothTorrentSpeedsChanged)
+        smoothTorrentSpeedsBox.setAccessibilityIdentifier("settings-smooth-torrent-speeds")
+        smoothTorrentSpeedsBox.toolTip = smoothingHelp
+        smoothTorrentSpeedsBox.setAccessibilityHelp(smoothingHelp)
+        let relativeDateHelp = String(localized: "Applies to Added, Completed, and Last Activity. Hover over a value to see the exact date and time.")
+        relativeTorrentDatesBox.target = self
+        relativeTorrentDatesBox.action = #selector(relativeTorrentDatesChanged)
+        relativeTorrentDatesBox.setAccessibilityIdentifier("settings-relative-torrent-dates")
+        relativeTorrentDatesBox.toolTip = relativeDateHelp
+        relativeTorrentDatesBox.setAccessibilityHelp(relativeDateHelp)
+        let menuBarHelp = String(localized: "Use the menu bar icon to reopen the main window. Choose Quit Transmission Remote to exit.")
+        keepInMenuBarBox.target = self
+        keepInMenuBarBox.action = #selector(keepInMenuBarChanged)
+        keepInMenuBarBox.setAccessibilityIdentifier("settings-keep-in-menu-bar-on-close")
+        keepInMenuBarBox.toolTip = menuBarHelp
+        keepInMenuBarBox.setAccessibilityHelp(menuBarHelp)
+        hideDockIconBox.target = self
+        hideDockIconBox.action = #selector(hideDockIconChanged)
+        hideDockIconBox.setAccessibilityIdentifier("settings-hide-dock-icon")
         geoObserver = NotificationCenter.default.addObserver(forName: .geoIPDatabaseDidChange, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.reloadPeerCountryStatus() }
         }
@@ -105,10 +161,18 @@ final class SettingsGeneralPane: NSObject, NSTextFieldDelegate {
         watchFolderReceiptStatus.setAccessibilityIdentifier("settings-watch-folder-receipt-status")
         watchFolderReceiptStatus.isHidden = true
 
-        let generalRows: [NSView] = [
+        var generalRows: [NSView] = [
             sectionHeader(String(localized: "General")),
             stack([label(String(localized: "Refresh every:")), refreshField, refreshStepper, label(String(localized: "seconds"))]),
-            autoCheckBox,
+        ]
+        #if !DEBUG
+        autoCheckBox.target = self
+        autoCheckBox.action = #selector(autoCheckChanged)
+        generalRows.append(autoCheckBox)
+        #endif
+        generalRows += [
+            downloadNotificationsBox,
+            downloadNotificationRow,
             foldersFirstBox,
             pieceMapBox,
         ]
@@ -141,6 +205,11 @@ final class SettingsGeneralPane: NSObject, NSTextFieldDelegate {
             peerCountryBox,
             stack([peerCountryStatus, peerCountryButton]),
             attributionCaption(),
+            peerHostnamesBox,
+            smoothTorrentSpeedsBox,
+            relativeTorrentDatesBox,
+            keepInMenuBarBox,
+            hideDockIconBox,
         ]
         let separator = NSBox()
         separator.boxType = .separator
@@ -233,15 +302,23 @@ final class SettingsGeneralPane: NSObject, NSTextFieldDelegate {
         let editor = read()
         refreshField.stringValue = String(format: "%g", editor.refreshSeconds)
         refreshStepper.doubleValue = editor.refreshSeconds
+        #if !DEBUG
         autoCheckBox.state = editor.autoCheckForUpdates ? .on : .off
+        #endif
+        downloadNotificationsBox.state = editor.notifyOnDownloadCompletion ? .on : .off
         removeFileMethodPopup.select(editor.removeTorrentFileMethod)
         showAddOptionsBox.state = editor.showAddOptions ? .on : .off
         foldersFirstBox.state = editor.filesFoldersFirst ? .on : .off
         pieceMapBox.state = editor.showPieceMap ? .on : .off
         clipboardBox.state = editor.addLinksFromClipboard ? .on : .off
         peerCountryBox.state = editor.showPeerCountry ? .on : .off
+        peerHostnamesBox.state = editor.showPeerHostnames ? .on : .off
+        smoothTorrentSpeedsBox.state = editor.smoothTorrentSpeeds ? .on : .off
+        relativeTorrentDatesBox.state = editor.showRelativeTorrentDates ? .on : .off
+        reloadMenuBarSettings(editor)
         reloadPeerCountryStatus()
         reloadHandlerStatus()
+        reloadDownloadNotificationStatus()
         reloadWatchFolder()
     }
 
@@ -291,6 +368,43 @@ final class SettingsGeneralPane: NSObject, NSTextFieldDelegate {
             if enableOnSave { settings.enabled = true }
             apply { $0.setWatchFolder(settings) }
             reloadWatchFolder()
+        }
+    }
+
+    func reloadDownloadNotificationStatus() {
+        guard read().notifyOnDownloadCompletion else {
+            downloadNotificationRow.isHidden = true
+            return
+        }
+        switch downloadNotifications?.authorization {
+        case .denied:
+            downloadNotificationStatus.stringValue = String(localized: "Allow notifications for Transmission Remote in System Settings.")
+            downloadNotificationAction.title = String(localized: "Open Notification Settings")
+        case .notDetermined:
+            downloadNotificationStatus.stringValue = String(localized: "macOS hasn’t granted notification permission yet.")
+            downloadNotificationAction.title = String(localized: "Allow Notifications…")
+        case .unavailable:
+            downloadNotificationStatus.stringValue = String(localized: "Couldn’t request notification permission.")
+            downloadNotificationAction.title = String(localized: "Allow Notifications…")
+        case .allowed, nil:
+            downloadNotificationRow.isHidden = true
+            return
+        }
+        downloadNotificationRow.isHidden = false
+    }
+
+    @objc private func downloadNotificationsChanged() {
+        let enabled = downloadNotificationsBox.state == .on
+        apply { $0.setNotifyOnDownloadCompletion(enabled) }
+        if enabled { downloadNotifications?.refreshAuthorization(requestIfNeeded: true) }
+        reloadDownloadNotificationStatus()
+    }
+
+    @objc private func downloadNotificationPermissionAction() {
+        if downloadNotifications?.authorization == .denied {
+            downloadNotifications?.openSettings()
+        } else {
+            downloadNotifications?.refreshAuthorization(requestIfNeeded: true)
         }
     }
 
@@ -366,7 +480,45 @@ final class SettingsGeneralPane: NSObject, NSTextFieldDelegate {
     @objc private func pieceMapChanged() { let on = pieceMapBox.state == .on; apply { $0.setShowPieceMap(on) } }
     @objc private func showAddOptionsChanged() { let on = showAddOptionsBox.state == .on; apply { $0.setShowAddOptions(on) } }
     @objc private func clipboardChanged() { let on = clipboardBox.state == .on; apply { $0.setAddLinksFromClipboard(on) } }
+    @objc private func peerHostnamesChanged() {
+        let on = peerHostnamesBox.state == .on
+        apply { $0.setShowPeerHostnames(on) }
+    }
+
+    @objc private func smoothTorrentSpeedsChanged() {
+        let on = smoothTorrentSpeedsBox.state == .on
+        apply { $0.setSmoothTorrentSpeeds(on) }
+    }
+
+    @objc private func relativeTorrentDatesChanged() {
+        let on = relativeTorrentDatesBox.state == .on
+        apply { $0.setShowRelativeTorrentDates(on) }
+    }
+
+    private func reloadMenuBarSettings(_ editor: SettingsEditor) {
+        keepInMenuBarBox.state = editor.keepInMenuBarOnClose ? .on : .off
+        hideDockIconBox.state = editor.hideDockIcon ? .on : .off
+        hideDockIconBox.isEnabled = editor.keepInMenuBarOnClose
+        let help = editor.keepInMenuBarOnClose
+            ? String(localized: "macOS hides the Dock icon and the app’s menus. Use Settings from the menu bar icon to show them again.")
+            : String(localized: "Available when the menu bar icon is enabled.")
+        hideDockIconBox.toolTip = help
+        hideDockIconBox.setAccessibilityHelp(help)
+    }
+
+    @objc private func keepInMenuBarChanged() {
+        let on = keepInMenuBarBox.state == .on
+        apply { $0.setKeepInMenuBarOnClose(on) }
+        reloadMenuBarSettings(read())
+    }
+
+    @objc private func hideDockIconChanged() {
+        let on = hideDockIconBox.state == .on
+        apply { $0.setHideDockIcon(on) }
+    }
+    #if !DEBUG
     @objc private func autoCheckChanged() { let on = autoCheckBox.state == .on; apply { $0.setAutoCheckForUpdates(on) } }
+    #endif
 
     @objc private func removeFileMethodChanged() {
         let method = removeFileMethodPopup.selectedCase(default: TorrentFileRemoval.none)

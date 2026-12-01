@@ -44,8 +44,9 @@ final class TorrentPeerTests: XCTestCase {
     func testDecodeToleratesOmittedFields() {
         // Daemons omit zero-valued fields — the legacy app guarded those with
         // `IndexOfName`; everything but the address defaults here.
-        let p = peer(["address": "192.168.1.5"])
+        let p = peer(["address": "192.168.1.5", "hostname": "untrusted.example"])
         XCTAssertEqual(p.address, "192.168.1.5")
+        XCTAssertNil(p.hostname)
         XCTAssertEqual(p.port, 0)
         XCTAssertEqual(p.clientName, "")
         XCTAssertEqual(p.flagStr, "")
@@ -102,6 +103,17 @@ final class TorrentPeerTests: XCTestCase {
         XCTAssertEqual(asc.map(\.id), ["10.0.0.2:51411", "10.0.0.2:51412", "10.0.0.10:51413"])
         let desc = PeerSortKey.sorted(sample, by: .address, ascending: false)
         XCTAssertEqual(desc.map(\.id), ["10.0.0.10:51413", "10.0.0.2:51411", "10.0.0.2:51412"])
+    }
+
+    func testHostnameSortUsesStableTiesAndLeavesMissingNamesLast() {
+        var peers = sample + [TorrentPeer(address: "10.0.0.3", port: 51413)]
+        peers[0].hostname = "Beta.example"
+        peers[1].hostname = "alpha.example"
+        peers[2].hostname = "ALPHA.example"
+        XCTAssertEqual(PeerSortKey.sorted(peers, by: .hostname, ascending: true).map(\.id),
+                       [peers[1].id, peers[2].id, peers[0].id, peers[3].id])
+        XCTAssertEqual(PeerSortKey.sorted(peers, by: .hostname, ascending: false).map(\.id),
+                       [peers[0].id, peers[1].id, peers[2].id, peers[3].id])
     }
 
     func testSortByClientIsCaseInsensitive() {

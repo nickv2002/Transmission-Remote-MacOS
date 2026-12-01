@@ -93,7 +93,9 @@ final class FixtureRPCDialectTests: XCTestCase {
         try await client.rename(id: id, path: name, name: renamed)
         let renamedFiles = try await client.fetchFiles(hash: hash)
         XCTAssertEqual(renamedFiles.map(\.name), [renamed])
-        _ = try await client.fetchPeers(id: id)
+        let samples = try await client.fetchTorrentCompletionSamples()
+        XCTAssertTrue(samples.contains { $0.hashString == hash })
+        _ = try await client.fetchPeers(hash: hash)
 
         let label = TorrentLabel("fixture-скорость")
         try await client.setTorrentLabels([label], hashes: [hash])

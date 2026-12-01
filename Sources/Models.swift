@@ -138,7 +138,9 @@ struct Torrent: Codable, Sendable, Identifiable, Equatable {
     let doneDate: Double
     let activityDate: Double
     let secondsSeeding: Int?
-    let downloadedEver: Int64
+    let metadataPercentComplete: Double?
+    let reportedDownloadedEver: Int64?
+    var downloadedEver: Int64 { reportedDownloadedEver ?? 0 }
     let uploadedEver: Int64
     let seedRatioLimit: Double
     let seedRatioModeRaw: Int
@@ -174,7 +176,8 @@ struct Torrent: Codable, Sendable, Identifiable, Equatable {
         case doneDate
         case activityDate
         case secondsSeeding
-        case downloadedEver
+        case metadataPercentComplete
+        case reportedDownloadedEver = "downloadedEver"
         case uploadedEver
         case seedRatioLimit
         case seedRatioModeRaw = "seedRatioMode"
@@ -219,7 +222,8 @@ struct Torrent: Codable, Sendable, Identifiable, Equatable {
         doneDate = try c.decodeIfPresent(Double.self, forKey: .doneDate) ?? 0
         activityDate = try c.decodeIfPresent(Double.self, forKey: .activityDate) ?? 0
         secondsSeeding = try c.decodeIfPresent(Int.self, forKey: .secondsSeeding)
-        downloadedEver = try c.decodeIfPresent(Int64.self, forKey: .downloadedEver) ?? 0
+        metadataPercentComplete = try c.decodeIfPresent(Double.self, forKey: .metadataPercentComplete)
+        reportedDownloadedEver = try c.decodeIfPresent(Int64.self, forKey: .reportedDownloadedEver)
         uploadedEver = try c.decodeIfPresent(Int64.self, forKey: .uploadedEver) ?? 0
         seedRatioLimit = try c.decodeIfPresent(Double.self, forKey: .seedRatioLimit) ?? 0
         seedRatioModeRaw = try c.decodeIfPresent(Int.self, forKey: .seedRatioModeRaw) ?? 0
@@ -227,6 +231,12 @@ struct Torrent: Codable, Sendable, Identifiable, Equatable {
     }
 
     var status: TorrentStatus { TorrentStatus(rawValue: statusRaw) ?? .stopped }
+
+    var completionSample: TorrentCompletionSample {
+        TorrentCompletionSample(name: name, hashString: hashString, status: statusRaw,
+                                metadataPercentComplete: metadataPercentComplete, sizeWhenDone: sizeWhenDone,
+                                leftUntilDone: leftUntilDone, downloadedEver: reportedDownloadedEver)
+    }
 
     /// Stopped by the daemon because a seed limit was reached, as opposed to stopped
     /// by the user. The legacy app showed these as "Finished".
@@ -912,6 +922,26 @@ struct TorrentListArguments: Decodable, Sendable {
     let torrents: [Torrent]
 }
 
+/// The small torrent-get payload needed while the main window is hidden.
+struct TorrentCompletionSample: Decodable, Sendable {
+    let name: String
+    let hashString: String
+    let status: Int
+    let metadataPercentComplete: Double?
+    let sizeWhenDone: Int64
+    let leftUntilDone: Int64
+    let downloadedEver: Int64?
+
+    static let fields = [
+        "name", "hashString", "status", "metadataPercentComplete",
+        "sizeWhenDone", "leftUntilDone", "downloadedEver",
+    ]
+
+    struct Arguments: Decodable, Sendable {
+        let torrents: [TorrentCompletionSample]
+    }
+}
+
 // MARK: - Files RPC decoding
 
 /// Raw `files` array entry from a single-torrent `torrent-get`.
@@ -1000,6 +1030,8 @@ struct TorrentPeer: Decodable, Sendable, Equatable, Identifiable {
     /// ISO 3166 alpha-2 country from the optional GeoIP database; filled in by the
     /// Peers tab after decoding (never sent by the daemon). "" when unknown.
     var countryCode: String = ""
+    /// Reverse DNS result from this Mac, filled in by the Peers tab.
+    var hostname: String?
 
     /// Address + port — unique per connected peer; the identity that survives
     /// the table reloads each poll.
@@ -1051,6 +1083,7 @@ struct TorrentPeer: Decodable, Sendable, Equatable, Identifiable {
 /// One torrent's `peers` array from a single-torrent `torrent-get`.
 struct TorrentPeersEntry: Decodable, Sendable {
     let id: Int
+    let hashString: String?
     let peers: [TorrentPeer]
 }
 
@@ -1096,7 +1129,7 @@ enum PeerFlagLegend {
 /// identifiers (which are the `NSSortDescriptor` keys); sorting itself is the
 /// Foundation-only `sorted` below so it is unit-testable.
 enum PeerSortKey: String, Sendable {
-    case address, country, client, flags, progress, down, up
+    case address, hostname, country, client, flags, progress, down, up
 
     /// `ComparisonResult` for two `Comparable` values (Swift's `Comparable`
     /// has no `compare`, unlike Foundation's `NSNumber`).
@@ -1119,6 +1152,13 @@ enum PeerSortKey: String, Sendable {
             // their digit runs ("10.0.0.2" before "10.0.0.10"), not
             // lexicographically.
             case .address: order = a.address.localizedStandardCompare(b.address)
+            case .hostname:
+                switch (a.hostname, b.hostname) {
+                case (nil, nil): order = .orderedSame
+                case (nil, _): return false
+                case (_, nil): return true
+                case let (lhs?, rhs?): order = lhs.localizedCaseInsensitiveCompare(rhs)
+                }
             case .country:
                 // Unknown countries sort last when ascending.
                 switch (a.countryCode.isEmpty, b.countryCode.isEmpty) {
