@@ -432,12 +432,14 @@ final class RefreshController {
             }()
             // Best-effort: a daemon that can't answer this must not fail the poll.
             async let sessionTask: SessionInfo? = try? await client.fetchSession()
-            let torrents = try await torrentsTask
-            freeSpace = await freeTask
-            if let fresh = await sessionTask {
+            let (torrents, free, fresh) = try await (torrentsTask, freeTask, sessionTask)
+            guard !Task.isCancelled, self.client === client else { return true }
+            if dir == freeSpaceDir { freeSpace = free }
+            if let fresh {
                 session = fresh
                 onSessionChanged?()
             }
+            guard !Task.isCancelled, self.client === client else { return true }
             rateHistory.append(
                 down: torrents.reduce(0) { $0 + $1.rateDownload },
                 up: torrents.reduce(0) { $0 + $1.rateUpload })
@@ -448,6 +450,7 @@ final class RefreshController {
             onTorrents?(torrents)
             return true
         } catch {
+            guard !Task.isCancelled, self.client === client else { return true }
             state = hasConnectedOnce
                 ? .failed((error as? LocalizedError)?.errorDescription ?? error.localizedDescription)
                 : .connecting

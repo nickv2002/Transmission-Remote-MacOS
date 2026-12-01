@@ -73,6 +73,33 @@ struct ServerOptionsRPCTests {
         #expect(request.value(forHTTPHeaderField: "Authorization") == "Basic dGVzdDp0ZXN0")
     }
 
+    @Test func fileSelectionUsesOnlyTorrentAddWithOriginalIndicesAndPausedFlag() async throws {
+        let c = try client([.init(body: #"{"result":"success","arguments":{"torrent-duplicate":{"id":42,"name":"Existing"}}}"#)])
+        let outcome = try await c.addTorrent(metainfoBase64: "AA==", filename: nil, downloadDir: "/target", paused: true,
+                                             wantedFileIndices: [2], unwantedFileIndices: [0, 1])
+        #expect(outcome.duplicate)
+        #expect(OptionsURLProtocol.requests.count == 1)
+        let payload = try body(#require(OptionsURLProtocol.requests.first))
+        #expect(payload["method"] as? String == "torrent-add")
+        let arguments = try #require(payload["arguments"] as? [String: Any])
+        #expect(arguments["metainfo"] as? String == "AA==")
+        #expect(arguments["download-dir"] as? String == "/target")
+        #expect(arguments["paused"] as? Bool == true)
+        #expect(arguments["files-wanted"] as? [Int] == [2])
+        #expect(arguments["files-unwanted"] as? [Int] == [0, 1])
+    }
+
+    @Test func ordinaryAddOmitsFileSelectionArguments() async throws {
+        let c = try client([.init(body: #"{"result":"success","arguments":{"torrent-added":{"id":42,"name":"New"}}}"#)])
+        _ = try await c.addTorrent(metainfoBase64: nil, filename: "magnet:?xt=urn:btih:example", downloadDir: nil, paused: false,
+                                   wantedFileIndices: [], unwantedFileIndices: [])
+        let payload = try body(#require(OptionsURLProtocol.requests.first))
+        let arguments = try #require(payload["arguments"] as? [String: Any])
+        #expect(arguments["files-wanted"] == nil)
+        #expect(arguments["files-unwanted"] == nil)
+        #expect(arguments["paused"] as? Bool == false)
+    }
+
     @Test func saveSendsOnlyTypedEditsAndDoesNotToggleTurtleMode() async throws {
         let c = try client([.init()])
         try await c.setServerOptions([.down: .int(250), .ratio: .decimal(2.5), .incompleteEnabled: .bool(false)])

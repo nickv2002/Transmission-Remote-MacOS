@@ -126,4 +126,41 @@ final class RecentFoldersTests: XCTestCase {
         defaults.set(["/downloads//a/"], forKey: RecentFolders.defaultsKey)
         XCTAssertEqual(RecentFolders.mostRecent(among: ["/downloads/a"], from: defaults), "/downloads/a")
     }
+
+    func testAddDestinationPersistsSeparatelyForEachServer() {
+        let first = UUID()
+        let second = UUID()
+        var preferences = AddDestinationPreferences(defaults: defaults)
+        XCTAssertNil(preferences.folder(for: first))
+        preferences.record("/first", for: first)
+        XCTAssertNil(preferences.folder(for: second))
+        preferences.record("/second", for: second)
+        preferences.record("/new", for: first)
+        RecentFolders.record("/recent-move", in: defaults)
+
+        let reopened = AddDestinationPreferences(defaults: UserDefaults(suiteName: suiteName))
+        XCTAssertEqual(reopened.folder(for: first), "/new")
+        XCTAssertEqual(reopened.folder(for: second), "/second")
+    }
+
+    func testAddDestinationTrimsInputAndPreservesTheRemotePath() {
+        let server = UUID()
+        var preferences = AddDestinationPreferences(defaults: defaults)
+        preferences.record("  //network/share/\n", for: server)
+        preferences.record(" \n ", for: server)
+        XCTAssertEqual(preferences.folder(for: server), "//network/share/")
+    }
+
+    func testIsolatedAddDestinationStaysInMemory() {
+        let server = UUID()
+        var persisted = AddDestinationPreferences(defaults: defaults)
+        persisted.record("/normal", for: server)
+
+        var isolated = AddDestinationPreferences(defaults: nil)
+        XCTAssertNil(isolated.folder(for: server))
+        isolated.record("/isolated", for: server)
+        XCTAssertEqual(isolated.folder(for: server), "/isolated")
+        XCTAssertEqual(persisted.folder(for: server), "/normal")
+        XCTAssertNil(AddDestinationPreferences(defaults: nil).folder(for: server))
+    }
 }

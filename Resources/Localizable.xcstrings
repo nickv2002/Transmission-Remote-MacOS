@@ -47,6 +47,38 @@
         }
       }
     },
+    "%@ of %@ selected": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$@ of %2$@ selected"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выбрано %1$@ из %2$@"
+          }
+        }
+      }
+    },
+    "%@ of %@ selected. Select at least one file to download.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$@ of %2$@ selected. Select at least one file to download."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выбрано %1$@ из %2$@. Выберите хотя бы один файл для загрузки."
+          }
+        }
+      }
+    },
     "%@ on GitHub": {
       "localizations": {
         "ru": {
@@ -613,6 +645,16 @@
         }
       }
     },
+    "Add Folder Rule": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Добавление правила для папки"
+          }
+        }
+      }
+    },
     "Add Magnet or URL…": {
       "localizations": {
         "ru": {
@@ -623,12 +665,38 @@
         }
       }
     },
+    "Add Rule…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Добавить правило…"
+          }
+        }
+      }
+    },
     "Add Torrent": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Добавить торрент"
+          }
+        }
+      }
+    },
+    "Add Torrent (%lld of %lld)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Add Torrent (%1$lld of %2$lld)"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Добавить торрент (%1$lld из %2$lld)"
           }
         }
       }
@@ -1231,6 +1299,16 @@
         }
       }
     },
+    "Choose Files One Torrent at a Time…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выбрать файлы для каждого торрента отдельно…"
+          }
+        }
+      }
+    },
     "Choose a random port on server startup": {
       "localizations": {
         "ru": {
@@ -1741,6 +1819,16 @@
         }
       }
     },
+    "Couldn’t Add Torrent": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось добавить торрент"
+          }
+        }
+      }
+    },
     "Couldn’t access the Keychain: %@": {
       "localizations": {
         "ru": {
@@ -2023,6 +2111,36 @@
         }
       }
     },
+    "Deselect All": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Снять выбор"
+          }
+        }
+      }
+    },
+    "Deselect all files in this torrent.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Снять выбор со всех файлов этого торрента."
+          }
+        }
+      }
+    },
+    "Destination folder on the server": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Папка назначения на сервере"
+          }
+        }
+      }
+    },
     "Destination folder on the server:": {
       "localizations": {
         "ru": {
@@ -2123,6 +2241,16 @@
         }
       }
     },
+    "Download %@": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Скачивать «%@»"
+          }
+        }
+      }
+    },
     "Download (Wanted)": {
       "localizations": {
         "ru": {
@@ -2139,6 +2267,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Загрузка (кБ/с)"
+          }
+        }
+      }
+    },
+    "Download Folder Rules": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Правила выбора папок"
           }
         }
       }
@@ -2385,12 +2523,32 @@
         }
       }
     },
+    "Edit Folder Rule": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Изменение правила для папки"
+          }
+        }
+      }
+    },
     "Edit Presets…": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Изменить наборы лимитов…"
+          }
+        }
+      }
+    },
+    "Edit Rule…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Изменить правило…"
           }
         }
       }
@@ -2495,6 +2653,16 @@
         }
       }
     },
+    "Enter a file name pattern without path separators.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Введите шаблон имени файла без разделителей пути."
+          }
+        }
+      }
+    },
     "Enter a group name without line breaks.": {
       "localizations": {
         "ru": {
@@ -2531,6 +2699,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "Введите номер порта от 1 до 65535."
+          }
+        }
+      }
+    },
+    "Enter a single file extension without wildcards.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Введите одно расширение файла без подстановочных знаков."
+          }
+        }
+      }
+    },
+    "Enter an absolute folder path on the server.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Введите абсолютный путь к папке на сервере."
+          }
+        }
+      }
+    },
+    "Enter one extension, such as mkv.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Введите одно расширение, например mkv."
           }
         }
       }
@@ -2595,6 +2793,16 @@
         }
       }
     },
+    "Extension": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Расширение"
+          }
+        }
+      }
+    },
     "Failed authentication threshold": {
       "localizations": {
         "ru": {
@@ -2625,12 +2833,52 @@
         }
       }
     },
+    "File Extension": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Расширение"
+          }
+        }
+      }
+    },
+    "File Name Pattern": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Шаблон имени"
+          }
+        }
+      }
+    },
+    "File preview is unavailable. You can still add this torrent.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Предпросмотр файлов недоступен. Торрент можно добавить."
+          }
+        }
+      }
+    },
     "Files": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Файлы"
+          }
+        }
+      }
+    },
+    "Files to Download": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Файлы для загрузки"
           }
         }
       }
@@ -2661,6 +2909,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Завершите вход в браузере. Transmission Remote подключится снова после входа."
+          }
+        }
+      }
+    },
+    "Finish the current operation before adding another torrent.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Завершите текущую операцию, прежде чем добавлять другой торрент."
           }
         }
       }
@@ -2721,6 +2979,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Настройки для сервера за прокси доступа, например Cloudflare Access. Большинству серверов они не нужны."
+          }
+        }
+      }
+    },
+    "For local .torrent files, the first rule that matches a file suggests a folder on this server. You can choose a different folder when adding the torrent.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "При добавлении локального файла .torrent первое совпавшее правило предлагает папку на сервере. Вы можете выбрать другую папку."
           }
         }
       }
@@ -3365,6 +3633,16 @@
         }
       }
     },
+    "Match": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Совпадение"
+          }
+        }
+      }
+    },
     "Menu presets": {
       "localizations": {
         "ru": {
@@ -3625,6 +3903,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Приложение не выбрано"
+          }
+        }
+      }
+    },
+    "No files match your search.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Файлы по вашему запросу не найдены."
           }
         }
       }
@@ -3985,6 +4273,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Пути к существующим исполняемым файлам на сервере. Приложение не загружает и не запускает скрипты."
+          }
+        }
+      }
+    },
+    "Pattern": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Шаблон"
           }
         }
       }
@@ -4489,6 +4787,16 @@
         }
       }
     },
+    "Remove Rule": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить правило"
+          }
+        }
+      }
+    },
     "Remove Server": {
       "localizations": {
         "ru": {
@@ -4729,6 +5037,16 @@
         }
       }
     },
+    "Save": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сохранить"
+          }
+        }
+      }
+    },
     "Saved %@ on this Mac.": {
       "localizations": {
         "ru": {
@@ -4765,6 +5083,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Включать альтернативные лимиты по расписанию"
+          }
+        }
+      }
+    },
+    "Search File Names": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Поиск по именам файлов"
           }
         }
       }
@@ -4859,6 +5187,16 @@
         }
       }
     },
+    "Select all files in this torrent.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выбрать все файлы этого торрента."
+          }
+        }
+      }
+    },
     "Send custom headers": {
       "localizations": {
         "ru": {
@@ -4885,6 +5223,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Сервер"
+          }
+        }
+      }
+    },
+    "Server Folder": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Папка сервера"
           }
         }
       }
@@ -5731,6 +6079,16 @@
         }
       }
     },
+    "The selected server changed. Reopen Add Torrent to continue.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выбранный сервер изменился. Заново откройте окно добавления торрента."
+          }
+        }
+      }
+    },
     "The selected torrents changed on the server. Click Revert to reload them.": {
       "localizations": {
         "ru": {
@@ -6563,6 +6921,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Отдаёт данные этому пиру"
+          }
+        }
+      }
+    },
+    "Use * for any text and ? for one character. The pattern matches the file name only.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Знак * заменяет любой текст, а ? — один символ. Шаблон проверяет только имя файла."
           }
         }
       }
@@ -7750,6 +8118,26 @@
         }
       }
     },
+    "“%@” changed after it was opened.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Файл «%@» изменился после открытия."
+          }
+        }
+      }
+    },
+    "“%@” contains invalid torrent data.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Файл «%@» содержит некорректные данные торрента."
+          }
+        }
+      }
+    },
     "“%@” is already in Transmission.": {
       "localizations": {
         "ru": {
@@ -7909,5 +8297,5 @@
       }
     }
   },
-  "version": "1.0"
+  "version": "1.1"
 }

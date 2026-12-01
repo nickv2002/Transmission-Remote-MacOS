@@ -31,10 +31,13 @@ struct ServerConfig: Codable, Sendable, Equatable {
     /// Sign in through Cloudflare Access in the browser and send the app token
     /// (kept in the Keychain by `AccessSessions`) with requests to this server.
     var useCloudflareAccess: Bool
+    /// Ordered Mac-side rules for suggesting a remote destination on add.
+    var downloadFolderRules: [DownloadFolderRule]
 
     enum CodingKeys: String, CodingKey {
         case id, name, host, port, useHTTPS, rpcPath, username, password, pathMappings
         case downSpeedPresets, upSpeedPresets, headers, useCustomHeaders, useCloudflareAccess
+        case downloadFolderRules
     }
 
     init(id: UUID = UUID(), name: String, host: String, port: Int, useHTTPS: Bool, rpcPath: String,
@@ -44,7 +47,8 @@ struct ServerConfig: Codable, Sendable, Equatable {
          upSpeedPresets: [Int] = SpeedPresets.defaults,
          headers: [CustomHeader] = [],
          useCustomHeaders: Bool? = nil,
-         useCloudflareAccess: Bool = false) {
+         useCloudflareAccess: Bool = false,
+         downloadFolderRules: [DownloadFolderRule] = []) {
         self.id = id
         self.name = name
         self.host = host
@@ -60,6 +64,12 @@ struct ServerConfig: Codable, Sendable, Equatable {
         // Unspecified: on exactly when there are headers, as before the switch existed.
         self.useCustomHeaders = useCustomHeaders ?? !headers.isEmpty
         self.useCloudflareAccess = useCloudflareAccess
+        self.downloadFolderRules = downloadFolderRules
+    }
+
+    private struct StoredFolderRule: Decodable {
+        let value: DownloadFolderRule?
+        init(from decoder: Decoder) { value = try? DownloadFolderRule(from: decoder) }
     }
 
     init(from decoder: Decoder) throws {
@@ -84,6 +94,8 @@ struct ServerConfig: Codable, Sendable, Equatable {
         // Preferences from before the switch: headers that exist were being sent.
         useCustomHeaders = try c.decodeIfPresent(Bool.self, forKey: .useCustomHeaders) ?? !headers.isEmpty
         useCloudflareAccess = try c.decodeIfPresent(Bool.self, forKey: .useCloudflareAccess) ?? false
+        let rules = (try? c.decode([StoredFolderRule].self, forKey: .downloadFolderRules)) ?? []
+        downloadFolderRules = rules.compactMap(\.value)
     }
 
     /// The built-in default used when the config has no servers.

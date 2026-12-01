@@ -62,6 +62,13 @@ final class MainWindowController: NSWindowController {
     /// belong to — same model/view split as `peers`/`displayedPeers`.
     var trackers: [TrackerStatsInfo] = []
     var displayedTrackers: [TrackerStatsInfo] = []
+    var trackersSourceClient: TransmissionClient?
+    /// The client that supplied the current unfiltered torrent list.
+    var activeTorrentListClient: TransmissionClient? {
+        guard let client = refresh.activeClient, trackersSourceClient === client,
+              refresh.resolvedServer?.id == refresh.activeServerConfig.id else { return nil }
+        return client
+    }
     var trackersTorrentId: Int?
     /// In-flight trackers fetch, so a new selection can cancel a stale one.
     var trackersFetchTask: Task<Void, Never>?
@@ -96,6 +103,7 @@ final class MainWindowController: NSWindowController {
     var removeTorrentFileMethod: TorrentFileRemoval = .none
     /// Settings: show the Add options sheet, or add straight away (see `AppConfig`).
     var showAddOptions = true
+    var addDestinationPreferences = AddDestinationPreferences(defaults: TestIsolation.isActive ? nil : .standard)
     /// Files tab: folders above files while a column sort is active.
     var filesFoldersFirst = true
     /// Settings → General: show the Info tab's piece-map row (`+Pieces.swift`).
@@ -104,15 +112,14 @@ final class MainWindowController: NSWindowController {
     /// Settings: pick up a torrent link copied to the clipboard on activation.
     var addLinksFromClipboard = false
 
-    /// Adds waiting to be shown/performed, FIFO (see `MainWindowController+Add`).
-    var pendingAdds: [AddRequest] = []
+    /// Adds waiting to be shown or performed for their original server.
+    var pendingAdds: [(request: AddRequest, target: ServerConfig)] = []
     /// The Properties tab of the detail pane; follows the table selection.
     let propertiesPane = TorrentPropertiesPane()
-    /// True while an Add options sheet from the queue is on screen.
+    /// True while an add flow owns the file panel, options, RPC, or result sheet.
     var isPresentingQueuedAdd = false
-    /// Links recently queued, so the same magnet arriving twice in quick
-    /// succession (copied, then clicked) only opens one sheet.
-    var recentAddLinks: [(link: String, at: Date)] = []
+    /// Duplicate link arrivals for the same server only open one sheet.
+    var recentAddLinks: [(link: String, serverID: UUID, at: Date)] = []
     /// `NSPasteboard.general.changeCount` last inspected by the clipboard pickup.
     var lastPasteboardChangeCount = NSPasteboard.general.changeCount
 
@@ -721,6 +728,7 @@ final class MainWindowController: NSWindowController {
         // there.
         let detailResponder = window?.firstResponder
         let previousIds = displayed.map(\.id)
+        trackersSourceClient = refresh.activeClient
         torrents = incoming
         sortTorrents()
         sidebar.update(with: torrents)
