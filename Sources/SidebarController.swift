@@ -131,7 +131,7 @@ final class SidebarController: NSObject {
         let torrents = lastTorrents
 
         // Status group: every case, with counts.
-        let statusNode = Node(title: "Status", group: .status)
+        let statusNode = Node(title: String(localized: "Status"), group: .status)
         statusNode.children = StatusFilter.allCases.map { sf in
             Node(title: sf.displayName, symbol: sf.symbol, filter: .status(sf),
                  tint: sf.color, count: torrents.lazy.filter(sf.matches).count)
@@ -140,7 +140,7 @@ final class SidebarController: NSObject {
         // Trackers group: distinct hosts, sorted, with counts.
         var trackerCounts: [String: Int] = [:]
         for t in torrents { if let host = t.trackerHost { trackerCounts[host, default: 0] += 1 } }
-        let trackerNode = Node(title: "Trackers", group: .trackers)
+        let trackerNode = Node(title: String(localized: "Trackers"), group: .trackers)
         trackerNode.children = trackerCounts.keys.sorted().map { host in
             Node(title: host, symbol: "antenna.radiowaves.left.and.right",
                  filter: .tracker(host), count: trackerCounts[host] ?? 0)
@@ -150,7 +150,7 @@ final class SidebarController: NSObject {
         // so trailing-slash / doubled-separator variants collapse into one node.
         var folderCounts: [String: Int] = [:]
         for t in torrents { folderCounts[t.normalizedDownloadDir, default: 0] += 1 }
-        let folderNode = Node(title: "Folders", group: .folders)
+        let folderNode = Node(title: String(localized: "Folders"), group: .folders)
         let folderLabels = disambiguatedFolderLabels(Array(folderCounts.keys))
         // Sort by the *displayed* label (the disambiguating suffix), not the full
         // path, using a natural/localized order so "2024/9" precedes "2024/10".
@@ -370,12 +370,12 @@ extension SidebarController: NSMenuDelegate {
         guard row >= 0, let node = outlineView.item(atRow: row) as? Node,
               let group = node.group, let idx = groupOrder.firstIndex(of: group) else { return }
 
-        let up = NSMenuItem(title: "Move Up", action: #selector(moveGroupUp(_:)), keyEquivalent: "")
+        let up = NSMenuItem(title: String(localized: "Move Up"), action: #selector(moveGroupUp(_:)), keyEquivalent: "")
         up.target = self
         up.representedObject = group
         up.isEnabled = idx > 0
 
-        let down = NSMenuItem(title: "Move Down", action: #selector(moveGroupDown(_:)), keyEquivalent: "")
+        let down = NSMenuItem(title: String(localized: "Move Down"), action: #selector(moveGroupDown(_:)), keyEquivalent: "")
         down.target = self
         down.representedObject = group
         down.isEnabled = idx < groupOrder.count - 1

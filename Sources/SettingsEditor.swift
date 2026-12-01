@@ -154,7 +154,7 @@ struct SettingsEditor: Equatable {
     /// Append a new server with a unique "New Server" name; returns its index.
     @discardableResult
     mutating func addServer() -> Int {
-        let base = "New Server"
+        let base = String(localized: "New Server")
         var name = base
         var n = 2
         while working.servers.contains(where: { $0.name == name }) {

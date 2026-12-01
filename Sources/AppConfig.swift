@@ -31,10 +31,13 @@ struct ServerConfig: Codable, Sendable, Equatable {
     /// Sign in through Cloudflare Access in the browser and send the app token
     /// (kept in the Keychain by `AccessSessions`) with requests to this server.
     var useCloudflareAccess: Bool
+    /// Ordered Mac-side rules for suggesting a remote destination on add.
+    var downloadFolderRules: [DownloadFolderRule]
 
     enum CodingKeys: String, CodingKey {
         case id, name, host, port, useHTTPS, rpcPath, username, password, pathMappings
         case downSpeedPresets, upSpeedPresets, headers, useCustomHeaders, useCloudflareAccess
+        case downloadFolderRules
     }
 
     init(id: UUID = UUID(), name: String, host: String, port: Int, useHTTPS: Bool, rpcPath: String,
@@ -44,7 +47,8 @@ struct ServerConfig: Codable, Sendable, Equatable {
          upSpeedPresets: [Int] = SpeedPresets.defaults,
          headers: [CustomHeader] = [],
          useCustomHeaders: Bool? = nil,
-         useCloudflareAccess: Bool = false) {
+         useCloudflareAccess: Bool = false,
+         downloadFolderRules: [DownloadFolderRule] = []) {
         self.id = id
         self.name = name
         self.host = host
@@ -60,6 +64,12 @@ struct ServerConfig: Codable, Sendable, Equatable {
         // Unspecified: on exactly when there are headers, as before the switch existed.
         self.useCustomHeaders = useCustomHeaders ?? !headers.isEmpty
         self.useCloudflareAccess = useCloudflareAccess
+        self.downloadFolderRules = downloadFolderRules
+    }
+
+    private struct StoredFolderRule: Decodable {
+        let value: DownloadFolderRule?
+        init(from decoder: Decoder) { value = try? DownloadFolderRule(from: decoder) }
     }
 
     init(from decoder: Decoder) throws {
@@ -84,6 +94,8 @@ struct ServerConfig: Codable, Sendable, Equatable {
         // Preferences from before the switch: headers that exist were being sent.
         useCustomHeaders = try c.decodeIfPresent(Bool.self, forKey: .useCustomHeaders) ?? !headers.isEmpty
         useCloudflareAccess = try c.decodeIfPresent(Bool.self, forKey: .useCloudflareAccess) ?? false
+        let rules = (try? c.decode([StoredFolderRule].self, forKey: .downloadFolderRules)) ?? []
+        downloadFolderRules = rules.compactMap(\.value)
     }
 
     /// The built-in default used when the config has no servers.
@@ -109,7 +121,7 @@ enum ServerPort {
 
     /// The message to show for an unusable port, or nil when `text` is valid.
     static func validationMessage(for text: String) -> String? {
-        parse(text) == nil ? "Enter a port number from 1 to 65535." : nil
+        parse(text) == nil ? String(localized: "Enter a port number from 1 to 65535.") : nil
     }
 }
 
@@ -127,9 +139,9 @@ enum TorrentFileRemoval: String, Codable, Sendable, CaseIterable {
 
     var displayName: String {
         switch self {
-        case .none: return "Don't remove the .torrent file"
-        case .trash: return "Move the .torrent file to Trash"
-        case .delete: return "Delete the .torrent file permanently"
+        case .none: return String(localized: "Don't remove the .torrent file")
+        case .trash: return String(localized: "Move the .torrent file to Trash")
+        case .delete: return String(localized: "Delete the .torrent file permanently")
         }
     }
 }
@@ -142,8 +154,8 @@ enum TitleBarStyle: String, Codable, Sendable, CaseIterable {
 
     var displayName: String {
         switch self {
-        case .full: return "Full"
-        case .hidden: return "Hidden"
+        case .full: return String(localized: "Full")
+        case .hidden: return String(localized: "Hidden")
         }
     }
 }
@@ -352,8 +364,8 @@ enum ConfigError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .unreadable(let detail): return "Could not read the preferences file: \(detail)"
-        case .malformed(let detail): return "The preferences file is not valid: \(detail)"
+        case .unreadable(let detail): return String(localized: "Could not read the preferences file: \(detail)")
+        case .malformed(let detail): return String(localized: "The preferences file is not valid: \(detail)")
         }
     }
 }

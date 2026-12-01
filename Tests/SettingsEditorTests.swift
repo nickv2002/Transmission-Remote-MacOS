@@ -47,6 +47,26 @@ final class SettingsEditorTests: XCTestCase {
         XCTAssertFalse(e.isDirty)
     }
 
+    func testFolderRulesApplyInOrderToOnlyTheSelectedProfileAndRevert() throws {
+        var editor = SettingsEditor(sample())
+        var first = editor.servers[0]
+        var second = editor.servers[1]
+        let ordered = [DownloadFolderRule(kind: .filename, pattern: "Sample*", folder: "/Samples"),
+                       DownloadFolderRule(kind: .fileExtension, pattern: "mkv", folder: "/Movies")]
+        first.downloadFolderRules = ordered
+        second.downloadFolderRules = [DownloadFolderRule(kind: .fileExtension, pattern: "mp3", folder: "/Music")]
+        editor.updateServer(at: 0, to: first, normalizeName: true)
+        editor.updateServer(at: 1, to: second, normalizeName: true)
+
+        let applied = editor.applyServer(first.id)
+        XCTAssertEqual(applied.server(id: first.id)?.downloadFolderRules, ordered)
+        XCTAssertEqual(applied.server(id: second.id)?.downloadFolderRules, [])
+        XCTAssertTrue(editor.isServerDirty(second.id))
+        editor.revertServer(second.id)
+        XCTAssertEqual(try XCTUnwrap(editor.servers.first { $0.id == second.id }).downloadFolderRules, [])
+        XCTAssertFalse(editor.isDirty)
+    }
+
     func testResetRevertsToBaseline() {
         var e = SettingsEditor(sample())
         e.updateServer(at: 0, to: server("A", host: "x"), normalizeName: true)

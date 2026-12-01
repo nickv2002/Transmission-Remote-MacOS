@@ -16,11 +16,11 @@ extension MainWindowController {
 
         var title: String {
             switch self {
-            case .name: return "Tracker"
-            case .status: return "Status"
-            case .updateIn: return "Update In"
-            case .seeds: return "Seeds"
-            case .leechers: return "Leechers"
+            case .name: return String(localized: "Tracker")
+            case .status: return String(localized: "Status")
+            case .updateIn: return String(localized: "Update In")
+            case .seeds: return String(localized: "Seeds")
+            case .leechers: return String(localized: "Leechers")
             }
         }
 
@@ -46,7 +46,7 @@ extension MainWindowController {
         for column in TrackerColumn.allCases {
             let col = NSTableColumn(identifier: column.identifier)
             col.title = column.title
-            col.width = column.width
+            col.width = max(column.width, col.headerCell.cellSize.width + 12)
             col.sortDescriptorPrototype = NSSortDescriptor(key: column.rawValue, ascending: true)
             trackersTable.addTableColumn(col)
         }
@@ -162,7 +162,7 @@ extension MainWindowController {
     /// "Trackers (N)" while a torrent's trackers are loaded, plain "Trackers" otherwise.
     private func updateTrackersTabLabel() {
         guard let item = detailTabView.tabViewItems.first(where: { ($0.identifier as? String) == "trackers" }) else { return }
-        item.label = trackersTorrentId != nil && !trackers.isEmpty ? "Trackers (\(trackers.count))" : "Trackers"
+        item.label = trackersTorrentId != nil && !trackers.isEmpty ? String(localized: "Trackers (\(trackers.count))") : String(localized: "Trackers")
     }
 
     /// Re-derive `displayedTrackers` from `trackers` (the daemon's order, or the

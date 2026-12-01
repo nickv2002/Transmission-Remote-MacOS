@@ -61,7 +61,7 @@ final class LoopbackCallbackServer: AuthorizationCallbackReceiver {
                 case .failed(let error):
                     if started.withLock({ let was = $0; $0 = true; return !was }) {
                         continuation.resume(throwing: AccessError.authorization(
-                            "couldn’t listen for the browser on 127.0.0.1 (\(error.localizedDescription))"))
+                            String(localized: "couldn’t listen for the browser on 127.0.0.1 (\(error.localizedDescription))")))
                     }
                 default: break
                 }
@@ -138,15 +138,14 @@ final class LoopbackCallbackServer: AuthorizationCallbackReceiver {
     /// from the query is echoed into the page. `icon` is a PNG shown inline.
     static func page(for query: [String: String]?, icon: Data? = appIcon) -> String {
         let (title, message) = switch query {
-        case nil: ("Not found", "This address only answers Transmission Remote’s sign-in.")
+        case nil: (String(localized: "Not found"), String(localized: "This address only answers Transmission Remote’s sign-in."))
         case let q? where q["error"] != nil:
-            ("Sign-in didn’t complete", "Return to Transmission Remote to see why and try again.")
-        default: ("Signed in", "You’re signed in to Cloudflare Access. You can close this tab and "
-                  + "return to Transmission Remote.")
+            (String(localized: "Sign-in didn’t complete"), String(localized: "Return to Transmission Remote to see why and try again."))
+        default: (String(localized: "Signed in"), String(localized: "You’re signed in to Cloudflare Access. You can close this tab and return to Transmission Remote."))
         }
         let image = icon.map { "<img src=\"data:image/png;base64,\($0.base64EncodedString())\" alt=\"\">" } ?? ""
         return """
-            <!doctype html><html lang=en><meta charset=utf-8>
+            <!doctype html><html lang="\(Bundle.main.preferredLocalizations.first ?? "en")"><meta charset=utf-8>
             <meta name=viewport content="width=device-width,initial-scale=1">
             <meta name=color-scheme content="light dark"><title>\(title) · Transmission Remote</title>
             <style>

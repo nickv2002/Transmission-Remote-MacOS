@@ -25,7 +25,7 @@ final class PieceMapView: NSView {
         enabled && infoTabVisible && selectionCount == 1
     }
 
-    private let caption = NSTextField(labelWithString: "PIECES")
+    private let caption = NSTextField(labelWithString: String(localized: "PIECES"))
     private let percentLabel = NSTextField(labelWithString: "")
     private let bars = BarsView()
     /// Zero-height constraint, active while no single torrent is selected.
