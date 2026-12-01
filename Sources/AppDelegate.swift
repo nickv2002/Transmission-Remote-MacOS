@@ -26,6 +26,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// exists (cold launch by opening a `.torrent` or clicking a magnet link). Held here and flushed once
     /// `applicationDidFinishLaunching` has built the controller.
     private var pendingURLs: [URL] = []
+    var profileTransferPanels = ProfileTransferPanels.system
+    private var profileTransferInProgress = false
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         var isFirstRun = false
@@ -291,6 +293,102 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSWorkspace.shared.activateFileViewerSelecting([PreferencesStore.overrideStoreURL ?? PreferencesStore.storeURL])
     }
 
+    private var profileTransferWindow: NSWindow? {
+        guard !profileTransferInProgress, let window = NSApp.keyWindow ?? windowController?.window,
+              window.isVisible, window.sheetParent == nil, window.attachedSheet == nil else { return nil }
+        return window
+    }
+
+    @objc private func importServerProfiles(_ sender: Any?) {
+        guard let parent = profileTransferWindow else { return }
+        profileTransferInProgress = true
+        Task { [self] in
+            defer { profileTransferInProgress = false }
+            guard let url = await profileTransferPanels.open(parent) else { return }
+            do {
+                let document = try await Task.detached { try ProfileTransfer.read(from: url) }.value
+                guard parent.isVisible, parent.attachedSheet == nil else { return }
+                let preview = planImport(document)
+                let sheet = ProfileTransferPreviewSheet(preview: preview, legacy: document.format == .legacyINI)
+                guard await sheet.present(on: parent), parent.isVisible else { return }
+                let currentPlan = planImport(document)
+                guard currentPlan.rows == preview.rows else {
+                    await showProfileTransferError(String(localized: "Couldn’t import server profiles"),
+                                                   detail: String(localized: "Saved server profiles changed. Open Import Server Profiles again to review the updated list."),
+                                                   on: parent)
+                    return
+                }
+                guard !currentPlan.additions.isEmpty else { return }
+                var updated = config
+                updated.servers.append(contentsOf: currentPlan.additions)
+                // Imported profiles contain no secrets. Write the local file
+                // atomically without changing existing Keychain entries.
+                try PreferencesStore.save(updated, to: PreferencesStore.overrideStoreURL ?? PreferencesStore.storeURL)
+                config = updated
+                settingsController?.appendImportedProfiles(currentPlan.additions)
+                windowController?.applyConfig(updated)
+                rebuildServerMenu()
+            } catch {
+                await showProfileTransferError(String(localized: "Couldn’t import server profiles"), detail: error.localizedDescription, on: parent)
+            }
+        }
+    }
+
+    private func planImport(_ document: ProfileTransfer.Document) -> ProfileTransfer.Preview {
+        document.preview(against: config.servers, reservedNames: settingsController?.profileImportReservedNames ?? [])
+    }
+
+    @objc private func exportServerProfiles(_ sender: Any?) {
+        guard let parent = profileTransferWindow else { return }
+        profileTransferInProgress = true
+        Task { [self] in
+            defer { profileTransferInProgress = false }
+            guard let url = await profileTransferPanels.save(parent) else { return }
+            guard !Self.isProtectedProfileExportDestination(url) else {
+                await showProfileTransferError(String(localized: "Couldn’t export server profiles"),
+                                               detail: String(localized: "Choose a file that doesn’t replace Transmission Remote’s preferences or import history."),
+                                               on: parent)
+                return
+            }
+            let profiles = config.servers
+            do {
+                try await Task.detached {
+                    try ProfileTransfer.export(profiles).write(to: url, options: .atomic)
+                }.value
+            } catch {
+                await showProfileTransferError(String(localized: "Couldn’t export server profiles"), detail: error.localizedDescription, on: parent)
+            }
+        }
+    }
+
+    private static func isProtectedProfileExportDestination(_ url: URL) -> Bool {
+        let protected = [PreferencesStore.storeURL, PreferencesStore.overrideStoreURL, PreferencesStore.legacyConfigURL,
+                         WatchFolderProcessor.defaultReceiptURL,
+                         PreferencesStore.supportDirectory.appendingPathComponent("watch-folder-receipts.json")].compactMap { $0 }
+        let path = url.resolvingSymlinksInPath().standardizedFileURL.path
+        let attributes: Set<URLResourceKey> = [.fileResourceIdentifierKey]
+        let fileID = (try? url.resourceValues(forKeys: attributes))?.fileResourceIdentifier as? NSObject
+        return protected.contains { candidate in
+            if candidate.resolvingSymlinksInPath().standardizedFileURL.path == path { return true }
+            guard let fileID, let other = (try? candidate.resourceValues(forKeys: attributes))?.fileResourceIdentifier else {
+                return false
+            }
+            return fileID.isEqual(other)
+        }
+    }
+
+    private func showProfileTransferError(_ title: String, detail: String, on parent: NSWindow) async {
+        guard parent.isVisible, parent.attachedSheet == nil else { return }
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText = title
+        alert.informativeText = detail
+        alert.addButton(withTitle: String(localized: "OK"))
+        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+            alert.beginSheetModal(for: parent) { _ in continuation.resume() }
+        }
+    }
+
     @objc private func findInList(_ sender: Any?) {
         windowController?.focusSearch()
     }
@@ -391,6 +489,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let addLink = fileMenu.addItem(withTitle: String(localized: "Add Magnet or URL…"),
                                        action: #selector(addTorrentLink(_:)), keyEquivalent: "l")
         addLink.target = self
+        fileMenu.addItem(.separator())
+        fileMenu.addItem(withTitle: String(localized: "Import Server Profiles…"), action: #selector(importServerProfiles(_:)), keyEquivalent: "").target = self
+        fileMenu.addItem(withTitle: String(localized: "Export Server Profiles…"), action: #selector(exportServerProfiles(_:)), keyEquivalent: "").target = self
         fileMenu.addItem(.separator())
         // Standard Close (⌘W) — routes via the responder chain to the key window,
         // so it closes the Settings window (and any other) with a nil target.
@@ -686,6 +787,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
 extension AppDelegate: NSMenuItemValidation {
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
+        if item.action == #selector(importServerProfiles(_:)) || item.action == #selector(exportServerProfiles(_:)) {
+            return profileTransferWindow != nil
+        }
         switch item {
         case titleBarItem:
             // With the toolbar hidden the title bar is always shown, so the item

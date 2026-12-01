@@ -33,11 +33,14 @@ struct ServerConfig: Codable, Sendable, Equatable {
     var useCloudflareAccess: Bool
     /// Ordered Mac-side rules for suggesting a remote destination on add.
     var downloadFolderRules: [DownloadFolderRule]
+    /// The original name of an imported profile, kept only in local preferences.
+    var profileImportOriginName: String?
 
     enum CodingKeys: String, CodingKey {
         case id, name, host, port, useHTTPS, rpcPath, username, password, pathMappings
         case downSpeedPresets, upSpeedPresets, headers, useCustomHeaders, useCloudflareAccess
         case downloadFolderRules
+        case profileImportOriginName
     }
 
     init(id: UUID = UUID(), name: String, host: String, port: Int, useHTTPS: Bool, rpcPath: String,
@@ -48,7 +51,8 @@ struct ServerConfig: Codable, Sendable, Equatable {
          headers: [CustomHeader] = [],
          useCustomHeaders: Bool? = nil,
          useCloudflareAccess: Bool = false,
-         downloadFolderRules: [DownloadFolderRule] = []) {
+         downloadFolderRules: [DownloadFolderRule] = [],
+         profileImportOriginName: String? = nil) {
         self.id = id
         self.name = name
         self.host = host
@@ -65,6 +69,7 @@ struct ServerConfig: Codable, Sendable, Equatable {
         self.useCustomHeaders = useCustomHeaders ?? !headers.isEmpty
         self.useCloudflareAccess = useCloudflareAccess
         self.downloadFolderRules = downloadFolderRules
+        self.profileImportOriginName = profileImportOriginName
     }
 
     private struct StoredFolderRule: Decodable {
@@ -96,6 +101,7 @@ struct ServerConfig: Codable, Sendable, Equatable {
         useCloudflareAccess = try c.decodeIfPresent(Bool.self, forKey: .useCloudflareAccess) ?? false
         let rules = (try? c.decode([StoredFolderRule].self, forKey: .downloadFolderRules)) ?? []
         downloadFolderRules = rules.compactMap(\.value)
+        profileImportOriginName = try? c.decode(String.self, forKey: .profileImportOriginName)
     }
 
     /// The built-in default used when the config has no servers.

@@ -841,6 +841,16 @@
         }
       }
     },
+    "Already saved. This profile will be skipped.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Профиль уже сохранён и будет пропущен."
+          }
+        }
+      }
+    },
     "Alternative download (kB/s)": {
       "localizations": {
         "ru": {
@@ -1269,6 +1279,16 @@
         }
       }
     },
+    "Check the server names and connection addresses in Settings before exporting.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Перед экспортом проверьте имена и адреса серверов в настройках."
+          }
+        }
+      }
+    },
     "Checking": {
       "localizations": {
         "ru": {
@@ -1319,12 +1339,42 @@
         }
       }
     },
+    "Choose a Transmission Remote profiles file or a transgui.ini file.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выберите файл профилей Transmission Remote или файл transgui.ini."
+          }
+        }
+      }
+    },
+    "Choose a file that doesn’t replace Transmission Remote’s preferences or import history.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выберите файл, который не заменит настройки или историю импорта Transmission Remote."
+          }
+        }
+      }
+    },
     "Choose a folder on this Mac.": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Выберите папку на этом Mac."
+          }
+        }
+      }
+    },
+    "Choose a profile file no larger than 4 MB.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выберите файл профилей размером до 4 МБ."
           }
         }
       }
@@ -1875,6 +1925,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "Не удалось получить доступ к Связке ключей: %@"
+          }
+        }
+      }
+    },
+    "Couldn’t export server profiles": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось экспортировать профили серверов"
+          }
+        }
+      }
+    },
+    "Couldn’t import server profiles": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось импортировать профили серверов"
+          }
+        }
+      }
+    },
+    "Couldn’t import this profile.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось импортировать этот профиль."
           }
         }
       }
@@ -2783,6 +2863,16 @@
         }
       }
     },
+    "Enter any required credentials and sign in again if needed after importing.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "После импорта введите данные для подключения и при необходимости войдите снова."
+          }
+        }
+      }
+    },
     "Enter one extension, such as mkv.": {
       "localizations": {
         "ru": {
@@ -2849,6 +2939,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Исключать простаивающие торренты из лимитов очереди"
+          }
+        }
+      }
+    },
+    "Export": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Экспортировать"
+          }
+        }
+      }
+    },
+    "Export Server Profiles…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Экспортировать профили серверов…"
           }
         }
       }
@@ -3395,6 +3505,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "Если пропустить применение, изменения будут потеряны."
+          }
+        }
+      }
+    },
+    "Import": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Импортировать"
+          }
+        }
+      }
+    },
+    "Import Server Profiles": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Импорт профилей серверов"
+          }
+        }
+      }
+    },
+    "Import Server Profiles…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Импортировать профили серверов…"
           }
         }
       }
@@ -4013,6 +4153,16 @@
         }
       }
     },
+    "No new server profiles to import.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Новых профилей для импорта нет."
+          }
+        }
+      }
+    },
     "No pieces yet": {
       "localizations": {
         "ru": {
@@ -4169,6 +4319,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Сервер не активен"
+          }
+        }
+      }
+    },
+    "Notes": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Примечания"
           }
         }
       }
@@ -5143,6 +5303,16 @@
         }
       }
     },
+    "Saved server profiles changed. Open Import Server Profiles again to review the updated list.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сохранённые профили изменились. Снова откройте импорт профилей, чтобы проверить актуальный список."
+          }
+        }
+      }
+    },
     "Saving and verifying group…": {
       "localizations": {
         "ru": {
@@ -5339,6 +5509,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Профиль сервера — %@"
+          }
+        }
+      }
+    },
+    "Server Profiles": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Профили серверов"
           }
         }
       }
@@ -6125,6 +6305,26 @@
         }
       }
     },
+    "The file contains no connection profiles.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Файл не содержит профилей подключения."
+          }
+        }
+      }
+    },
+    "The file could not be read. Check access to the file and try again.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось прочитать файл. Проверьте разрешения на доступ к файлу и повторите попытку."
+          }
+        }
+      }
+    },
     "The group assignment could not be verified. Reopen the selector to inspect the current assignments.": {
       "localizations": {
         "ru": {
@@ -6161,6 +6361,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Файл настроек недействителен: %@"
+          }
+        }
+      }
+    },
+    "The profile file is damaged. Export a new copy and try again.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Файл профилей повреждён. Экспортируйте новую копию и повторите попытку."
           }
         }
       }
@@ -6489,6 +6699,16 @@
         }
       }
     },
+    "This profile file uses version %lld. Update Transmission Remote or export the profiles again in a supported format.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Этот файл профилей использует версию %lld. Обновите Transmission Remote или экспортируйте профили в поддерживаемом формате."
+          }
+        }
+      }
+    },
     "This removes the torrent from Transmission. Choose “Remove + Data” to also delete the downloaded files from the server — this cannot be undone.": {
       "localizations": {
         "ru": {
@@ -6705,6 +6925,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Transmission %@"
+          }
+        }
+      }
+    },
+    "Transmission Remote GUI settings (.ini)\n%@": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Настройки Transmission Remote GUI (.ini)\n%@"
+          }
+        }
+      }
+    },
+    "Transmission Remote Profiles.json": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Профили Transmission Remote.json"
           }
         }
       }
@@ -7287,6 +7527,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Торрент будет добавлен после подключения к «%@»…"
+          }
+        }
+      }
+    },
+    "Will import as “%@”": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Будет добавлен как «%@»"
           }
         }
       }

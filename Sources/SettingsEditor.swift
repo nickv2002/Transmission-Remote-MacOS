@@ -19,6 +19,7 @@ struct SettingsEditor: Equatable {
     /// The saved version of each server removed in this window, kept so Undo
     /// (`restoreServer`) can put the baseline back exactly as it was.
     private var removedBaselines: [UUID: ServerConfig] = [:]
+    private var removedWorkingNames: [UUID: String] = [:]
     /// The last name each server was normalized to, for rows not yet saved. Used
     /// as the revert target when a rename clashes (live edits overwrite the working name).
     private var lastNormalizedNames: [UUID: String] = [:]
@@ -80,6 +81,20 @@ struct SettingsEditor: Equatable {
 
     /// The config as saved, for persistence (General settings + applied servers).
     var savedConfig: AppConfig { Self.normalize(savedBaseline) }
+
+    /// Keep live drafts and names that Undo can restore out of the import's way.
+    var profileImportReservedNames: [String] {
+        let draftIDs = working.servers.map(\.id) + removedWorkingNames.keys
+        let undoNames = removedBaselines.values.map(\.name) + removedWorkingNames.values
+        let names = working.servers.map(\.name) + undoNames + draftIDs.compactMap { committedName(of: $0) }
+        return names + names.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+    }
+
+    /// Adds profiles already committed by the app, preserving the working copy.
+    mutating func appendImportedProfiles(_ profiles: [ServerConfig]) {
+        working.servers.append(contentsOf: profiles)
+        savedBaseline.servers.append(contentsOf: profiles)
+    }
 
     /// Commit one server: its working copy joins the baseline (in list order),
     /// while every other server keeps its saved version. A rename of the default
@@ -168,6 +183,7 @@ struct SettingsEditor: Equatable {
     mutating func removeServer(at index: Int) -> ServerConfig? {
         guard canRemoveServer(at: index) else { return nil }
         let removed = working.servers.remove(at: index)
+        removedWorkingNames[removed.id] = removed.name
         if working.currentServer == removed.name {
             working.currentServer = working.servers.first?.name
         }
@@ -188,6 +204,7 @@ struct SettingsEditor: Equatable {
     mutating func restoreServer(_ server: ServerConfig, at index: Int, saved: Bool, wasDefault: Bool) {
         guard working.server(id: server.id) == nil else { return }
         let baseline = removedBaselines.removeValue(forKey: server.id)
+        removedWorkingNames.removeValue(forKey: server.id)
         working.servers.insert(server, at: min(max(0, index), working.servers.count))
         if saved, let baseline {
             savedBaseline.servers.append(baseline)

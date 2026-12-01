@@ -456,6 +456,20 @@ final class SettingsWindowController: NSWindowController {
         reset(to: config)
     }
 
+    var profileImportReservedNames: [String] { editor.profileImportReservedNames }
+
+    func appendImportedProfiles(_ profiles: [ServerConfig]) {
+        editor.appendImportedProfiles(profiles)
+        // The existing rows keep their indices and the connection fields stay
+        // as typed. Routing through select() would reload that draft's form.
+        let selectedRows = sidebar.selectedRowIndexes
+        isSelectingProgrammatically = true
+        sidebar.reloadData()
+        sidebar.selectRowIndexes(selectedRows, byExtendingSelection: false)
+        isSelectingProgrammatically = false
+        updateFooter()
+    }
+
     /// Keep the editor in step with a toolbar layout changed in the View menu,
     /// without touching pending server edits.
     func showToolbarLayout(_ layout: ToolbarLayout) {
