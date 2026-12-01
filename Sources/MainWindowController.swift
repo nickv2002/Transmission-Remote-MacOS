@@ -171,14 +171,14 @@ final class MainWindowController: NSWindowController {
     /// Reflect the active match mode in the search field's placeholder text.
     func updateSearchPlaceholder() {
         searchField?.placeholderString = searchMode == .fuzzy
-            ? "Fuzzy filter by name"
-            : "Exact filter by name"
+            ? String(localized: "Fuzzy filter by name")
+            : String(localized: "Exact filter by name")
     }
 
     /// The placeholder string for the current search mode (used when the search
     /// toolbar item is first created).
     var searchPlaceholder: String {
-        searchMode == .fuzzy ? "Fuzzy filter by name" : "Exact filter by name"
+        searchMode == .fuzzy ? String(localized: "Fuzzy filter by name") : String(localized: "Exact filter by name")
     }
 
     /// The active search/filter text (e.g. for AppleScript's `search text`).
@@ -223,23 +223,23 @@ final class MainWindowController: NSWindowController {
         var title: String {
             switch self {
             case .queue: return "#"
-            case .name: return "Name"
-            case .size: return "Size"
-            case .status: return "Status"
-            case .progress: return "Progress"
-            case .down: return "↓ Speed"
-            case .up: return "↑ Speed"
-            case .eta: return "ETA"
-            case .ratio: return "Ratio"
-            case .uploaded: return "Uploaded"
-            case .ratioLimit: return "Ratio Limit"
-            case .added: return "Added"
-            case .completed: return "Completed"
-            case .tracker: return "Tracker"
-            case .error: return "Error"
-            case .seeds: return "Seeds"
-            case .peers: return "Peers"
-            case .priority: return "Priority"
+            case .name: return String(localized: "Name")
+            case .size: return String(localized: "Size")
+            case .status: return String(localized: "Status")
+            case .progress: return String(localized: "Progress")
+            case .down: return String(localized: "↓ Speed")
+            case .up: return String(localized: "↑ Speed")
+            case .eta: return String(localized: "ETA")
+            case .ratio: return String(localized: "Ratio")
+            case .uploaded: return String(localized: "Uploaded")
+            case .ratioLimit: return String(localized: "Ratio Limit")
+            case .added: return String(localized: "Added")
+            case .completed: return String(localized: "Completed")
+            case .tracker: return String(localized: "Tracker")
+            case .error: return String(localized: "Error")
+            case .seeds: return String(localized: "Seeds")
+            case .peers: return String(localized: "Peers")
+            case .priority: return String(localized: "Priority")
             }
         }
 
@@ -417,7 +417,7 @@ final class MainWindowController: NSWindowController {
         scroll.autohidesScrollers = true
 
         // Detail pane.
-        infoGrid.onCopy = { [weak self] value in self?.showToast("Copied: \(value)") }
+        infoGrid.onCopy = { [weak self] value in self?.showToast(String(localized: "Copied: \(value)")) }
         infoGrid.update(with: [])
         let detailScroll = NSScrollView()
         // Flipped so a short Info page sits at the TOP of a tall pane — a plain
@@ -458,22 +458,22 @@ final class MainWindowController: NSWindowController {
         let trackersScroll = buildTrackersTable()
         let peersScroll = buildPeersTable()
         let infoTab = NSTabViewItem(identifier: "info")
-        infoTab.label = "Info"
+        infoTab.label = String(localized: "Info")
         infoTab.view = detailScroll
         let filesTab = NSTabViewItem(identifier: "files")
-        filesTab.label = "Files"
+        filesTab.label = String(localized: "Files")
         filesTab.view = filesScroll
         let trackersTab = NSTabViewItem(identifier: "trackers")
-        trackersTab.label = "Trackers"
+        trackersTab.label = String(localized: "Trackers")
         trackersTab.view = trackersScroll
         let peersTab = NSTabViewItem(identifier: "peers")
-        peersTab.label = "Peers"
+        peersTab.label = String(localized: "Peers")
         peersTab.view = peersScroll
         detailTabView.addTabViewItem(infoTab)
         detailTabView.addTabViewItem(filesTab)
         detailTabView.addTabViewItem(trackersTab)
         let propertiesTab = NSTabViewItem(identifier: "properties")
-        propertiesTab.label = "Properties"
+        propertiesTab.label = String(localized: "Properties")
         propertiesTab.view = propertiesPane.view
         detailTabView.addTabViewItem(peersTab)
         detailTabView.addTabViewItem(propertiesTab)
@@ -517,14 +517,14 @@ final class MainWindowController: NSWindowController {
         // Status bar.
         statusLabel.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
         statusLabel.textColor = .secondaryLabelColor
-        statusLabel.stringValue = "Connecting…"
+        statusLabel.stringValue = String(localized: "Connecting…")
 
         // Fetch indicator (spinner) + idle dot, occupying the same far-left slot.
         fetchSpinner.style = .spinning
         fetchSpinner.controlSize = .small
         fetchSpinner.isDisplayedWhenStopped = false
         fetchSpinner.translatesAutoresizingMaskIntoConstraints = false
-        idleDot.image = NSImage(systemSymbolName: "circle.fill", accessibilityDescription: "Idle")
+        idleDot.image = NSImage(systemSymbolName: "circle.fill", accessibilityDescription: String(localized: "Idle"))
         idleDot.contentTintColor = .systemGray
         idleDot.symbolConfiguration = .init(pointSize: 8, weight: .regular)
         idleDot.translatesAutoresizingMaskIntoConstraints = false
@@ -596,7 +596,7 @@ final class MainWindowController: NSWindowController {
         for column in Column.allCases {
             let col = NSTableColumn(identifier: column.identifier)
             col.title = column.title
-            col.width = column.width
+            col.width = max(column.width, col.headerCell.cellSize.width + 12)
             col.minWidth = 36
             col.isHidden = column.hiddenByDefault
             col.sortDescriptorPrototype = NSSortDescriptor(key: column.rawValue, ascending: true)
@@ -635,7 +635,7 @@ final class MainWindowController: NSWindowController {
             item.target = self
         }
         menu.addItem(.separator())
-        let fit = menu.addItem(withTitle: "Auto-Size Columns", action: #selector(autoSizeColumns(_:)), keyEquivalent: "")
+        let fit = menu.addItem(withTitle: String(localized: "Auto-Size Columns"), action: #selector(autoSizeColumns(_:)), keyEquivalent: "")
         fit.target = self
         return menu
     }
@@ -833,9 +833,9 @@ final class MainWindowController: NSWindowController {
         idleDot.contentTintColor = connectionDotColor(for: state)
         let connection: String
         switch state {
-        case .idle: connection = "Connecting…"
-        case .connecting: connection = "Connecting…"
-        case .connected(let version): connection = "Connected — Transmission \(version)"
+        case .idle: connection = String(localized: "Connecting…")
+        case .connecting: connection = String(localized: "Connecting…")
+        case .connected(let version): connection = String(localized: "Connected — Transmission \(version)")
         case .failed(let message): connection = "⚠︎ \(message)"
         }
 
@@ -847,15 +847,16 @@ final class MainWindowController: NSWindowController {
         // cap is always visible, as in the legacy status bar.
         let downLimit = SpeedMenuModel.statusSuffix(session: refresh.session, direction: .down)
         let upLimit = SpeedMenuModel.statusSuffix(session: refresh.session, direction: .up)
+        let zeroSpeed = String(localized: "0 KB/s")
         let rates = [
-            down.isEmpty && downLimit.isEmpty ? nil : "↓ \(down.isEmpty ? "0 KB/s" : down)\(downLimit)",
-            up.isEmpty && upLimit.isEmpty ? nil : "↑ \(up.isEmpty ? "0 KB/s" : up)\(upLimit)",
+            down.isEmpty && downLimit.isEmpty ? nil : "↓ \(down.isEmpty ? zeroSpeed : down)\(downLimit)",
+            up.isEmpty && upLimit.isEmpty ? nil : "↑ \(up.isEmpty ? zeroSpeed : up)\(upLimit)",
         ].compactMap { $0 }.joined(separator: "   ")
         rateSparkline.update(refresh.rateHistory)
 
         let count = displayed.count == torrents.count
-            ? "\(torrents.count) torrents"
-            : "\(displayed.count) of \(torrents.count) torrents"
+            ? String(localized: "\(torrents.count) torrents")
+            : String(localized: "\(displayed.count) of \(torrents.count) torrents")
 
         // Aggregate counts per status group (only non-zero groups shown).
         var downloading = 0, seeding = 0, stopped = 0, checking = 0, errored = 0
@@ -870,18 +871,18 @@ final class MainWindowController: NSWindowController {
             }
         }
         let breakdown = [
-            downloading > 0 ? "DL \(downloading)" : nil,
-            seeding > 0 ? "Seed \(seeding)" : nil,
-            checking > 0 ? "Check \(checking)" : nil,
-            stopped > 0 ? "Stopped \(stopped)" : nil,
-            errored > 0 ? "Err \(errored)" : nil,
+            downloading > 0 ? String(localized: "DL \(downloading)") : nil,
+            seeding > 0 ? String(localized: "Seed \(seeding)") : nil,
+            checking > 0 ? String(localized: "Check \(checking)") : nil,
+            stopped > 0 ? String(localized: "Stopped \(stopped)") : nil,
+            errored > 0 ? String(localized: "Err \(errored)") : nil,
         ].compactMap { $0 }.joined(separator: " · ")
 
         var parts = [count]
         if !breakdown.isEmpty { parts.append(breakdown) }
         if !rates.isEmpty { parts.append(rates) }
         if let free = refresh.freeSpace, free >= 0 {
-            var text = "Free: \(Formatters.size(free))"
+            var text = String(localized: "Free: \(Formatters.size(free))")
             if let dir = refresh.freeSpacePath, dir != refresh.defaultDownloadDir {
                 text += " (\((dir as NSString).lastPathComponent))"
             }
@@ -1078,7 +1079,7 @@ final class MainWindowController: NSWindowController {
         case .queue: return "\(t.queuePosition + 1)"
         case .name: return t.name
         case .size: return Formatters.size(t.totalSize)
-        case .status: return t.statusDisplayName
+        case .status: return t.localizedStatusName
         case .progress: return ""
         case .down: return Formatters.speed(t.rateDownload)
         case .up: return Formatters.speed(t.rateUpload)
@@ -1092,7 +1093,7 @@ final class MainWindowController: NSWindowController {
         case .error: return t.errorString.components(separatedBy: .newlines).joined(separator: " ")
         case .seeds: return Formatters.peerCount(connected: t.seedsConnected, total: t.seedsTotal)
         case .peers: return Formatters.peerCount(connected: t.peersConnectedForUpload, total: t.leechersTotal)
-        case .priority: return t.bandwidthPriority.displayName
+        case .priority: return t.bandwidthPriority.localizedName
         }
     }
 
@@ -1118,12 +1119,12 @@ final class MainWindowController: NSWindowController {
 
     // MARK: - Errors
 
-    func showError(_ error: Error, title: String = "Operation failed") {
+    func showError(_ error: Error, title: String = String(localized: "Operation failed")) {
         let alert = NSAlert()
         alert.alertStyle = .warning
         alert.messageText = title
         alert.informativeText = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
-        alert.addButton(withTitle: "OK")
+        alert.addButton(withTitle: String(localized: "OK"))
         if let window { alert.beginSheetModal(for: window) }
     }
 
@@ -1335,7 +1336,7 @@ extension MainWindowController: NSTableViewDataSource, NSTableViewDelegate {
     private func unresolvedDragMessage(_ tableView: NSTableView, row: Int) -> String? {
         if let url = resolvedURL(tableView, row: row) {
             guard PathPermissions.blocksCrossProcessDrag(atPath: url.path) else { return nil }
-            return "Can't drag out — restrictive permissions on \(url.path): try Reveal in Finder instead"
+            return String(localized: "Can't drag out — restrictive permissions on \(url.path): try Reveal in Finder instead")
         }
         guard displayed.indices.contains(row) else { return nil }
         return unavailableToastMessage(forRemotePath: remotePath(for: displayed[row]))
@@ -1539,11 +1540,11 @@ extension MainWindowController {
         case .available:
             return "" // callers only invoke this for a non-resolving path
         case .notFound(let local):
-            return "Not available locally: \(local)"
+            return String(localized: "Not available locally: \(local)")
         case .notMounted(let shareURL):
-            return "Share not currently mounted: \(shareURL)"
+            return String(localized: "Share not currently mounted: \(shareURL)")
         case .unmapped:
-            return "Not available locally: \(remotePath)"
+            return String(localized: "Not available locally: \(remotePath)")
         }
     }
 }

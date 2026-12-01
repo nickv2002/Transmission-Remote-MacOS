@@ -103,7 +103,7 @@ final class FileNode {
     /// unwanted. A folder shows the one priority its wanted files share, "Skip"
     /// when nothing beneath it is wanted, and "—" when they differ.
     var priorityDisplay: String {
-        if let file { return file.wanted ? file.priority.displayName : "Skip" }
+        if let file { return file.wanted ? file.priority.displayName : String(localized: "Skip") }
         var sawUnwanted = false
         var raws = Set<Int>()
         forEachLeaf { leaf in
@@ -112,7 +112,7 @@ final class FileNode {
         if raws.count == 1, let raw = raws.first {
             return (FilePriority(rawValue: raw) ?? .normal).displayName
         }
-        return raws.isEmpty && sawUnwanted ? "Skip" : "—"
+        return raws.isEmpty && sawUnwanted ? String(localized: "Skip") : "—"
     }
 
     /// Where the node sits in a priority sort: a leaf keeps the flat list's old
