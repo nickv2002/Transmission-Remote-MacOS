@@ -44,6 +44,11 @@ final class FormattersTests: XCTestCase {
         XCTAssertEqual(Formatters.eta(90_000), "1d 1h")
     }
 
+    func testDurationUsesTimeForZero() {
+        XCTAssertEqual(Formatters.duration(0), "0s")
+        XCTAssertEqual(Formatters.duration(90_000), "1d 1h")
+    }
+
     func testDatesEmptyForNonPositiveEpoch() {
         XCTAssertEqual(Formatters.compactDate(0), "—")
         XCTAssertEqual(Formatters.compactDateTime(0), "—")
@@ -57,6 +62,34 @@ final class FormattersTests: XCTestCase {
         XCTAssertNotEqual(Formatters.date(epoch), "—")
         // compactDateTime joins date + time with a plain space (no locale comma).
         XCTAssertFalse(Formatters.compactDateTime(epoch).contains(","))
+    }
+
+    func testRelativeDatesUseNumericUnitsInEnglishAndRussian() {
+        let reference = Date(timeIntervalSince1970: 1_700_000_000)
+        let twoHoursEarlier = reference.timeIntervalSince1970 - 7_200
+        let english = Formatters.relativeDateFormatter(locale: Locale(identifier: "en_US"))
+        let russian = Formatters.relativeDateFormatter(locale: Locale(identifier: "ru_RU"))
+        XCTAssertEqual(Formatters.relativeDate(twoHoursEarlier, relativeTo: reference, formatter: english), "2 hours ago")
+        XCTAssertEqual(Formatters.relativeDate(twoHoursEarlier, relativeTo: reference, formatter: russian), "2 часа назад")
+        let later = reference.addingTimeInterval(3_600)
+        XCTAssertEqual(Formatters.relativeDate(twoHoursEarlier, relativeTo: later, formatter: english), "3 hours ago")
+    }
+
+    func testRelativeDatesShowDashForMissingOrNonFiniteEpoch() {
+        let formatter = Formatters.relativeDateFormatter()
+        let reference = Date(timeIntervalSince1970: 1_700_000_000)
+        for epoch: Double in [0, -1, .nan, .infinity] {
+            XCTAssertEqual(Formatters.relativeDate(epoch, relativeTo: reference, formatter: formatter), "—")
+        }
+    }
+
+    func testRelativeDatesUseRussianMinuteForms() {
+        let reference = Date(timeIntervalSince1970: 1_700_000_000)
+        let russian = Formatters.relativeDateFormatter(locale: Locale(identifier: "ru_RU"))
+        for (minutes, expected) in [(1, "1 минуту назад"), (2, "2 минуты назад"), (5, "5 минут назад")] {
+            let epoch = reference.timeIntervalSince1970 - Double(minutes * 60)
+            XCTAssertEqual(Formatters.relativeDate(epoch, relativeTo: reference, formatter: russian), expected)
+        }
     }
 
     func testPeerCountWithKnownTotal() {

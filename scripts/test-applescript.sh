@@ -9,6 +9,7 @@
 # clipboard-magnet pickup are all triggered by didBecomeActiveNotification/UI
 # flows that the scripted `add` command bypasses entirely. Those remain
 # covered only by the manual verification recipes in CLAUDE.md, not here.
+# Removing downloaded files requires interactive confirmation in the app.
 set -uo pipefail
 
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -168,9 +169,22 @@ lerr="$(run_on_target "  set location to \"/downloads\"")"
 
 run_on_target "  stop" >/dev/null
 sleep 1
-run_on_target "  remove deleting data true" >/dev/null
-remaining="$(osascript -e "tell application id \"$BUNDLE_ID\" to count of (torrents whose id is \"$torrent_id\")" 2>/dev/null)"
-assert_eq "remove deleting data" "0" "$remaining"
+payload="$FIXTURE_DIR/.data/downloads/fixture-renamed"
+if [ ! -f "$payload" ]; then payload="$FIXTURE_DIR/.data/downloads/fixture-delete-me.bin"; fi
+run_on_target "  remove" >/dev/null
+remaining=""
+for _ in $(seq 1 10); do
+    remaining="$(osascript -e "tell application id \"$BUNDLE_ID\" to count of (torrents whose id is \"$torrent_id\")" 2>/dev/null)"
+    [ "$remaining" = "0" ] && break
+    sleep 1
+done
+assert_eq "remove torrent" "0" "$remaining"
+if [ -f "$payload" ]; then
+    echo "ok: remove keeps downloaded files"
+else
+    echo "FAIL: remove should keep downloaded files" >&2
+    fail=1
+fi
 
 if [ "$fail" -ne 0 ]; then
     echo "One or more AppleScript assertions failed." >&2

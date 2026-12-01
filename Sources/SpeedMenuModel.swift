@@ -28,7 +28,7 @@ struct SpeedMenuGroup: Equatable, Sendable {
 /// Foundation-only description of the speed-limit menu, shared by the toolbar
 /// pull-down and the Server menu so they never disagree. AppKit just renders it.
 enum SpeedMenuModel {
-    static let unlimitedTitle = "Unlimited"
+    static let unlimitedTitle = String(localized: "Unlimited")
 
     static func groups(session: SessionInfo, server: ServerConfig) -> [SpeedMenuGroup] {
         let normal = session.normalLimits
@@ -61,15 +61,15 @@ enum SpeedMenuModel {
 
         let turtleValues = [turtle.down, turtle.up].map { $0.map { SpeedPresets.label(kbps: $0) } ?? "—" }
         let toggle = SpeedMenuEntry(
-            title: "Turtle Mode (↓ \(turtleValues[0])  ↑ \(turtleValues[1]))",
+            title: String(localized: "Turtle Mode (↓ \(turtleValues[0])  ↑ \(turtleValues[1]))"),
             action: .setTurtleEnabled(!isTurtle), checked: isTurtle)
 
         return [
-            regular(.down, title: "Download Limit", presets: server.downSpeedPresets),
-            regular(.up, title: "Upload Limit", presets: server.upSpeedPresets),
+            regular(.down, title: String(localized: "Download Limit"), presets: server.downSpeedPresets),
+            regular(.up, title: String(localized: "Upload Limit"), presets: server.upSpeedPresets),
             SpeedMenuGroup(title: toggle.title, entries: [toggle], inline: true),
-            turtleGroup(.down, title: "Turtle Download Limit", presets: server.downSpeedPresets),
-            turtleGroup(.up, title: "Turtle Upload Limit", presets: server.upSpeedPresets),
+            turtleGroup(.down, title: String(localized: "Turtle Download Limit"), presets: server.downSpeedPresets),
+            turtleGroup(.up, title: String(localized: "Turtle Upload Limit"), presets: server.upSpeedPresets),
         ]
     }
 

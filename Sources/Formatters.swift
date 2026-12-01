@@ -16,7 +16,8 @@ enum Formatters {
     /// A transfer rate; blank when zero so idle rows stay quiet.
     static func speed(_ bytesPerSec: Int64) -> String {
         guard bytesPerSec > 0 else { return "" }
-        return byteFormatter().string(fromByteCount: bytesPerSec) + "/s"
+        let size = byteFormatter().string(fromByteCount: bytesPerSec)
+        return String(localized: "\(size)/s")
     }
 
     static func percent(_ fraction: Double, precise: Bool = false) -> String {
@@ -40,17 +41,20 @@ enum Formatters {
         switch seconds {
         case ..<(-1): return ""
         case -1: return "∞"
-        default:
-            if seconds == 0 { return "Done" }
-            let d = seconds / 86400
-            let h = (seconds % 86400) / 3600
-            let m = (seconds % 3600) / 60
-            let s = seconds % 60
-            if d > 0 { return "\(d)d \(h)h" }
-            if h > 0 { return "\(h)h \(m)m" }
-            if m > 0 { return "\(m)m \(s)s" }
-            return "\(s)s"
+        case 0: return String(localized: "Done")
+        default: return duration(seconds)
         }
+    }
+
+    static func duration(_ seconds: Int) -> String {
+        let d = seconds / 86400
+        let h = (seconds % 86400) / 3600
+        let m = (seconds % 3600) / 60
+        let s = seconds % 60
+        if d > 0 { return String(localized: "\(d)d \(h)h") }
+        if h > 0 { return String(localized: "\(h)h \(m)m") }
+        if m > 0 { return String(localized: "\(m)m \(s)s") }
+        return String(localized: "\(s)s")
     }
 
     /// Compact, region-aware numeric date (e.g. `6/13/26`). Used for the Added
@@ -79,6 +83,18 @@ enum Formatters {
         guard epoch > 0 else { return "—" }
         let d = Date(timeIntervalSince1970: epoch)
         return DateFormatter.localizedString(from: d, dateStyle: .medium, timeStyle: .short)
+    }
+
+    static func relativeDateFormatter(locale: Locale? = nil) -> RelativeDateTimeFormatter {
+        let formatter = RelativeDateTimeFormatter()
+        if let locale { formatter.locale = locale }
+        formatter.dateTimeStyle = .numeric
+        return formatter
+    }
+
+    static func relativeDate(_ epoch: Double, relativeTo reference: Date, formatter: RelativeDateTimeFormatter) -> String {
+        guard epoch > 0, epoch.isFinite else { return "—" }
+        return formatter.localizedString(for: Date(timeIntervalSince1970: epoch), relativeTo: reference)
     }
 
     /// Full date + time, used in the detail pane.

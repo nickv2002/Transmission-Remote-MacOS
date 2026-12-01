@@ -24,21 +24,42 @@ final class MainWindowController: NSWindowController {
     /// The toast currently on screen, if any, so a new toast can replace it at once.
     private weak var activeToast: ToastView?
 
-    /// Detail-pane tabs (Info / Files / Trackers / Peers), the per-file tree
+    /// Detail-pane tabs (Info / Files / Trackers / Peers / Properties), the per-file tree
     /// (NSOutlineView), and the trackers and peers tables (NSTableView).
     let detailTabView = NSTabView()
+    private let detailTabPicker = NSSegmentedControl()
+    private let detailSplit = NSSplitView()
+    private let detailPane = NSBox()
+    private static let minimumDetailHeight: CGFloat = 96
+    private static let minimumTorrentListHeight: CGFloat = 64
+    var isDetailPaneVisible: Bool {
+        !detailTabView.isHiddenOrHasHiddenAncestor && !detailSplit.isSubviewCollapsed(detailPane)
+    }
     let filesOutline = FilesOutlineView()
     let trackersTable = NSTableView()
+    let addTrackerButton = NSButton()
+    let editTrackerButton = NSButton()
+    let removeTrackerButton = NSButton()
+    let trackerActionStatus = NSTextField(labelWithString: "")
     let peersTable = NSTableView()
 
     /// Source-list sidebar of status / tracker / folder filter groups.
     let sidebar = SidebarController()
     /// The active sidebar filter applied before the search filter.
     private var activeFilter: SidebarFilter = .all
+    private let searchEmptyState = NSStackView()
+    private var labelSelectionHashes: Set<String> = []
+    private(set) var labelSelectionRevision = UUID()
+    private(set) var mainWindowRevision = UUID()
+    var isEditingLabels = false
+    var isChangingAllTorrents = false
+    private var labelOperationStatus: String?
 
     /// Files currently shown in the Files tab, and which torrent they belong to.
     var files: [TorrentFile] = []
     var filesTorrentId: Int?
+    var filesTorrentHash: String?
+    weak var filesSourceClient: TransmissionClient?
     /// In-flight files fetch, so a new selection can cancel a stale one.
     var filesFetchTask: Task<Void, Never>?
     /// Orders poll fetches against post-RPC refetches of the file list.
@@ -49,7 +70,8 @@ final class MainWindowController: NSWindowController {
     /// `torrents`/`displayed`.
     var peers: [TorrentPeer] = []
     var displayedPeers: [TorrentPeer] = []
-    var peersTorrentId: Int?
+    var peersTarget: PeerTarget?
+    let peerHostnameResolver: PeerHostnameResolver
     /// In-flight peers fetch, so a new selection can cancel a stale one.
     var peersFetchTask: Task<Void, Never>?
     /// The piece bitfield shown by the Info tab's map, and which torrent it
@@ -62,7 +84,19 @@ final class MainWindowController: NSWindowController {
     /// belong to — same model/view split as `peers`/`displayedPeers`.
     var trackers: [TrackerStatsInfo] = []
     var displayedTrackers: [TrackerStatsInfo] = []
-    var trackersTorrentId: Int?
+    var trackersSourceClient: TransmissionClient?
+    /// The client that supplied the current unfiltered torrent list.
+    var activeTorrentListClient: TransmissionClient? {
+        guard let client = refresh.activeClient, trackersSourceClient === client,
+              refresh.resolvedServer?.id == refresh.activeServerConfig.id else { return nil }
+        return client
+    }
+    var trackerTarget: TrackerTarget?
+    var trackerListURLs: Set<String>?
+    var trackerListWasRead = false
+    var trackerMutationTarget: TrackerTarget?
+    var trackerActionMessage: String?
+    private var restoringTorrentRows = false
     /// In-flight trackers fetch, so a new selection can cancel a stale one.
     var trackersFetchTask: Task<Void, Never>?
     /// Ticks the Update In countdown between polls.
@@ -87,32 +121,39 @@ final class MainWindowController: NSWindowController {
     var onServerSettings: (() -> Void)?
     /// Every new `session-get` for the active server (Settings follows speed limits).
     var onSessionObserved: ((SessionInfo?) -> Void)?
+    var onConnectionStateChanged: (() -> Void)?
 
     /// Full sorted model — every torrent from the server.
     var torrents: [Torrent] = []
+    private var smoothTorrentSpeeds = false
+    private var isTorrentListVisible = false
+    private var torrentSpeedHistory = TorrentSpeedHistory()
+    private var showRelativeTorrentDates = false
+    private lazy var relativeTorrentDateFormatter = Formatters.relativeDateFormatter()
 
     /// Default disposition of a `.torrent` file after the daemon accepts it
     /// (from Settings); the Add dialog seeds its per-add dropdown from this.
     var removeTorrentFileMethod: TorrentFileRemoval = .none
     /// Settings: show the Add options sheet, or add straight away (see `AppConfig`).
     var showAddOptions = true
+    var addDestinationPreferences = AddDestinationPreferences(defaults: TestIsolation.isActive ? nil : .standard)
     /// Files tab: folders above files while a column sort is active.
     var filesFoldersFirst = true
     /// Settings → General: show the Info tab's piece-map row (`+Pieces.swift`).
     var showPieceMap = true
     var showPeerCountry = false
+    var showPeerHostnames = false
     /// Settings: pick up a torrent link copied to the clipboard on activation.
     var addLinksFromClipboard = false
 
-    /// Adds waiting to be shown/performed, FIFO (see `MainWindowController+Add`).
-    var pendingAdds: [AddRequest] = []
+    /// Adds waiting to be shown or performed for their original server.
+    var pendingAdds: [(request: AddRequest, target: ServerConfig)] = []
     /// The Properties tab of the detail pane; follows the table selection.
     let propertiesPane = TorrentPropertiesPane()
-    /// True while an Add options sheet from the queue is on screen.
+    /// True while an add flow owns the file panel, options, RPC, or result sheet.
     var isPresentingQueuedAdd = false
-    /// Links recently queued, so the same magnet arriving twice in quick
-    /// succession (copied, then clicked) only opens one sheet.
-    var recentAddLinks: [(link: String, at: Date)] = []
+    /// Duplicate link arrivals for the same server only open one sheet.
+    var recentAddLinks: [(link: String, serverID: UUID, at: Date)] = []
     /// `NSPasteboard.general.changeCount` last inspected by the clipboard pickup.
     var lastPasteboardChangeCount = NSPasteboard.general.changeCount
 
@@ -160,8 +201,7 @@ final class MainWindowController: NSWindowController {
         UserDefaults.standard.set(mode.rawValue, forKey: Self.searchModeDefaultsKey)
         let ids = selectedTorrentIds()
         rebuildDisplayed()
-        tableView.reloadData()
-        restoreSelection(ids)
+        reloadTorrentRows(restoring: ids)
         updateDetail()
         updateStatusBar(state: refresh.state)
         updateSearchPlaceholder()
@@ -171,14 +211,14 @@ final class MainWindowController: NSWindowController {
     /// Reflect the active match mode in the search field's placeholder text.
     func updateSearchPlaceholder() {
         searchField?.placeholderString = searchMode == .fuzzy
-            ? "Fuzzy filter by name"
-            : "Exact filter by name"
+            ? String(localized: "Fuzzy filter by name")
+            : String(localized: "Exact filter by name")
     }
 
     /// The placeholder string for the current search mode (used when the search
     /// toolbar item is first created).
     var searchPlaceholder: String {
-        searchMode == .fuzzy ? "Fuzzy filter by name" : "Exact filter by name"
+        searchMode == .fuzzy ? String(localized: "Fuzzy filter by name") : String(localized: "Exact filter by name")
     }
 
     /// The active search/filter text (e.g. for AppleScript's `search text`).
@@ -191,8 +231,7 @@ final class MainWindowController: NSWindowController {
         let selectedIds = selectedTorrentIds()
         filterText = text
         rebuildDisplayed()
-        tableView.reloadData()
-        restoreSelection(selectedIds)
+        reloadTorrentRows(restoring: selectedIds)
         updateDetail()
         updateStatusBar(state: refresh.state)
         window?.toolbar?.validateVisibleItems()
@@ -218,28 +257,32 @@ final class MainWindowController: NSWindowController {
 
     // Column identifiers double as sort keys.
     private enum Column: String, CaseIterable {
-        case queue, name, size, status, progress, down, up, eta, ratio, uploaded, ratioLimit, added, completed, tracker, error, seeds, peers, priority
+        case queue, name, size, remaining, status, progress, down, up, eta, ratio, uploaded, ratioLimit
+        case added, completed, seedingTime, lastActivity, tracker, error, seeds, peers, priority
 
         var title: String {
             switch self {
             case .queue: return "#"
-            case .name: return "Name"
-            case .size: return "Size"
-            case .status: return "Status"
-            case .progress: return "Progress"
-            case .down: return "↓ Speed"
-            case .up: return "↑ Speed"
-            case .eta: return "ETA"
-            case .ratio: return "Ratio"
-            case .uploaded: return "Uploaded"
-            case .ratioLimit: return "Ratio Limit"
-            case .added: return "Added"
-            case .completed: return "Completed"
-            case .tracker: return "Tracker"
-            case .error: return "Error"
-            case .seeds: return "Seeds"
-            case .peers: return "Peers"
-            case .priority: return "Priority"
+            case .name: return String(localized: "Name")
+            case .size: return String(localized: "Size")
+            case .remaining: return String(localized: "Remaining")
+            case .status: return String(localized: "Status")
+            case .progress: return String(localized: "Progress")
+            case .down: return String(localized: "↓ Speed")
+            case .up: return String(localized: "↑ Speed")
+            case .eta: return String(localized: "ETA")
+            case .ratio: return String(localized: "Ratio")
+            case .uploaded: return String(localized: "Uploaded")
+            case .ratioLimit: return String(localized: "Ratio Limit")
+            case .added: return String(localized: "Added")
+            case .completed: return String(localized: "Completed")
+            case .seedingTime: return String(localized: "Seeding Time")
+            case .lastActivity: return String(localized: "Last Activity")
+            case .tracker: return String(localized: "Tracker")
+            case .error: return String(localized: "Error")
+            case .seeds: return String(localized: "Seeds")
+            case .peers: return String(localized: "Peers")
+            case .priority: return String(localized: "Priority")
             }
         }
 
@@ -248,6 +291,7 @@ final class MainWindowController: NSWindowController {
             case .queue: return 40
             case .name: return 260
             case .size: return 80
+            case .remaining: return 96
             case .status: return 110
             case .progress: return 90
             case .down, .up: return 80
@@ -256,6 +300,8 @@ final class MainWindowController: NSWindowController {
             case .uploaded: return 80
             case .ratioLimit: return 80
             case .added, .completed: return 130
+            case .seedingTime: return 110
+            case .lastActivity: return 160
             case .tracker: return 150
             case .error: return 200
             case .seeds, .peers: return 70
@@ -266,7 +312,8 @@ final class MainWindowController: NSWindowController {
         /// Columns hidden by default (still toggleable from the header menu).
         var hiddenByDefault: Bool {
             switch self {
-            case .size, .uploaded, .ratioLimit, .added, .completed, .tracker, .error, .seeds, .peers, .priority: return true
+            case .size, .remaining, .uploaded, .ratioLimit, .added, .completed, .seedingTime, .lastActivity,
+                 .tracker, .error, .seeds, .peers, .priority: return true
             default: return false
             }
         }
@@ -276,13 +323,17 @@ final class MainWindowController: NSWindowController {
 
     // MARK: - Init
 
-    init(config: AppConfig) {
+    init(config: AppConfig, peerHostnameResolver: PeerHostnameResolver = PeerHostnameResolver()) {
         self.refresh = RefreshController(config: config)
+        self.peerHostnameResolver = peerHostnameResolver
         self.removeTorrentFileMethod = config.removeTorrentFileMethod
         self.showAddOptions = config.showAddOptions
         self.filesFoldersFirst = config.filesFoldersFirst
         self.showPieceMap = config.showPieceMap
         self.showPeerCountry = config.showPeerCountry
+        self.showPeerHostnames = config.showPeerHostnames
+        self.smoothTorrentSpeeds = config.smoothTorrentSpeeds
+        self.showRelativeTorrentDates = config.showRelativeTorrentDates
         self.addLinksFromClipboard = config.addLinksFromClipboard
 
         let window = NSWindow(
@@ -292,6 +343,7 @@ final class MainWindowController: NSWindowController {
             defer: false
         )
         window.title = "Transmission Remote"
+        window.isReleasedWhenClosed = false
         // The proxy icon puts the app icon beside the title. It only appears
         // with a `representedURL`; AppKit draws it from the bundle's own icon.
         window.representedURL = Bundle.main.bundleURL
@@ -323,12 +375,15 @@ final class MainWindowController: NSWindowController {
     override func showWindow(_ sender: Any?) {
         super.showWindow(sender)
         window?.makeKeyAndOrderFront(sender)
-        refresh.start()
+        updatePollingVisibility()
+        if refresh.state == .idle { refresh.start() }
     }
 
     /// Apply a freshly reloaded config without rebuilding the window.
     func applyConfig(_ config: AppConfig) {
+        let previousServer = refresh.activeServerConfig.id
         refresh.updateConfig(config)
+        if previousServer != refresh.activeServerConfig.id { clearTorrentListForServerChange() }
         removeTorrentFileMethod = config.removeTorrentFileMethod
         showAddOptions = config.showAddOptions
         if filesFoldersFirst != config.filesFoldersFirst {
@@ -344,6 +399,18 @@ final class MainWindowController: NSWindowController {
             showPeerCountry = config.showPeerCountry
             applyPeerCountrySetting()
         }
+        if showPeerHostnames != config.showPeerHostnames {
+            showPeerHostnames = config.showPeerHostnames
+            applyPeerHostnameSetting()
+        }
+        if smoothTorrentSpeeds != config.smoothTorrentSpeeds {
+            smoothTorrentSpeeds = config.smoothTorrentSpeeds
+            resetTorrentSpeedHistory()
+        }
+        if showRelativeTorrentDates != config.showRelativeTorrentDates {
+            showRelativeTorrentDates = config.showRelativeTorrentDates
+            reloadTorrentDateColumns()
+        }
         if config.addLinksFromClipboard && !addLinksFromClipboard {
             // Just enabled: only react to copies made from now on.
             lastPasteboardChangeCount = NSPasteboard.general.changeCount
@@ -357,15 +424,28 @@ final class MainWindowController: NSWindowController {
     /// "Connecting…" state; the existing connecting flow repaints once connected.
     func selectServer(_ name: String) {
         guard name != refresh.currentServerName else { return }
+        let previousServer = refresh.activeServerConfig.id
         refresh.selectServer(named: name)
+        guard refresh.activeServerConfig.id != previousServer else { return }
+        clearTorrentListForServerChange()
+        updateServerPopup()
+        updateSpeedLimitsItem()
+    }
+
+    private func clearTorrentListForServerChange() {
+        labelOperationStatus = nil
+        torrentSpeedHistory = TorrentSpeedHistory()
         torrents = []
         sidebar.update(with: torrents)   // drop the old server's counts too
         rebuildDisplayed()
-        tableView.reloadData()
+        reloadTorrentRows(restoring: [])
         updateDetail()
         updateStatusBar(state: refresh.state)
-        updateServerPopup()
-        updateSpeedLimitsItem()
+    }
+
+    func toggleSidebarLabels() {
+        sidebar.setShowsLabels(!sidebar.showsLabels)
+        applyFieldGroups()
     }
 
     // MARK: - Layout
@@ -415,9 +495,35 @@ final class MainWindowController: NSWindowController {
         scroll.hasVerticalScroller = true
         scroll.hasHorizontalScroller = true
         scroll.autohidesScrollers = true
+        let listPane = NSView()
+        listPane.clipsToBounds = true
+        let emptyTitle = NSTextField(wrappingLabelWithString: String(localized: "No matching torrents"))
+        emptyTitle.alignment = .center
+        emptyTitle.textColor = .secondaryLabelColor
+        let clearSearch = NSButton(title: String(localized: "Clear Search"), target: self, action: #selector(clearSearchFromList(_:)))
+        clearSearch.bezelStyle = .rounded
+        searchEmptyState.orientation = .vertical
+        searchEmptyState.alignment = .centerX
+        searchEmptyState.spacing = 8
+        searchEmptyState.addArrangedSubview(emptyTitle)
+        searchEmptyState.addArrangedSubview(clearSearch)
+        searchEmptyState.isHidden = true
+        for view in [scroll, searchEmptyState] {
+            view.translatesAutoresizingMaskIntoConstraints = false
+            listPane.addSubview(view)
+        }
+        NSLayoutConstraint.activate([
+            scroll.topAnchor.constraint(equalTo: listPane.topAnchor),
+            scroll.leadingAnchor.constraint(equalTo: listPane.leadingAnchor),
+            scroll.trailingAnchor.constraint(equalTo: listPane.trailingAnchor),
+            scroll.bottomAnchor.constraint(equalTo: listPane.bottomAnchor),
+            searchEmptyState.centerXAnchor.constraint(equalTo: scroll.contentView.centerXAnchor),
+            searchEmptyState.centerYAnchor.constraint(equalTo: scroll.contentView.centerYAnchor),
+            searchEmptyState.widthAnchor.constraint(lessThanOrEqualTo: scroll.contentView.widthAnchor, constant: -16),
+        ])
 
         // Detail pane.
-        infoGrid.onCopy = { [weak self] value in self?.showToast("Copied: \(value)") }
+        infoGrid.onCopy = { [weak self] value in self?.showToast(String(localized: "Copied: \(value)")) }
         infoGrid.update(with: [])
         let detailScroll = NSScrollView()
         // Flipped so a short Info page sits at the TOP of a tall pane — a plain
@@ -443,6 +549,7 @@ final class MainWindowController: NSWindowController {
         ])
         detailScroll.documentView = detailContainer
         detailScroll.hasVerticalScroller = true
+        detailScroll.drawsBackground = false
         detailContainer.translatesAutoresizingMaskIntoConstraints = false
         NSLayoutConstraint.activate([
             detailContainer.leadingAnchor.constraint(equalTo: detailScroll.contentView.leadingAnchor),
@@ -454,26 +561,28 @@ final class MainWindowController: NSWindowController {
         // (per-tracker table) + Peers (per-peer table) + Properties (editable settings).
         // Delegate is wired AFTER setup so that addTabViewItem / selectTabViewItem
         // during init cannot overwrite the user's saved tab preference.
+        detailTabView.tabViewType = .noTabsNoBorder
+        detailTabView.drawsBackground = false
         let filesScroll = buildFilesOutline()
-        let trackersScroll = buildTrackersTable()
+        let trackersView = buildTrackersTab()
         let peersScroll = buildPeersTable()
         let infoTab = NSTabViewItem(identifier: "info")
-        infoTab.label = "Info"
+        infoTab.label = String(localized: "Info")
         infoTab.view = detailScroll
         let filesTab = NSTabViewItem(identifier: "files")
-        filesTab.label = "Files"
+        filesTab.label = String(localized: "Files")
         filesTab.view = filesScroll
         let trackersTab = NSTabViewItem(identifier: "trackers")
-        trackersTab.label = "Trackers"
-        trackersTab.view = trackersScroll
+        trackersTab.label = String(localized: "Trackers")
+        trackersTab.view = trackersView
         let peersTab = NSTabViewItem(identifier: "peers")
-        peersTab.label = "Peers"
+        peersTab.label = String(localized: "Peers")
         peersTab.view = peersScroll
         detailTabView.addTabViewItem(infoTab)
         detailTabView.addTabViewItem(filesTab)
         detailTabView.addTabViewItem(trackersTab)
         let propertiesTab = NSTabViewItem(identifier: "properties")
-        propertiesTab.label = "Properties"
+        propertiesTab.label = String(localized: "Properties")
         propertiesTab.view = propertiesPane.view
         detailTabView.addTabViewItem(peersTab)
         detailTabView.addTabViewItem(propertiesTab)
@@ -482,15 +591,16 @@ final class MainWindowController: NSWindowController {
             detailTabView.selectTabViewItem(item)
         }
         detailTabView.delegate = self
+        buildDetailPane()
 
-        // Vertical split between table and detail.
-        let split = NSSplitView()
-        split.isVertical = false
-        split.dividerStyle = .thin
-        split.addArrangedSubview(scroll)
-        split.addArrangedSubview(detailTabView)
-        split.translatesAutoresizingMaskIntoConstraints = false
-        split.autosaveName = "DetailSplit"
+        // One horizontal divider between the table and the detail pane.
+        detailSplit.isVertical = false
+        detailSplit.dividerStyle = .thin
+        detailSplit.delegate = self
+        detailSplit.addArrangedSubview(listPane)
+        detailSplit.addArrangedSubview(detailPane)
+        detailSplit.translatesAutoresizingMaskIntoConstraints = false
+        detailSplit.autosaveName = "DetailSplit"
 
         // Sidebar filter groups, then the table/detail split, side by side.
         sidebar.onFilterChange = { [weak self] filter in self?.applyFilter(filter) }
@@ -508,7 +618,7 @@ final class MainWindowController: NSWindowController {
         mainSplit.isVertical = true
         mainSplit.dividerStyle = .thin
         mainSplit.addArrangedSubview(sidebar.scrollView)
-        mainSplit.addArrangedSubview(split)
+        mainSplit.addArrangedSubview(detailSplit)
         mainSplit.setHoldingPriority(.defaultLow, forSubviewAt: 0)
         mainSplit.translatesAutoresizingMaskIntoConstraints = false
         mainSplit.autosaveName = "MainSplit"
@@ -517,14 +627,14 @@ final class MainWindowController: NSWindowController {
         // Status bar.
         statusLabel.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
         statusLabel.textColor = .secondaryLabelColor
-        statusLabel.stringValue = "Connecting…"
+        statusLabel.stringValue = String(localized: "Connecting…")
 
         // Fetch indicator (spinner) + idle dot, occupying the same far-left slot.
         fetchSpinner.style = .spinning
         fetchSpinner.controlSize = .small
         fetchSpinner.isDisplayedWhenStopped = false
         fetchSpinner.translatesAutoresizingMaskIntoConstraints = false
-        idleDot.image = NSImage(systemSymbolName: "circle.fill", accessibilityDescription: "Idle")
+        idleDot.image = NSImage(systemSymbolName: "circle.fill", accessibilityDescription: String(localized: "Idle"))
         idleDot.contentTintColor = .systemGray
         idleDot.symbolConfiguration = .init(pointSize: 8, weight: .regular)
         idleDot.translatesAutoresizingMaskIntoConstraints = false
@@ -579,11 +689,17 @@ final class MainWindowController: NSWindowController {
 
         // Give the detail pane and sidebar sensible starting sizes once laid out —
         // but only when there's no autosaved divider position to restore.
-        DispatchQueue.main.async {
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
             let defaults = UserDefaults.standard
-            if defaults.object(forKey: "NSSplitView Subview Frames DetailSplit") == nil {
-                let h = split.bounds.height
-                if h > 200 { split.setPosition(h - 170, ofDividerAt: 0) }
+            let height = detailSplit.bounds.height
+            if height > 200 {
+                if defaults.object(forKey: "NSSplitView Subview Frames DetailSplit") == nil {
+                    detailSplit.setPosition(height - 170, ofDividerAt: 0)
+                } else if detailPane.frame.height < Self.minimumDetailHeight {
+                    detailSplit.setPosition(height - Self.minimumDetailHeight - detailSplit.dividerThickness,
+                                            ofDividerAt: 0)
+                }
             }
             if defaults.object(forKey: "NSSplitView Subview Frames MainSplit") == nil {
                 mainSplit.setPosition(190, ofDividerAt: 0)
@@ -592,11 +708,67 @@ final class MainWindowController: NSWindowController {
         applyFieldGroups()
     }
 
+    private func buildDetailPane() {
+        detailTabPicker.segmentCount = detailTabView.numberOfTabViewItems
+        detailTabPicker.trackingMode = .selectOne
+        detailTabPicker.segmentDistribution = .fillProportionally
+        detailTabPicker.target = self
+        detailTabPicker.action = #selector(pickDetailTab(_:))
+        detailTabPicker.cell?.setAccessibilityLabel(String(localized: "Torrent details"))
+        detailTabPicker.setAccessibilityIdentifier("torrent-detail-picker")
+        for (index, tab) in detailTabView.tabViewItems.enumerated() {
+            detailTabPicker.setLabel(tab.label, forSegment: index)
+        }
+        synchronizeDetailTabPicker()
+
+        detailPane.boxType = .custom
+        detailPane.borderWidth = 0
+        detailPane.titlePosition = .noTitle
+        detailPane.contentViewMargins = .zero
+        detailPane.fillColor = .controlBackgroundColor
+        let body = NSView()
+        detailPane.contentView = body
+        for view in [detailTabPicker, detailTabView] {
+            view.translatesAutoresizingMaskIntoConstraints = false
+            body.addSubview(view)
+        }
+        NSLayoutConstraint.activate([
+            detailTabPicker.topAnchor.constraint(equalTo: body.topAnchor, constant: 11),
+            detailTabPicker.centerXAnchor.constraint(equalTo: body.centerXAnchor),
+            detailTabPicker.leadingAnchor.constraint(greaterThanOrEqualTo: body.leadingAnchor, constant: 8),
+            detailTabPicker.trailingAnchor.constraint(lessThanOrEqualTo: body.trailingAnchor, constant: -8),
+            detailTabView.topAnchor.constraint(equalTo: detailTabPicker.bottomAnchor, constant: 8),
+            detailTabView.leadingAnchor.constraint(equalTo: body.leadingAnchor),
+            detailTabView.trailingAnchor.constraint(equalTo: body.trailingAnchor),
+            detailTabView.bottomAnchor.constraint(equalTo: body.bottomAnchor),
+        ])
+    }
+
+    @objc private func pickDetailTab(_ picker: NSSegmentedControl) {
+        let index = picker.selectedSegment
+        guard detailTabView.tabViewItems.indices.contains(index) else { return }
+        detailTabView.selectTabViewItem(at: index)
+    }
+
+    func synchronizeDetailTabPicker() {
+        detailTabPicker.selectedSegment = detailTabView.selectedTabViewItem.map(detailTabView.indexOfTabViewItem) ?? -1
+    }
+
+    func setDetailTabLabel(_ label: String, identifier: String) {
+        guard let index = detailTabView.tabViewItems.firstIndex(where: { ($0.identifier as? String) == identifier })
+        else { return }
+        let item = detailTabView.tabViewItem(at: index)
+        guard item.label != label else { return }
+        item.label = label
+        detailTabPicker.setLabel(label, forSegment: index)
+        detailTabPicker.invalidateIntrinsicContentSize()
+    }
+
     private func configureColumns() {
         for column in Column.allCases {
             let col = NSTableColumn(identifier: column.identifier)
             col.title = column.title
-            col.width = column.width
+            col.width = max(column.width, col.headerCell.cellSize.width + 12)
             col.minWidth = 36
             col.isHidden = column.hiddenByDefault
             col.sortDescriptorPrototype = NSSortDescriptor(key: column.rawValue, ascending: true)
@@ -635,7 +807,7 @@ final class MainWindowController: NSWindowController {
             item.target = self
         }
         menu.addItem(.separator())
-        let fit = menu.addItem(withTitle: "Auto-Size Columns", action: #selector(autoSizeColumns(_:)), keyEquivalent: "")
+        let fit = menu.addItem(withTitle: String(localized: "Auto-Size Columns"), action: #selector(autoSizeColumns(_:)), keyEquivalent: "")
         fit.target = self
         return menu
     }
@@ -644,6 +816,11 @@ final class MainWindowController: NSWindowController {
         guard let key = sender.representedObject as? String,
               let col = tableView.tableColumns.first(where: { $0.identifier.rawValue == key }) else { return }
         col.isHidden.toggle()
+        if key == Column.status.rawValue,
+           let nameIndex = tableView.tableColumns.firstIndex(where: { $0.identifier == Column.name.identifier }),
+           !displayed.isEmpty {
+            tableView.reloadData(forRowIndexes: IndexSet(0..<displayed.count), columnIndexes: IndexSet(integer: nameIndex))
+        }
         applyFieldGroups()
     }
 
@@ -661,13 +838,15 @@ final class MainWindowController: NSWindowController {
     @objc private func autoSizeColumns(_ sender: Any?) {
         let font = NSFont.systemFont(ofSize: NSFont.systemFontSize)
         let attrs: [NSAttributedString.Key: Any] = [.font: font]
+        let reference = Date.now
         for col in tableView.tableColumns where !col.isHidden {
             guard let column = Column(rawValue: col.identifier.rawValue) else { continue }
             if column == .progress { continue }   // fixed-style bar cell
             var maxWidth = (col.title as NSString).size(withAttributes: attrs).width + 16
             for t in displayed {
-                let text = cellText(for: column, torrent: t)
-                let w = (text as NSString).size(withAttributes: attrs).width + 16
+                let text = cellText(for: column, torrent: t, dateReference: reference)
+                let decoration = column == .name && t.hasError ? TorrentNameCellView.warningWidth : 0
+                let w = (text as NSString).size(withAttributes: attrs).width + 16 + decoration
                 if w > maxWidth { maxWidth = w }
             }
             col.width = min(max(maxWidth, col.minWidth), 600)
@@ -681,9 +860,17 @@ final class MainWindowController: NSWindowController {
             self?.applyTorrents(torrents)
         }
         refresh.onState = { [weak self] state in
+            switch state {
+            case .idle, .connecting, .failed: self?.resetTorrentSpeedHistory()
+            case .connected: break
+            }
             self?.resetPropertiesForInactiveServer()
+            self?.invalidateTrackerSelectionIfNeeded()
+            self?.invalidatePeerSelectionIfNeeded()
+            self?.updateSearchEmptyState()
             self?.updateStatusBar(state: state)
             self?.drainPendingAdds()
+            self?.onConnectionStateChanged?()
         }
         refresh.onAccessSignInRequired = { [weak self] reason in
             self?.accessSignInRequiredChanged(reason)
@@ -696,6 +883,9 @@ final class MainWindowController: NSWindowController {
             } else {
                 self.fetchSpinner.stopAnimation(nil)
                 self.idleDot.isHidden = false
+                if self.isTorrentListVisible, self.showRelativeTorrentDates, case .failed = self.refresh.state {
+                    self.reloadTorrentDateColumns()
+                }
             }
         }
     }
@@ -721,24 +911,20 @@ final class MainWindowController: NSWindowController {
         // there.
         let detailResponder = window?.firstResponder
         let previousIds = displayed.map(\.id)
+        if smoothTorrentSpeeds, isTorrentListVisible, let client = refresh.activeClient,
+           refresh.resolvedServer?.id == refresh.activeServerConfig.id {
+            if trackersSourceClient !== client { torrentSpeedHistory = TorrentSpeedHistory() }
+            torrentSpeedHistory.observe(incoming)
+        } else {
+            torrentSpeedHistory = TorrentSpeedHistory()
+        }
+        trackersSourceClient = refresh.activeClient
         torrents = incoming
         sortTorrents()
         sidebar.update(with: torrents)
         rebuildDisplayed()
-        if displayed.map(\.id) == previousIds {
-            // Same rows in the same order: refresh cell content in place.
-            // A full reloadData() recreates every row view, which — if it
-            // lands between the two mouse-downs of a double-click (every
-            // poll, ~4s) — can silently swallow the double-click gesture.
-            if !displayed.isEmpty {
-                let rows = IndexSet(0..<displayed.count)
-                let columns = IndexSet(0..<tableView.numberOfColumns)
-                tableView.reloadData(forRowIndexes: rows, columnIndexes: columns)
-            }
-        } else {
-            tableView.reloadData()
-            restoreSelection(selectedIds)
-        }
+        refreshTorrentRows(previousIds: previousIds, restoring: selectedIds)
+        updateLabelSelectionRevision()
         updateDetail()
         loadFilesIfNeeded()
         loadTrackersIfNeeded()
@@ -752,6 +938,36 @@ final class MainWindowController: NSWindowController {
         }
     }
 
+    private func refreshTorrentRows(previousIds: [Int], restoring selectedIds: Set<Int>) {
+        if displayed.map(\.id) == previousIds {
+            // Same rows in the same order: refresh cell content in place.
+            // A full reloadData() recreates every row view, which — if it
+            // lands between the two mouse-downs of a double-click (every
+            // poll, ~4s) — can silently swallow the double-click gesture.
+            if !displayed.isEmpty {
+                let rows = IndexSet(0..<displayed.count)
+                let columns = IndexSet(0..<tableView.numberOfColumns)
+                tableView.reloadData(forRowIndexes: rows, columnIndexes: columns)
+            }
+        } else {
+            reloadTorrentRows(restoring: selectedIds)
+        }
+    }
+
+    private func resetTorrentSpeedHistory() {
+        guard !torrentSpeedHistory.isEmpty else { return }
+        let selectedIds = selectedTorrentIds()
+        let previousIds = displayed.map(\.id)
+        let responder = window?.firstResponder
+        torrentSpeedHistory = TorrentSpeedHistory()
+        sortTorrents()
+        rebuildDisplayed()
+        refreshTorrentRows(previousIds: previousIds, restoring: selectedIds)
+        if let responder, window?.firstResponder !== responder {
+            window?.makeFirstResponder(responder)
+        }
+    }
+
     /// Recompute the rendered list from `torrents` + `filterText` + `searchMode`.
     ///
     /// Empty filter: show everything in the current column-sort order. `.exact`:
@@ -759,6 +975,7 @@ final class MainWindowController: NSWindowController {
     /// subsequence matching (see `FuzzyMatch`), ranked by match quality so the
     /// closest matches float to the top (e.g. `ppgrl` finds "papergirls").
     private func rebuildDisplayed() {
+        defer { updateSearchEmptyState() }
         // Sidebar filter first, then the search box.
         let base = activeFilter == .all ? torrents : torrents.filter { activeFilter.matches($0) }
         guard !filterText.isEmpty else {
@@ -782,6 +999,20 @@ final class MainWindowController: NSWindowController {
         }
     }
 
+    private func updateSearchEmptyState() {
+        searchEmptyState.isHidden = filterText.isEmpty || !displayed.isEmpty || activeTorrentListClient == nil
+    }
+
+    @objc private func clearSearchFromList(_ sender: NSButton) {
+        setSearchText("")
+        guard let window else { return }
+        if let searchField, searchField.window === window, !searchField.isHiddenOrHasHiddenAncestor,
+           window.makeFirstResponder(searchField) {
+            return
+        }
+        window.makeFirstResponder(tableView)
+    }
+
     private func restoreSelection(_ ids: Set<Int>) {
         guard !ids.isEmpty else { return }
         let rows = IndexSet(displayed.enumerated()
@@ -790,14 +1021,30 @@ final class MainWindowController: NSWindowController {
         tableView.selectRowIndexes(rows, byExtendingSelection: false)
     }
 
+    private func reloadTorrentRows(restoring ids: Set<Int>) {
+        restoringTorrentRows = true
+        tableView.reloadData()
+        restoreSelection(ids)
+        restoringTorrentRows = false
+        updateLabelSelectionRevision()
+        loadTrackersIfNeeded()
+        loadPeersIfNeeded()
+    }
+
+    private func updateLabelSelectionRevision() {
+        let hashes = Set(selectedTorrents.map(\.hashString))
+        guard hashes != labelSelectionHashes else { return }
+        labelSelectionHashes = hashes
+        labelSelectionRevision = UUID()
+    }
+
     /// Apply a sidebar filter selection and re-render the list.
     private func applyFilter(_ filter: SidebarFilter) {
         guard filter != activeFilter else { return }
         activeFilter = filter
         let ids = selectedTorrentIds()
         rebuildDisplayed()
-        tableView.reloadData()
-        restoreSelection(ids)
+        reloadTorrentRows(restoring: ids)
         updateDetail()
         loadFilesIfNeeded()
         loadTrackersIfNeeded()
@@ -822,20 +1069,24 @@ final class MainWindowController: NSWindowController {
         let selectedIds = selectedTorrentIds()
         filterText = sender.stringValue
         rebuildDisplayed()
-        tableView.reloadData()
-        restoreSelection(selectedIds)
+        reloadTorrentRows(restoring: selectedIds)
         updateDetail()
         updateStatusBar(state: refresh.state)
         window?.toolbar?.validateVisibleItems()
+    }
+
+    func setLabelOperationStatus(_ status: String?) {
+        labelOperationStatus = status
+        updateStatusBar(state: refresh.state)
     }
 
     private func updateStatusBar(state: RefreshController.State) {
         idleDot.contentTintColor = connectionDotColor(for: state)
         let connection: String
         switch state {
-        case .idle: connection = "Connecting…"
-        case .connecting: connection = "Connecting…"
-        case .connected(let version): connection = "Connected — Transmission \(version)"
+        case .idle: connection = String(localized: "Connecting…")
+        case .connecting: connection = String(localized: "Connecting…")
+        case .connected(let version): connection = String(localized: "Connected — Transmission \(version)")
         case .failed(let message): connection = "⚠︎ \(message)"
         }
 
@@ -847,15 +1098,16 @@ final class MainWindowController: NSWindowController {
         // cap is always visible, as in the legacy status bar.
         let downLimit = SpeedMenuModel.statusSuffix(session: refresh.session, direction: .down)
         let upLimit = SpeedMenuModel.statusSuffix(session: refresh.session, direction: .up)
+        let zeroSpeed = String(localized: "0 KB/s")
         let rates = [
-            down.isEmpty && downLimit.isEmpty ? nil : "↓ \(down.isEmpty ? "0 KB/s" : down)\(downLimit)",
-            up.isEmpty && upLimit.isEmpty ? nil : "↑ \(up.isEmpty ? "0 KB/s" : up)\(upLimit)",
+            down.isEmpty && downLimit.isEmpty ? nil : "↓ \(down.isEmpty ? zeroSpeed : down)\(downLimit)",
+            up.isEmpty && upLimit.isEmpty ? nil : "↑ \(up.isEmpty ? zeroSpeed : up)\(upLimit)",
         ].compactMap { $0 }.joined(separator: "   ")
         rateSparkline.update(refresh.rateHistory)
 
         let count = displayed.count == torrents.count
-            ? "\(torrents.count) torrents"
-            : "\(displayed.count) of \(torrents.count) torrents"
+            ? String(localized: "\(torrents.count) torrents")
+            : String(localized: "\(displayed.count) of \(torrents.count) torrents")
 
         // Aggregate counts per status group (only non-zero groups shown).
         var downloading = 0, seeding = 0, stopped = 0, checking = 0, errored = 0
@@ -870,18 +1122,18 @@ final class MainWindowController: NSWindowController {
             }
         }
         let breakdown = [
-            downloading > 0 ? "DL \(downloading)" : nil,
-            seeding > 0 ? "Seed \(seeding)" : nil,
-            checking > 0 ? "Check \(checking)" : nil,
-            stopped > 0 ? "Stopped \(stopped)" : nil,
-            errored > 0 ? "Err \(errored)" : nil,
+            downloading > 0 ? String(localized: "DL \(downloading)") : nil,
+            seeding > 0 ? String(localized: "Seed \(seeding)") : nil,
+            checking > 0 ? String(localized: "Check \(checking)") : nil,
+            stopped > 0 ? String(localized: "Stopped \(stopped)") : nil,
+            errored > 0 ? String(localized: "Err \(errored)") : nil,
         ].compactMap { $0 }.joined(separator: " · ")
 
-        var parts = [count]
+        var parts = [labelOperationStatus, count].compactMap { $0 }
         if !breakdown.isEmpty { parts.append(breakdown) }
         if !rates.isEmpty { parts.append(rates) }
         if let free = refresh.freeSpace, free >= 0 {
-            var text = "Free: \(Formatters.size(free))"
+            var text = String(localized: "Free: \(Formatters.size(free))")
             if let dir = refresh.freeSpacePath, dir != refresh.defaultDownloadDir {
                 text += " (\((dir as NSString).lastPathComponent))"
             }
@@ -899,7 +1151,7 @@ final class MainWindowController: NSWindowController {
         let levels: [(ascending: Bool, before: (Torrent, Torrent) -> Bool)] =
             tableView.sortDescriptors.compactMap { descriptor in
                 guard let key = descriptor.key, let column = Column(rawValue: key) else { return nil }
-                return (descriptor.ascending, Self.comparator(for: column))
+                return (descriptor.ascending, comparator(for: column))
             }
         guard !levels.isEmpty else {
             torrents.sort { $0.addedDate < $1.addedDate }
@@ -908,21 +1160,28 @@ final class MainWindowController: NSWindowController {
         torrents = Torrent.ordered(torrents, levels: levels)
     }
 
-    private static func comparator(for column: Column) -> (Torrent, Torrent) -> Bool {
+    private func comparator(for column: Column) -> (Torrent, Torrent) -> Bool {
         switch column {
         case .queue: return { $0.queuePosition < $1.queuePosition }
         case .name: return { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
         case .size: return { $0.totalSize < $1.totalSize }
-        case .status: return { $0.statusSortRank < $1.statusSortRank }
+        case .remaining: return { $0.leftUntilDone < $1.leftUntilDone }
+        case .status:
+            return {
+                if $0.hasError != $1.hasError { return !$0.hasError }
+                return !$0.hasError && $0.statusSortRank < $1.statusSortRank
+            }
         case .progress: return { $0.displayProgress < $1.displayProgress }
-        case .down: return { $0.rateDownload < $1.rateDownload }
-        case .up: return { $0.rateUpload < $1.rateUpload }
+        case .down: return { [torrentSpeedHistory] in torrentSpeedHistory.rates(for: $0).down < torrentSpeedHistory.rates(for: $1).down }
+        case .up: return { [torrentSpeedHistory] in torrentSpeedHistory.rates(for: $0).up < torrentSpeedHistory.rates(for: $1).up }
         case .eta: return { $0.eta < $1.eta }
         case .ratio: return { $0.uploadRatio < $1.uploadRatio }
         case .uploaded: return { $0.uploadedEver < $1.uploadedEver }
         case .ratioLimit: return { $0.effectiveRatioLimit < $1.effectiveRatioLimit }
         case .added: return { $0.addedDate < $1.addedDate }
         case .completed: return { $0.doneDate < $1.doneDate }
+        case .seedingTime: return { ($0.secondsSeeding ?? -1) < ($1.secondsSeeding ?? -1) }
+        case .lastActivity: return { $0.activityDate < $1.activityDate }
         case .tracker: return { ($0.trackerHost ?? "").localizedCaseInsensitiveCompare($1.trackerHost ?? "") == .orderedAscending }
         case .error: return { $0.sortsBeforeByError($1) }
         case .seeds: return { $0.seedsConnected < $1.seedsConnected }
@@ -951,10 +1210,13 @@ final class MainWindowController: NSWindowController {
             case .ratioLimit: groups.insert(.ratioLimit)
             case .added: groups.insert(.added)
             case .completed: groups.insert(.completed)
+            case .seedingTime: groups.insert(.seedingTime)
+            case .lastActivity: groups.insert(.lastActivity)
             default: break
             }
         }
         if detailTabView.selectedTabViewItem?.identifier as? String == "info" { groups.insert(.info) }
+        if sidebar.showsLabels { groups.insert(.labels) }
         return groups
     }
 
@@ -1071,28 +1333,50 @@ final class MainWindowController: NSWindowController {
         updatePieceMap()
     }
 
+    private func reloadTorrentDateColumns() {
+        guard !displayed.isEmpty else { return }
+        let dateIDs = [Column.added.identifier, Column.completed.identifier, Column.lastActivity.identifier]
+        let columns = IndexSet(tableView.tableColumns.enumerated().compactMap { index, column in
+            !column.isHidden && dateIDs.contains(column.identifier) ? index : nil
+        })
+        guard !columns.isEmpty else { return }
+        tableView.reloadData(forRowIndexes: IndexSet(0..<displayed.count), columnIndexes: columns)
+    }
+
+    private func torrentDateText(_ epoch: Double, relativeTo reference: Date?) -> String {
+        guard showRelativeTorrentDates else { return Formatters.date(epoch) }
+        return Formatters.relativeDate(epoch, relativeTo: reference ?? .now, formatter: relativeTorrentDateFormatter)
+    }
+
+    private var isStatusColumnHidden: Bool {
+        tableView.tableColumn(withIdentifier: Column.status.identifier)?.isHidden != false
+    }
+
     /// Text shown for a torrent in a given column (shared by the cell view and the
     /// auto-size routine). Progress renders as a bar, so it returns "".
-    private func cellText(for column: Column, torrent t: Torrent) -> String {
+    private func cellText(for column: Column, torrent t: Torrent, dateReference: Date? = nil) -> String {
         switch column {
         case .queue: return "\(t.queuePosition + 1)"
-        case .name: return t.name
+        case .name: return TorrentNameCellView.displayName(t.name, showError: t.hasError && isStatusColumnHidden)
         case .size: return Formatters.size(t.totalSize)
-        case .status: return t.statusDisplayName
+        case .remaining: return Formatters.size(t.leftUntilDone)
+        case .status: return t.hasError ? String(localized: "Error") : t.localizedStatusName
         case .progress: return ""
-        case .down: return Formatters.speed(t.rateDownload)
-        case .up: return Formatters.speed(t.rateUpload)
+        case .down: return Formatters.speed(torrentSpeedHistory.rates(for: t).down)
+        case .up: return Formatters.speed(torrentSpeedHistory.rates(for: t).up)
         case .eta: return t.etaDisplay
         case .ratio: return Formatters.ratio(t.uploadRatio)
         case .uploaded: return Formatters.size(t.uploadedEver)
         case .ratioLimit: return t.seedRatioDisplay
-        case .added: return Formatters.date(t.addedDate)
-        case .completed: return Formatters.date(t.doneDate)
+        case .added: return torrentDateText(t.addedDate, relativeTo: dateReference)
+        case .completed: return torrentDateText(t.doneDate, relativeTo: dateReference)
+        case .seedingTime: return t.secondsSeeding.map(Formatters.duration) ?? "—"
+        case .lastActivity: return torrentDateText(t.activityDate, relativeTo: dateReference)
         case .tracker: return t.trackerHost ?? "—"
         case .error: return t.errorString.components(separatedBy: .newlines).joined(separator: " ")
         case .seeds: return Formatters.peerCount(connected: t.seedsConnected, total: t.seedsTotal)
         case .peers: return Formatters.peerCount(connected: t.peersConnectedForUpload, total: t.leechersTotal)
-        case .priority: return t.bandwidthPriority.displayName
+        case .priority: return t.bandwidthPriority.localizedName
         }
     }
 
@@ -1118,12 +1402,12 @@ final class MainWindowController: NSWindowController {
 
     // MARK: - Errors
 
-    func showError(_ error: Error, title: String = "Operation failed") {
+    func showError(_ error: Error, title: String = String(localized: "Operation failed")) {
         let alert = NSAlert()
         alert.alertStyle = .warning
         alert.messageText = title
         alert.informativeText = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
-        alert.addButton(withTitle: "OK")
+        alert.addButton(withTitle: String(localized: "OK"))
         if let window { alert.beginSheetModal(for: window) }
     }
 
@@ -1132,13 +1416,59 @@ final class MainWindowController: NSWindowController {
     private func observeWindow() {
         let nc = NotificationCenter.default
         nc.addObserver(self, selector: #selector(windowHidden), name: NSWindow.didMiniaturizeNotification, object: window)
-        nc.addObserver(self, selector: #selector(windowShown), name: NSWindow.didDeminiaturizeNotification, object: window)
+        nc.addObserver(self, selector: #selector(mainWindowClosing), name: NSWindow.willCloseNotification, object: window)
+        nc.addObserver(self, selector: #selector(updatePollingVisibility), name: NSWindow.didDeminiaturizeNotification, object: window)
+        nc.addObserver(self, selector: #selector(updatePollingVisibility), name: NSWindow.didBecomeKeyNotification, object: window)
         nc.addObserver(self, selector: #selector(appBecameActive), name: NSApplication.didBecomeActiveNotification, object: nil)
+        nc.addObserver(self, selector: #selector(synchronizePeerVisibility),
+                       name: NSSplitView.didResizeSubviewsNotification, object: detailSplit)
     }
 
-    @objc private func windowHidden() { refresh.setPaused(true) }
-    @objc private func windowShown() { refresh.setPaused(false); refresh.refreshNow() }
+    @objc private func windowHidden() {
+        isTorrentListVisible = false
+        refresh.setPaused(true)
+        resetTorrentSpeedHistory()
+        clearPeers()
+    }
+
+    @objc private func mainWindowClosing() {
+        mainWindowRevision = UUID()
+        windowHidden()
+    }
+
+    @objc func updatePollingVisibility() {
+        let paused = NSApp.isHidden || window?.isVisible != true || window?.isMiniaturized == true
+        isTorrentListVisible = !paused
+        refresh.setPaused(paused)
+        if paused { resetTorrentSpeedHistory() }
+        if !paused, showRelativeTorrentDates { reloadTorrentDateColumns() }
+        synchronizePeerVisibility()
+    }
+
     @objc private func appBecameActive() { checkClipboardForLink() }
+}
+
+extension MainWindowController: NSSplitViewDelegate {
+    func splitView(_ splitView: NSSplitView, resizeSubviewsWithOldSize oldSize: NSSize) {
+        splitView.adjustSubviews()
+        guard splitView.arrangedSubviews.count == 2, let listPane = splitView.arrangedSubviews.first else { return }
+        let availableHeight = splitView.bounds.height - splitView.dividerThickness
+        guard availableHeight >= Self.minimumTorrentListHeight + Self.minimumDetailHeight else { return }
+        if listPane.frame.height < Self.minimumTorrentListHeight {
+            splitView.setPosition(Self.minimumTorrentListHeight, ofDividerAt: 0)
+        } else if detailPane.frame.height < Self.minimumDetailHeight {
+            splitView.setPosition(availableHeight - Self.minimumDetailHeight, ofDividerAt: 0)
+        }
+    }
+
+    func splitView(_ splitView: NSSplitView, shouldAdjustSizeOfSubview subview: NSView) -> Bool {
+        subview !== detailPane
+    }
+
+    func splitView(_ splitView: NSSplitView, constrainMaxCoordinate proposedMaximumPosition: CGFloat,
+                   ofSubviewAt dividerIndex: Int) -> CGFloat {
+        max(0, proposedMaximumPosition - Self.minimumDetailHeight)
+    }
 }
 
 // MARK: - Header menu
@@ -1171,21 +1501,26 @@ extension MainWindowController: NSTableViewDataSource, NSTableViewDelegate {
         let ids = selectedTorrentIds()
         sortTorrents()
         rebuildDisplayed()
-        tableView.reloadData()
-        restoreSelection(ids)
+        reloadTorrentRows(restoring: ids)
     }
 
     func tableViewSelectionDidChange(_ notification: Notification) {
+        if (notification.object as AnyObject) === trackersTable {
+            updateTrackerActions()
+            return
+        }
         // A Files/Peers row selection is not a torrent selection.
         guard (notification.object as AnyObject) !== filesOutline,
-              (notification.object as AnyObject) !== trackersTable,
               (notification.object as AnyObject) !== peersTable else { return }
         updateDetail()
         updateFreeSpaceTarget()
         updateStatusBar(state: refresh.state)
         loadFilesIfNeeded()
-        loadTrackersIfNeeded()
-        loadPeersIfNeeded()
+        if !restoringTorrentRows {
+            updateLabelSelectionRevision()
+            loadTrackersIfNeeded()
+            loadPeersIfNeeded()
+        }
         loadPropertiesIfNeeded()
         loadPiecesIfNeeded()
         window?.toolbar?.validateVisibleItems()
@@ -1205,6 +1540,13 @@ extension MainWindowController: NSTableViewDataSource, NSTableViewDelegate {
               displayed.indices.contains(row) else { return nil }
         let t = displayed[row]
 
+        if column == .name {
+            let cell = (tableView.makeView(withIdentifier: TorrentNameCellView.reuseIdentifier, owner: self) as? TorrentNameCellView)
+                ?? TorrentNameCellView()
+            cell.configure(name: t.name, hasError: t.hasError, showErrorText: isStatusColumnHidden)
+            return cell
+        }
+
         if column == .progress {
             let cell = (tableView.makeView(withIdentifier: ProgressCellView.reuseIdentifier, owner: self) as? ProgressCellView)
                 ?? {
@@ -1216,18 +1558,25 @@ extension MainWindowController: NSTableViewDataSource, NSTableViewDelegate {
             return cell
         }
 
-        // Added: a self-adapting cell that re-picks compact vs full date in its own
+        // Dates use a self-adapting cell that re-picks compact vs full date in its own
         // `layout()` — so it flips live as the column is dragged wider/narrower.
-        if column == .added || column == .completed {
+        let epoch: Double?
+        switch column {
+        case .added: epoch = t.addedDate
+        case .completed: epoch = t.doneDate
+        case .lastActivity: epoch = t.activityDate
+        default: epoch = nil
+        }
+        if let epoch {
             let cell = (tableView.makeView(withIdentifier: AddedDateCellView.reuseIdentifier, owner: self) as? AddedDateCellView)
                 ?? {
                     let c = AddedDateCellView()
                     c.identifier = AddedDateCellView.reuseIdentifier
                     return c
                 }()
-            cell.configure(epoch: column == .added ? t.addedDate : t.doneDate,
-                           midThreshold: addedWidthThresholds.mid,
-                           fullThreshold: addedWidthThresholds.full)
+            cell.configure(epoch: epoch, midThreshold: addedWidthThresholds.mid,
+                           fullThreshold: addedWidthThresholds.full,
+                           relativeText: showRelativeTorrentDates ? torrentDateText(epoch, relativeTo: nil) : nil)
             return cell
         }
 
@@ -1249,7 +1598,7 @@ extension MainWindowController: NSTableViewDataSource, NSTableViewDelegate {
             return c
         }()
 
-        let rightAligned: Set<Column> = [.queue, .size, .down, .up, .eta, .ratio, .uploaded, .ratioLimit]
+        let rightAligned: Set<Column> = [.queue, .size, .remaining, .down, .up, .eta, .ratio, .uploaded, .ratioLimit, .seedingTime]
         cell.textField?.stringValue = cellText(for: column, torrent: t)
         // The Error column clips long messages, so the full text (with the code, as the Info tab shows it) goes in the tooltip.
         cell.toolTip = column == .error && t.hasError ? "[\(t.errorCode)] \(t.errorString)" : nil
@@ -1335,7 +1684,7 @@ extension MainWindowController: NSTableViewDataSource, NSTableViewDelegate {
     private func unresolvedDragMessage(_ tableView: NSTableView, row: Int) -> String? {
         if let url = resolvedURL(tableView, row: row) {
             guard PathPermissions.blocksCrossProcessDrag(atPath: url.path) else { return nil }
-            return "Can't drag out — restrictive permissions on \(url.path): try Reveal in Finder instead"
+            return String(localized: "Can't drag out — restrictive permissions on \(url.path): try Reveal in Finder instead")
         }
         guard displayed.indices.contains(row) else { return nil }
         return unavailableToastMessage(forRemotePath: remotePath(for: displayed[row]))
@@ -1355,7 +1704,61 @@ extension MainWindowController: NSTableViewDataSource, NSTableViewDelegate {
     }
 }
 
-/// Cell for the Added column that adapts the date detail to the column width in
+/// The Name column always gives errored torrents a warning shape. If the Status
+/// column is hidden, it also shows and announces the error status beside the name.
+final class TorrentNameCellView: NSTableCellView {
+    static let reuseIdentifier = NSUserInterfaceItemIdentifier("TorrentNameCell")
+    private static let warningSize: CGFloat = 13
+    private static let spacing: CGFloat = 5
+    static let warningWidth = warningSize + spacing
+    private let warning = NSImageView()
+    private let label = NSTextField(labelWithString: "")
+
+    static func displayName(_ name: String, showError: Bool) -> String {
+        guard showError else { return name }
+        let status = String(localized: "Error")
+        return String(localized: "\(status): \(name)")
+    }
+
+    override init(frame frameRect: NSRect) {
+        super.init(frame: frameRect)
+        identifier = Self.reuseIdentifier
+        warning.image = NSImage(systemSymbolName: "exclamationmark.triangle.fill", accessibilityDescription: nil)
+        warning.contentTintColor = .systemOrange
+        warning.imageScaling = .scaleProportionallyDown
+        warning.setAccessibilityElement(false)
+        imageView = warning
+        label.font = .systemFont(ofSize: NSFont.systemFontSize)
+        label.lineBreakMode = .byTruncatingTail
+        label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        textField = label
+
+        let contents = NSStackView(views: [warning, label])
+        contents.orientation = .horizontal
+        contents.alignment = .centerY
+        contents.spacing = Self.spacing
+        contents.detachesHiddenViews = true
+        contents.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(contents)
+        NSLayoutConstraint.activate([
+            warning.widthAnchor.constraint(equalToConstant: Self.warningSize),
+            warning.heightAnchor.constraint(equalToConstant: Self.warningSize),
+            contents.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 4),
+            contents.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -4),
+            contents.centerYAnchor.constraint(equalTo: centerYAnchor),
+        ])
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    func configure(name: String, hasError: Bool, showErrorText: Bool) {
+        warning.isHidden = !hasError
+        label.stringValue = Self.displayName(name, showError: hasError && showErrorText)
+    }
+}
+
+/// Date cell that adapts absolute dates to the column width in
 /// three steps: numeric date when narrow, numeric date+time at a middle width, and
 /// the full date+time when wide. It decides in `layout()` — called on every frame
 /// change, including continuously while the column is dragged — so the form flips
@@ -1370,6 +1773,7 @@ final class AddedDateCellView: NSTableCellView {
     private var epoch: Double = 0
     private var midThreshold: CGFloat = 0
     private var fullThreshold: CGFloat = .greatestFiniteMagnitude
+    private var showsRelativeDate = false
     /// Tracks the last form rendered so `layout()` only rewrites text on a change.
     private var currentForm: Form?
 
@@ -1390,17 +1794,25 @@ final class AddedDateCellView: NSTableCellView {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
-    func configure(epoch: Double, midThreshold: CGFloat, fullThreshold: CGFloat) {
+    func configure(epoch: Double, midThreshold: CGFloat, fullThreshold: CGFloat, relativeText: String? = nil) {
         self.epoch = epoch
         self.midThreshold = midThreshold
         self.fullThreshold = fullThreshold
+        showsRelativeDate = relativeText != nil
+        let exactDate = showsRelativeDate && epoch > 0 && epoch.isFinite ? Formatters.dateTime(epoch) : nil
+        toolTip = exactDate
+        label.setAccessibilityHelp(exactDate)
         currentForm = nil          // force a re-render for the (reused) cell
-        applyText()
+        if let relativeText {
+            label.stringValue = relativeText
+        } else {
+            applyText()
+        }
     }
 
     override func layout() {
         super.layout()
-        applyText()
+        if !showsRelativeDate { applyText() }
     }
 
     private func applyText() {
@@ -1539,11 +1951,11 @@ extension MainWindowController {
         case .available:
             return "" // callers only invoke this for a non-resolving path
         case .notFound(let local):
-            return "Not available locally: \(local)"
+            return String(localized: "Not available locally: \(local)")
         case .notMounted(let shareURL):
-            return "Share not currently mounted: \(shareURL)"
+            return String(localized: "Share not currently mounted: \(shareURL)")
         case .unmapped:
-            return "Not available locally: \(remotePath)"
+            return String(localized: "Not available locally: \(remotePath)")
         }
     }
 }

@@ -31,16 +31,16 @@ final class TorrentPropertiesPane: NSObject, NSTextFieldDelegate {
     /// Nil = an Apply / Discard / Cancel alert as a sheet on the window; tests replace it.
     var confirmClose: (@MainActor (_ quitting: Bool, _ done: @escaping @MainActor (CloseChoice) -> Void) -> Void)?
 
-    let header = NSTextField(labelWithString: "No torrent selected")
+    let header = NSTextField(labelWithString: String(localized: "No torrent selected"))
     private(set) var checkboxes: [TorrentProperty: NSButton] = [:]
     private(set) var fields: [TorrentProperty: NSTextField] = [:]
     private(set) var popups: [TorrentProperty: NSPopUpButton] = [:]
-    let trackers = ServerOptionsTextArea(accessibilityLabel: "Trackers, one URL per line, blank line between tiers",
+    let trackers = ServerOptionsTextArea(accessibilityLabel: String(localized: "Trackers, one URL per line, blank line between tiers"),
                                          identifier: "torrent-properties-trackers", height: 72)
     let trackersReason = NSTextField(wrappingLabelWithString: "")
     let status = NSTextField(wrappingLabelWithString: "")
-    let applyButton = NSButton(title: "Apply", target: nil, action: nil)
-    let revertButton = NSButton(title: "Revert", target: nil, action: nil)
+    let applyButton = NSButton(title: String(localized: "Apply"), target: nil, action: nil)
+    let revertButton = NSButton(title: String(localized: "Revert"), target: nil, action: nil)
     private var rows: [TorrentProperty: NSView] = [:]
     private var scrollView: NSScrollView?
     private var footerView: NSView?
@@ -60,10 +60,10 @@ final class TorrentPropertiesPane: NSObject, NSTextFieldDelegate {
     /// A retarget that arrived mid-Apply; runs when the Apply finishes.
     private var pending: PendingTarget?
     private struct PendingTarget { let target: Target? }
-    private static let unitHelp = "1 kB/s = 1,000 bytes per second."
+    private static let unitHelp = String(localized: "1 kB/s = 1,000 bytes per second.")
     /// The status label currently shows a live validation message (cleared once fixed).
     private var showingValidation = false
-    private static let mixedTitle = "Mixed"
+    private static let mixedTitle = String(localized: "Mixed")
 
     override init() {
         super.init()
@@ -134,19 +134,19 @@ final class TorrentPropertiesPane: NSObject, NSTextFieldDelegate {
         header.setAccessibilityIdentifier("torrent-properties-header")
         add(header)
 
-        let speed = SettingsGroupView(title: "Speed", storage: nil, collapsible: false, expanded: true)
+        let speed = SettingsGroupView(title: String(localized: "Speed"), identifier: "Speed", storage: nil, collapsible: false, expanded: true)
         speed.addRow(limitRow(.downloadLimited, .downloadLimit), fullWidth: false)
         speed.addRow(limitRow(.uploadLimited, .uploadLimit), fullWidth: false)
         speed.addRow(checkbox(.honorsSessionLimits), fullWidth: false)
         add(speed)
 
-        let seeding = SettingsGroupView(title: "Seeding", storage: nil, collapsible: false, expanded: true)
-        seeding.addRow(modeRow(.seedRatioMode, .seedRatioLimit, label: "Ratio:", unit: nil), fullWidth: false)
-        seeding.addRow(modeRow(.seedIdleMode, .seedIdleLimit, label: "Idle:", unit: "min"), fullWidth: false)
+        let seeding = SettingsGroupView(title: String(localized: "Seeding"), identifier: "Seeding", storage: nil, collapsible: false, expanded: true)
+        seeding.addRow(modeRow(.seedRatioMode, .seedRatioLimit, label: String(localized: "Ratio:"), unit: nil), fullWidth: false)
+        seeding.addRow(modeRow(.seedIdleMode, .seedIdleLimit, label: String(localized: "Idle:"), unit: String(localized: "min")), fullWidth: false)
         add(seeding)
 
-        let peers = SettingsGroupView(title: "Peers", storage: nil, collapsible: false, expanded: true)
-        let peerLabel = NSTextField(labelWithString: TorrentProperty.peerLimit.title + ":")
+        let peers = SettingsGroupView(title: String(localized: "Peers"), identifier: "Peers", storage: nil, collapsible: false, expanded: true)
+        let peerLabel = NSTextField(labelWithString: String(localized: "\(TorrentProperty.peerLimit.title):"))
         let peerField = textField(.peerLimit, label: peerLabel)
         let peerRow = NSStackView(views: [peerLabel, peerField])
         peerRow.spacing = 8
@@ -155,13 +155,13 @@ final class TorrentPropertiesPane: NSObject, NSTextFieldDelegate {
         peers.addRow(peerRow, fullWidth: false)
         add(peers)
 
-        let trackerGroup = SettingsGroupView(title: TorrentProperty.trackerList.title, storage: nil, collapsible: false, expanded: true)
+        let trackerGroup = SettingsGroupView(title: TorrentProperty.trackerList.title, identifier: "Trackers", storage: nil, collapsible: false, expanded: true)
         trackers.target = self
         trackers.action = #selector(trackersChanged(_:))
         trackers.setAccessibilityLabel(TorrentProperty.trackerList.title)
         trackers.setAccessibilityTitleUIElement(trackerGroup.titleLabel)
         trackerGroup.addRow(trackers)
-        trackerGroup.addCaption("One tracker URL per line; blank lines separate tiers.")
+        trackerGroup.addCaption(String(localized: "One tracker URL per line; blank lines separate tiers."))
         trackersReason.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
         trackersReason.textColor = .secondaryLabelColor
         trackersReason.setAccessibilityIdentifier("torrent-properties-trackers-reason")
@@ -198,7 +198,7 @@ final class TorrentPropertiesPane: NSObject, NSTextFieldDelegate {
         let separator = NSBox()
         separator.boxType = .separator
 
-        view.setAccessibilityLabel("Properties")
+        view.setAccessibilityLabel(String(localized: "Properties"))
         view.setContentCompressionResistancePriority(.init(1), for: .horizontal)
         view.setContentHuggingPriority(.init(1), for: .horizontal)
         view.addSubview(scroll)
@@ -240,7 +240,7 @@ final class TorrentPropertiesPane: NSObject, NSTextFieldDelegate {
     private func limitRow(_ flag: TorrentProperty, _ value: TorrentProperty) -> NSView {
         let box = checkbox(flag)
         let field = textField(value, label: nil)
-        let unit = unitLabel("kB/s")
+        let unit = unitLabel(String(localized: "kB/s"))
         unit.toolTip = Self.unitHelp
         unit.setAccessibilityHelp(Self.unitHelp)
         field.setAccessibilityHelp(Self.unitHelp)
@@ -327,11 +327,11 @@ final class TorrentPropertiesPane: NSObject, NSTextFieldDelegate {
         showingValidation = false
         setStatus("")
         if new == nil {
-            header.stringValue = "No torrent selected"
+            header.stringValue = String(localized: "No torrent selected")
             header.toolTip = nil
             render()
         } else {
-            header.stringValue = "Loading…"
+            header.stringValue = String(localized: "Loading…")
             header.toolTip = nil
             render()
             load()
@@ -353,7 +353,7 @@ final class TorrentPropertiesPane: NSObject, NSTextFieldDelegate {
         guard !working, session != nil else { return false }
         loading = true
         loadFailed = false
-        setStatus("Loading properties…", announce: false)
+        setStatus(String(localized: "Loading properties…"), announce: false)
         updateEnabled()
         return true
     }
@@ -372,7 +372,7 @@ final class TorrentPropertiesPane: NSObject, NSTextFieldDelegate {
             guard session === self.session, !Task.isCancelled else { return }
             loading = false
             loadFailed = true
-            header.stringValue = "Couldn’t load properties"
+            header.stringValue = String(localized: "Couldn’t load properties")
             setStatus(error.localizedDescription, isError: true)
             updateEnabled()
         }
@@ -412,7 +412,7 @@ final class TorrentPropertiesPane: NSObject, NSTextFieldDelegate {
     func render() {
         guard loaded, let editor = session?.editor else { clearControls(); updateEnabled(); return }
         let torrents = editor.torrents
-        header.stringValue = torrents.count == 1 ? torrents[0].name : "\(torrents.count) torrents"
+        header.stringValue = torrents.count == 1 ? torrents[0].name : String(localized: "\(torrents.count) torrents")
         header.toolTip = torrents.count == 1 ? torrents[0].name : nil
         for (property, button) in checkboxes {
             if editor.isMixed(property) {
@@ -427,8 +427,8 @@ final class TorrentPropertiesPane: NSObject, NSTextFieldDelegate {
         for (property, popup) in popups {
             popup.removeAllItems()
             let defaultTitle = property == .seedRatioMode ? defaults.ratioTitle : defaults.idleTitle
-            let ownTitle = property == .seedRatioMode ? "Stop at ratio" : "Stop when idle for"
-            popup.addItems(withTitles: [defaultTitle, ownTitle, "Seed forever"])
+            let ownTitle = property == .seedRatioMode ? String(localized: "Stop at ratio") : String(localized: "Stop when idle for")
+            popup.addItems(withTitles: [defaultTitle, ownTitle, String(localized: "Seed forever")])
             if editor.isMixed(property) {
                 popup.addItem(withTitle: Self.mixedTitle)
                 popup.lastItem?.isEnabled = false
@@ -545,14 +545,14 @@ final class TorrentPropertiesPane: NSObject, NSTextFieldDelegate {
         guard loaded, !working, let session else { return false }
         applying = true
         showingValidation = false
-        setStatus("Applying and verifying…", announce: false)
+        setStatus(String(localized: "Applying and verifying…"), announce: false)
         updateEnabled()
         var applied = false
         do {
             try await session.apply()
             applied = true
             if session === self.session { render() }
-            setStatus("Applied and verified.")
+            setStatus(String(localized: "Applied and verified."))
         } catch {
             setStatus(error.localizedDescription, isError: true)
         }
@@ -582,19 +582,20 @@ final class TorrentPropertiesPane: NSObject, NSTextFieldDelegate {
     var hasUnsavedEdits: Bool { loaded && session?.editor?.isDirty == true && session?.needsReload != true }
 
     /// From `applicationShouldTerminate`: true lets the app quit. Replies exactly once.
-    func confirmQuit(_ reply: @escaping @MainActor (Bool) -> Void) {
+    func confirmQuit(host: NSWindow? = nil, _ reply: @escaping @MainActor (Bool) -> Void) {
         if applying { reply(false); return }
         guard hasUnsavedEdits else { reply(true); return }
+        let window = view.window ?? host
         // A prompt is already up: the user is answering it, so don't queue a second one.
-        if view.window?.attachedSheet != nil { reply(false); return }
+        if window?.attachedSheet != nil { reply(false); return }
         // The prompt hangs off the main window; make sure it is visible before asking.
-        if !TestIsolation.isActive, let window = view.window {
+        if let window, confirmClose == nil {
             if window.isMiniaturized { window.deminiaturize(nil) }
             window.makeKeyAndOrderFront(nil)
-            NSApp.activate(ignoringOtherApps: true)
+            if !TestIsolation.isActive { NSApp.activate() }
         }
-        view.window?.makeFirstResponder(nil)
-        ask(quitting: true) { [weak self] choice in
+        window?.makeFirstResponder(nil)
+        ask(quitting: true, host: window) { [weak self] choice in
             switch choice {
             case .apply: Task { reply(await self?.applyNow() ?? true) }
             case .discard: reply(true)
@@ -603,16 +604,19 @@ final class TorrentPropertiesPane: NSObject, NSTextFieldDelegate {
         }
     }
 
-    private func ask(quitting: Bool, _ done: @escaping @MainActor (CloseChoice) -> Void) {
+    private func ask(quitting: Bool, host: NSWindow? = nil, _ done: @escaping @MainActor (CloseChoice) -> Void) {
         if let confirmClose { confirmClose(quitting, done); return }
-        guard let window = view.window else { done(.discard); return }
+        guard let window = host ?? view.window else {
+            done(quitting ? .keepEditing : .discard)
+            return
+        }
         let alert = NSAlert()
-        alert.messageText = quitting ? "Apply your torrent property changes before quitting?"
-                                     : "Apply your changes to these torrents?"
-        alert.informativeText = "If you don’t apply them, your changes are discarded."
-        alert.addButton(withTitle: "Apply")
-        alert.addButton(withTitle: "Discard").hasDestructiveAction = true
-        alert.addButton(withTitle: "Cancel")
+        alert.messageText = quitting ? String(localized: "Apply your torrent property changes before quitting?")
+                                     : String(localized: "Apply your changes to these torrents?")
+        alert.informativeText = String(localized: "If you don’t apply them, your changes are discarded.")
+        alert.addButton(withTitle: String(localized: "Apply"))
+        alert.addButton(withTitle: String(localized: "Discard")).hasDestructiveAction = true
+        alert.addButton(withTitle: String(localized: "Cancel"))
         alert.beginSheetModal(for: window) { response in
             switch response {
             case .alertFirstButtonReturn: done(.apply)

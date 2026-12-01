@@ -39,7 +39,7 @@ struct ServerOptionsRPCTests {
         config.protocolClasses = [OptionsURLProtocol.self]
         return try TransmissionClient(server: ServerConfig(name: "Protocol stub", host: "fixture.invalid", port: 19091,
                                       useHTTPS: false, rpcPath: "/transmission/rpc", username: "test", password: "test"),
-                                      configuration: config)
+                                      configuration: config, negotiatedDialect: .legacy)
     }
 
     private func body(_ request: URLRequest) throws -> [String: Any] {
@@ -73,6 +73,169 @@ struct ServerOptionsRPCTests {
         #expect(request.value(forHTTPHeaderField: "Authorization") == "Basic dGVzdDp0ZXN0")
     }
 
+    @Test func blocklistUpdateSendsNoArgumentsAndAllowsZeroRules() async throws {
+        let c = try client([.init(body: #"{"result":"success","arguments":{"blocklist-size":0}}"#)])
+        #expect(try await c.updateBlocklist() == 0)
+        let request = try #require(OptionsURLProtocol.requests.first)
+        let payload = try body(request)
+        #expect(payload["method"] as? String == "blocklist-update")
+        #expect((payload["arguments"] as? [String: Any])?.isEmpty == true)
+        #expect(request.timeoutInterval == 180)
+    }
+
+    @Test func blocklistUpdatePreservesDaemonRejectionAndRejectsInvalidAcknowledgments() async throws {
+        let c = try client([.init(body: #"{"result":"got response code 404","arguments":{}}"#),
+                            .init(),
+                            .init(body: #"{"result":"success","arguments":{"blocklist-size":-1}}"#),
+                            .init(body: #"{"result":"success","arguments":{"blocklist-size":"broken"}}"#)])
+        do {
+            _ = try await c.updateBlocklist()
+            Issue.record("The RPC rejection must be reported")
+        } catch TransmissionError.rpcError(let message) {
+            #expect(message == "got response code 404")
+        }
+        for _ in 0..<3 {
+            await #expect(throws: TransmissionError.self) { try await c.updateBlocklist() }
+        }
+    }
+
+    @Test func quickCommandsSendExplicitHashesAndNeverSendAnEmptyScope() async throws {
+        let c = try client([.init(), .init()])
+        let hashes = [String(repeating: "a", count: 40), String(repeating: "b", count: 40)]
+        try await c.changeTorrentRunState(.start, hashes: hashes)
+        try await c.changeTorrentRunState(.stop, hashes: hashes)
+        try await c.changeTorrentRunState(.start, hashes: [])
+        try await c.changeTorrentRunState(.stop, hashes: [hashes[0], ""])
+
+        let requests = try OptionsURLProtocol.requests.map(body)
+        #expect(requests.compactMap { $0["method"] as? String } == ["torrent-start", "torrent-stop"])
+        for request in requests {
+            let arguments = try #require(request["arguments"] as? [String: Any])
+            #expect(arguments["ids"] as? [String] == hashes)
+        }
+    }
+
+    @Test func filesByHashRejectsReusedNumericIDAfterSessionRetry() async throws {
+        let requestedHash = String(repeating: "a", count: 40)
+        let otherHash = String(repeating: "b", count: 40)
+        func reply(hash: String, name: String) -> OptionsURLProtocol.Reply {
+            .init(body: """
+                {"result":"success","arguments":{"torrents":[{"id":1,"hashString":"\(hash)",
+                "files":[{"name":"\(name)","length":10,"bytesCompleted":0}]}]}}
+                """)
+        }
+        let c = try client([reply(hash: requestedHash, name: "original.mkv"),
+                            .init(status: 409, headers: ["X-Transmission-Session-Id": "new-session"]),
+                            reply(hash: otherHash, name: "unrelated.mkv")])
+        let original = try await c.fetchFiles(hash: requestedHash)
+        let afterRestart = try await c.fetchFiles(hash: requestedHash)
+        #expect(original.map(\.name) == ["original.mkv"])
+        #expect(afterRestart.isEmpty)
+        let requests = try OptionsURLProtocol.requests.map(body)
+        #expect(requests.count == 3)
+        for request in requests {
+            let arguments = try #require(request["arguments"] as? [String: Any])
+            #expect(arguments["ids"] as? [String] == [requestedHash])
+            #expect((arguments["fields"] as? [String])?.contains("hashString") == true)
+        }
+    }
+
+    @Test func peersByHashRejectsReusedNumericIDAndMissingHash() async throws {
+        let requestedHash = String(repeating: "a", count: 40)
+        let otherHash = String(repeating: "b", count: 40)
+        func reply(hash: String?) -> OptionsURLProtocol.Reply {
+            let hashField = hash.map { #""hashString":"\#($0)","# } ?? ""
+            return .init(body: """
+                {"result":"success","arguments":{"torrents":[{"id":1,\(hashField)
+                "peers":[{"address":"192.0.2.1","port":51413}]}]}}
+                """)
+        }
+        let c = try client([reply(hash: requestedHash),
+                            .init(status: 409, headers: ["X-Transmission-Session-Id": "new-session"]),
+                            reply(hash: otherHash), reply(hash: nil)])
+        #expect(try await c.fetchPeers(hash: requestedHash).map(\.address) == ["192.0.2.1"])
+        #expect(try await c.fetchPeers(hash: requestedHash).isEmpty)
+        #expect(try await c.fetchPeers(hash: requestedHash).isEmpty)
+        #expect(try await c.fetchPeers(hash: "").isEmpty)
+        let requests = try OptionsURLProtocol.requests.map(body)
+        #expect(requests.count == 4)
+        for request in requests {
+            let arguments = try #require(request["arguments"] as? [String: Any])
+            #expect(arguments["ids"] as? [String] == [requestedHash])
+            #expect(arguments["fields"] as? [String] == ["id", "hashString", "peers"])
+        }
+    }
+
+    @Test func statisticsUsesSessionStatsAndKeepsBothPeriodsDistinct() async throws {
+        let c = try client([.init(body: """
+            {"result":"success","arguments":{
+                "current-stats":{"downloadedBytes":0,"uploadedBytes":30,"filesAdded":4,"secondsActive":90},
+                "cumulative-stats":{"downloadedBytes":7700000000,"uploadedBytes":9400000000,"filesAdded":8,"secondsActive":90000}
+            }}
+            """)])
+        let statistics = try await c.fetchServerStatistics()
+        #expect(statistics.current?.downloadedBytes == 0)
+        #expect(statistics.current?.uploadedBytes == 30)
+        #expect(statistics.current?.filesAdded == 4)
+        #expect(statistics.current?.secondsActive == 90)
+        #expect(statistics.cumulative?.downloadedBytes == 7_700_000_000)
+        #expect(statistics.cumulative?.uploadedBytes == 9_400_000_000)
+        #expect(statistics.cumulative?.filesAdded == 8)
+        #expect(statistics.cumulative?.secondsActive == 90_000)
+        let request = try body(#require(OptionsURLProtocol.requests.first))
+        #expect(request["method"] as? String == "session-stats")
+        #expect((request["arguments"] as? [String: Any])?.isEmpty == true)
+    }
+
+    @Test func statisticsKeepsMissingCountersAndPeriodsUnavailable() async throws {
+        let c = try client([.init(body: """
+            {"result":"success","arguments":{"current-stats":{"filesAdded":0}}}
+            """)])
+        let statistics = try await c.fetchServerStatistics()
+        #expect(statistics.current?.filesAdded == 0)
+        #expect(statistics.current?.downloadedBytes == nil)
+        #expect(statistics.current?.uploadedBytes == nil)
+        #expect(statistics.current?.secondsActive == nil)
+        #expect(statistics.cumulative == nil)
+    }
+
+    @Test func statisticsSurfacesAnRPCError() async throws {
+        let c = try client([.init(body: #"{"result":"method name not recognized"}"#)])
+        do {
+            _ = try await c.fetchServerStatistics()
+            Issue.record("Expected the server's RPC failure")
+        } catch TransmissionError.rpcError(let message) {
+            #expect(message == "method name not recognized")
+        }
+    }
+
+    @Test func fileSelectionUsesOnlyTorrentAddWithOriginalIndicesAndPausedFlag() async throws {
+        let c = try client([.init(body: #"{"result":"success","arguments":{"torrent-duplicate":{"id":42,"name":"Existing"}}}"#)])
+        let outcome = try await c.addTorrent(metainfoBase64: "AA==", filename: nil, downloadDir: "/target", paused: true,
+                                             wantedFileIndices: [2], unwantedFileIndices: [0, 1])
+        #expect(outcome.duplicate)
+        #expect(OptionsURLProtocol.requests.count == 1)
+        let payload = try body(#require(OptionsURLProtocol.requests.first))
+        #expect(payload["method"] as? String == "torrent-add")
+        let arguments = try #require(payload["arguments"] as? [String: Any])
+        #expect(arguments["metainfo"] as? String == "AA==")
+        #expect(arguments["download-dir"] as? String == "/target")
+        #expect(arguments["paused"] as? Bool == true)
+        #expect(arguments["files-wanted"] as? [Int] == [2])
+        #expect(arguments["files-unwanted"] as? [Int] == [0, 1])
+    }
+
+    @Test func ordinaryAddOmitsFileSelectionArguments() async throws {
+        let c = try client([.init(body: #"{"result":"success","arguments":{"torrent-added":{"id":42,"name":"New"}}}"#)])
+        _ = try await c.addTorrent(metainfoBase64: nil, filename: "magnet:?xt=urn:btih:example", downloadDir: nil, paused: false,
+                                   wantedFileIndices: [], unwantedFileIndices: [])
+        let payload = try body(#require(OptionsURLProtocol.requests.first))
+        let arguments = try #require(payload["arguments"] as? [String: Any])
+        #expect(arguments["files-wanted"] == nil)
+        #expect(arguments["files-unwanted"] == nil)
+        #expect(arguments["paused"] as? Bool == false)
+    }
+
     @Test func saveSendsOnlyTypedEditsAndDoesNotToggleTurtleMode() async throws {
         let c = try client([.init()])
         try await c.setServerOptions([.down: .int(250), .ratio: .decimal(2.5), .incompleteEnabled: .bool(false)])
@@ -90,6 +253,38 @@ struct ServerOptionsRPCTests {
         let c = try client([])
         try await c.setServerOptions([:])
         #expect(OptionsURLProtocol.requests.isEmpty)
+    }
+
+    @Test func confirmedTorrentRemovalSendsExplicitHashesAndRejectsInvalidScope() async throws {
+        let c = try client([.init(), .init()])
+        let hashes = [String(repeating: "a", count: 40), String(repeating: "B", count: 40)]
+        try await c.remove(hashes: hashes, deleteLocalData: true) {}
+        try await c.remove(hashes: hashes, deleteLocalData: false) {}
+        try await c.remove(hashes: [], deleteLocalData: true) {}
+        try await c.remove(hashes: [hashes[0], ""], deleteLocalData: true) {}
+        try await c.remove(hashes: [hashes[0], "invalid-hash"], deleteLocalData: true) {}
+        try await c.remove(hashes: [String(repeating: "g", count: 40)], deleteLocalData: true) {}
+        try await c.remove(hashes: [String(repeating: "é", count: 20)], deleteLocalData: true) {}
+        try await c.remove(ids: [], deleteLocalData: true)
+        let requests = OptionsURLProtocol.requests
+        #expect(requests.count == 2)
+        for (request, deletesFiles) in zip(requests, [true, false]) {
+            let payload = try body(request)
+            let args = try #require(payload["arguments"] as? [String: Any])
+            #expect(payload["method"] as? String == "torrent-remove")
+            #expect(args["ids"] as? [String] == hashes)
+            #expect(args["delete-local-data"] as? Bool == deletesFiles)
+        }
+    }
+
+    @Test func confirmedTorrentRemovalRechecksScopeAfterSessionIDChallenge() async throws {
+        let c = try client([.init(status: 409, headers: ["X-Transmission-Session-Id": "fixture-token"]), .init()])
+        await #expect(throws: CancellationError.self) {
+            try await c.remove(hashes: [String(repeating: "a", count: 40)], deleteLocalData: true) {
+                if !OptionsURLProtocol.requests.isEmpty { throw CancellationError() }
+            }
+        }
+        #expect(OptionsURLProtocol.requests.count == 1)
     }
 
     @Test func csrfHandshakeReplaysWithServerToken() async throws {

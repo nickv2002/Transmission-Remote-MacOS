@@ -43,8 +43,7 @@ final class AccessSignInController {
         let id = server.id
         guard tasks[id] == nil else { return }
         guard let appURL = Self.appURL(for: server) else {
-            setPhase(.failed("Cloudflare Access sign-in needs an HTTPS host. Add one to Host, "
-                + "for example https://transmission.example.com."), for: id)
+            setPhase(.failed(String(localized: "Cloudflare Access sign-in needs an HTTPS host. Add one to Host, for example https://transmission.example.com.")), for: id)
             return
         }
         setPhase(.waiting(nil), for: id)
@@ -117,19 +116,19 @@ final class AccessSignInController {
     nonisolated static func statusText(session: AccessSession?, phase: Phase, now: Date,
                                        locale: Locale = .current, timeZone: TimeZone = .current) -> String {
         switch phase {
-        case .waiting: return "Waiting for you to sign in in your browser…"
+        case .waiting: return String(localized: "Waiting for you to sign in in your browser…")
         case .failed(let message): return message
         case .idle: break
         }
-        guard let session, session.isSignedIn else { return "Not signed in." }
-        let note = "Access renews the session automatically until it ends."
-        guard let since = session.signedInAt else { return "Signed in. \(note)" }
+        guard let session, session.isSignedIn else { return String(localized: "Not signed in.") }
+        let note = String(localized: "Access renews the session automatically until it ends.")
+        guard let since = session.signedInAt else { return String(localized: "Signed in. \(note)") }
         let formatter = DateFormatter()
         formatter.locale = locale
         formatter.timeZone = timeZone
         formatter.dateStyle = .medium
         formatter.timeStyle = .short
         formatter.doesRelativeDateFormatting = true
-        return "Signed in · \(formatter.string(from: since)). \(note)"
+        return String(localized: "Signed in · \(formatter.string(from: since)). \(note)")
     }
 }

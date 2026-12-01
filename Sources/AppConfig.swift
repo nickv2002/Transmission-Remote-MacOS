@@ -31,10 +31,16 @@ struct ServerConfig: Codable, Sendable, Equatable {
     /// Sign in through Cloudflare Access in the browser and send the app token
     /// (kept in the Keychain by `AccessSessions`) with requests to this server.
     var useCloudflareAccess: Bool
+    /// Ordered Mac-side rules for suggesting a remote destination on add.
+    var downloadFolderRules: [DownloadFolderRule]
+    /// The original name of an imported profile, kept only in local preferences.
+    var profileImportOriginName: String?
 
     enum CodingKeys: String, CodingKey {
         case id, name, host, port, useHTTPS, rpcPath, username, password, pathMappings
         case downSpeedPresets, upSpeedPresets, headers, useCustomHeaders, useCloudflareAccess
+        case downloadFolderRules
+        case profileImportOriginName
     }
 
     init(id: UUID = UUID(), name: String, host: String, port: Int, useHTTPS: Bool, rpcPath: String,
@@ -44,7 +50,9 @@ struct ServerConfig: Codable, Sendable, Equatable {
          upSpeedPresets: [Int] = SpeedPresets.defaults,
          headers: [CustomHeader] = [],
          useCustomHeaders: Bool? = nil,
-         useCloudflareAccess: Bool = false) {
+         useCloudflareAccess: Bool = false,
+         downloadFolderRules: [DownloadFolderRule] = [],
+         profileImportOriginName: String? = nil) {
         self.id = id
         self.name = name
         self.host = host
@@ -60,6 +68,13 @@ struct ServerConfig: Codable, Sendable, Equatable {
         // Unspecified: on exactly when there are headers, as before the switch existed.
         self.useCustomHeaders = useCustomHeaders ?? !headers.isEmpty
         self.useCloudflareAccess = useCloudflareAccess
+        self.downloadFolderRules = downloadFolderRules
+        self.profileImportOriginName = profileImportOriginName
+    }
+
+    private struct StoredFolderRule: Decodable {
+        let value: DownloadFolderRule?
+        init(from decoder: Decoder) { value = try? DownloadFolderRule(from: decoder) }
     }
 
     init(from decoder: Decoder) throws {
@@ -84,6 +99,9 @@ struct ServerConfig: Codable, Sendable, Equatable {
         // Preferences from before the switch: headers that exist were being sent.
         useCustomHeaders = try c.decodeIfPresent(Bool.self, forKey: .useCustomHeaders) ?? !headers.isEmpty
         useCloudflareAccess = try c.decodeIfPresent(Bool.self, forKey: .useCloudflareAccess) ?? false
+        let rules = (try? c.decode([StoredFolderRule].self, forKey: .downloadFolderRules)) ?? []
+        downloadFolderRules = rules.compactMap(\.value)
+        profileImportOriginName = try? c.decode(String.self, forKey: .profileImportOriginName)
     }
 
     /// The built-in default used when the config has no servers.
@@ -109,7 +127,7 @@ enum ServerPort {
 
     /// The message to show for an unusable port, or nil when `text` is valid.
     static func validationMessage(for text: String) -> String? {
-        parse(text) == nil ? "Enter a port number from 1 to 65535." : nil
+        parse(text) == nil ? String(localized: "Enter a port number from 1 to 65535.") : nil
     }
 }
 
@@ -127,9 +145,9 @@ enum TorrentFileRemoval: String, Codable, Sendable, CaseIterable {
 
     var displayName: String {
         switch self {
-        case .none: return "Don't remove the .torrent file"
-        case .trash: return "Move the .torrent file to Trash"
-        case .delete: return "Delete the .torrent file permanently"
+        case .none: return String(localized: "Don't remove the .torrent file")
+        case .trash: return String(localized: "Move the .torrent file to Trash")
+        case .delete: return String(localized: "Delete the .torrent file permanently")
         }
     }
 }
@@ -142,8 +160,8 @@ enum TitleBarStyle: String, Codable, Sendable, CaseIterable {
 
     var displayName: String {
         switch self {
-        case .full: return "Full"
-        case .hidden: return "Hidden"
+        case .full: return String(localized: "Full")
+        case .hidden: return String(localized: "Hidden")
         }
     }
 }
@@ -165,6 +183,25 @@ struct ToolbarLayout: Equatable, Sendable {
     var showsToolTips: Bool { !showsLabels }
 }
 
+/// Opt-in local watch tied to a saved profile instead of the active toolbar server.
+struct WatchFolderSettings: Codable, Equatable, Sendable {
+    var enabled = false
+    var localFolder = ""
+    var serverID: UUID? = nil
+    var downloadDir = ""
+
+    var hasValidPaths: Bool {
+        localFolder.hasPrefix("/") && !localFolder.utf8.contains(0)
+            && RemoteDownloadPath.isAbsolute(downloadDir)
+    }
+
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.enabled == rhs.enabled && lhs.serverID == rhs.serverID
+            && lhs.localFolder.utf8.elementsEqual(rhs.localFolder.utf8)
+            && lhs.downloadDir.utf8.elementsEqual(rhs.downloadDir.utf8)
+    }
+}
+
 /// App configuration: the list of named servers, the active one, and the poll
 /// interval. Persisted natively as JSON under Application Support by
 /// `PreferencesStore` (migrated from the legacy JSONC file on first run) and
@@ -179,6 +216,8 @@ struct AppConfig: Codable, Sendable, Equatable {
     /// most, gated by its own last-check time). Defaults to `true`; the app asks
     /// the user to confirm this once on first launch (`AppDelegate`).
     var autoCheckForUpdates: Bool
+    /// Opt in to local notifications for downloads completed on the active server.
+    var notifyOnDownloadCompletion: Bool
     /// Default disposition of a `.torrent` file added via the file route, once
     /// the daemon accepts it (including when it reports the torrent was already
     /// present). The Add dialog seeds its per-add dropdown from this and lets
@@ -202,37 +241,60 @@ struct AppConfig: Codable, Sendable, Equatable {
     /// Peers tab: show a Country column from the optional downloaded DB-IP
     /// database. Off by default; turning it on downloads the file (see `GeoIPStore`).
     var showPeerCountry: Bool
+    /// Peers tab: look up and display hostnames using this Mac’s DNS.
+    var showPeerHostnames: Bool
+    var smoothTorrentSpeeds: Bool
+    var showRelativeTorrentDates: Bool
+    var keepInMenuBarOnClose: Bool
+    var hideDockIcon: Bool
     /// Title bar shown/hidden and toolbar button labels shown/hidden.
     var toolbarLayout: ToolbarLayout
+    var watchFolder: WatchFolderSettings
 
     enum CodingKeys: String, CodingKey {
-        case servers, refreshSeconds, currentServer, autoCheckForUpdates
+        case servers, refreshSeconds, currentServer, autoCheckForUpdates, notifyOnDownloadCompletion
         case removeTorrentFileMethod, showAddOptions, addLinksFromClipboard, filesFoldersFirst
-        case showPieceMap, showPeerCountry
+        case showPieceMap, showPeerCountry, showPeerHostnames, smoothTorrentSpeeds, showRelativeTorrentDates
+        case keepInMenuBarOnClose, hideDockIcon
         case titleBar, toolbarLabels
         case toolbarLayout   // legacy single "default"/"compact" setting, decode-only
+        case watchFolder
     }
 
     init(servers: [ServerConfig], refreshSeconds: Double, currentServer: String? = nil,
          autoCheckForUpdates: Bool = true,
+         notifyOnDownloadCompletion: Bool = false,
          removeTorrentFileMethod: TorrentFileRemoval = .none,
          showAddOptions: Bool = true,
          addLinksFromClipboard: Bool = false,
          filesFoldersFirst: Bool = true,
          showPieceMap: Bool = true,
          showPeerCountry: Bool = false,
-         toolbarLayout: ToolbarLayout = .default) {
+         showPeerHostnames: Bool = false,
+         smoothTorrentSpeeds: Bool = false,
+         showRelativeTorrentDates: Bool = false,
+         keepInMenuBarOnClose: Bool = false,
+         hideDockIcon: Bool = false,
+         toolbarLayout: ToolbarLayout = .default,
+         watchFolder: WatchFolderSettings = .init()) {
         self.servers = Self.normalizedServers(servers.isEmpty ? [.localhost] : servers)
         self.refreshSeconds = max(1, refreshSeconds)
         self.currentServer = currentServer
         self.autoCheckForUpdates = autoCheckForUpdates
+        self.notifyOnDownloadCompletion = notifyOnDownloadCompletion
         self.removeTorrentFileMethod = removeTorrentFileMethod
         self.showAddOptions = showAddOptions
         self.addLinksFromClipboard = addLinksFromClipboard
         self.filesFoldersFirst = filesFoldersFirst
         self.showPieceMap = showPieceMap
         self.showPeerCountry = showPeerCountry
+        self.showPeerHostnames = showPeerHostnames
+        self.smoothTorrentSpeeds = smoothTorrentSpeeds
+        self.showRelativeTorrentDates = showRelativeTorrentDates
+        self.keepInMenuBarOnClose = keepInMenuBarOnClose
+        self.hideDockIcon = keepInMenuBarOnClose && hideDockIcon
         self.toolbarLayout = toolbarLayout
+        self.watchFolder = watchFolder
     }
 
     /// Makes every server's id unique: a later entry repeating an earlier id (a
@@ -283,6 +345,7 @@ struct AppConfig: Codable, Sendable, Equatable {
         currentServer = try c.decodeIfPresent(String.self, forKey: .currentServer)
         // Backward-compatible: configs written before this feature have no key.
         autoCheckForUpdates = try c.decodeIfPresent(Bool.self, forKey: .autoCheckForUpdates) ?? true
+        notifyOnDownloadCompletion = try c.decodeIfPresent(Bool.self, forKey: .notifyOnDownloadCompletion) ?? false
         // Decode via the raw string (not the enum directly) so an unrecognized
         // value from a future version — or a downgrade — falls back to the safe
         // default instead of failing the whole config decode. Also covers configs
@@ -295,6 +358,11 @@ struct AppConfig: Codable, Sendable, Equatable {
         filesFoldersFirst = try c.decodeIfPresent(Bool.self, forKey: .filesFoldersFirst) ?? true
         showPieceMap = try c.decodeIfPresent(Bool.self, forKey: .showPieceMap) ?? true
         showPeerCountry = try c.decodeIfPresent(Bool.self, forKey: .showPeerCountry) ?? false
+        showPeerHostnames = try c.decodeIfPresent(Bool.self, forKey: .showPeerHostnames) ?? false
+        smoothTorrentSpeeds = try c.decodeIfPresent(Bool.self, forKey: .smoothTorrentSpeeds) ?? false
+        showRelativeTorrentDates = try c.decodeIfPresent(Bool.self, forKey: .showRelativeTorrentDates) ?? false
+        keepInMenuBarOnClose = try c.decodeIfPresent(Bool.self, forKey: .keepInMenuBarOnClose) ?? false
+        hideDockIcon = keepInMenuBarOnClose ? (try c.decodeIfPresent(Bool.self, forKey: .hideDockIcon) ?? false) : false
         // Raw string, like `removeTorrentFileMethod`: unknown values fall back.
         // The legacy `toolbarLayout` ("compact") only ever meant icon-only buttons
         // (and, wrongly, a hidden title), so it now maps to labels off.
@@ -306,6 +374,7 @@ struct AppConfig: Codable, Sendable, Equatable {
            let style = TitleBarStyle(rawValue: raw) { layout.titleBar = style }
         layout.showsLabels = try c.decodeIfPresent(Bool.self, forKey: .toolbarLabels) ?? layout.showsLabels
         toolbarLayout = layout
+        watchFolder = (try? c.decode(WatchFolderSettings.self, forKey: .watchFolder)) ?? .init()
     }
 
     func encode(to encoder: Encoder) throws {
@@ -314,14 +383,21 @@ struct AppConfig: Codable, Sendable, Equatable {
         try c.encode(refreshSeconds, forKey: .refreshSeconds)
         try c.encodeIfPresent(currentServer, forKey: .currentServer)
         try c.encode(autoCheckForUpdates, forKey: .autoCheckForUpdates)
+        try c.encode(notifyOnDownloadCompletion, forKey: .notifyOnDownloadCompletion)
         try c.encode(removeTorrentFileMethod, forKey: .removeTorrentFileMethod)
         try c.encode(showAddOptions, forKey: .showAddOptions)
         try c.encode(addLinksFromClipboard, forKey: .addLinksFromClipboard)
         try c.encode(filesFoldersFirst, forKey: .filesFoldersFirst)
         try c.encode(showPieceMap, forKey: .showPieceMap)
         try c.encode(showPeerCountry, forKey: .showPeerCountry)
+        try c.encode(showPeerHostnames, forKey: .showPeerHostnames)
+        try c.encode(smoothTorrentSpeeds, forKey: .smoothTorrentSpeeds)
+        try c.encode(showRelativeTorrentDates, forKey: .showRelativeTorrentDates)
+        try c.encode(keepInMenuBarOnClose, forKey: .keepInMenuBarOnClose)
+        try c.encode(keepInMenuBarOnClose && hideDockIcon, forKey: .hideDockIcon)
         try c.encode(toolbarLayout.titleBar, forKey: .titleBar)
         try c.encode(toolbarLayout.showsLabels, forKey: .toolbarLabels)
+        try c.encode(watchFolder, forKey: .watchFolder)
     }
 
     /// The display names of all configured servers, in file order.
@@ -352,8 +428,8 @@ enum ConfigError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .unreadable(let detail): return "Could not read the preferences file: \(detail)"
-        case .malformed(let detail): return "The preferences file is not valid: \(detail)"
+        case .unreadable(let detail): return String(localized: "Could not read the preferences file: \(detail)")
+        case .malformed(let detail): return String(localized: "The preferences file is not valid: \(detail)")
         }
     }
 }

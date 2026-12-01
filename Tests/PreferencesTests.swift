@@ -65,6 +65,14 @@ final class PreferencesTests: XCTestCase {
         XCTAssertTrue(cfg.autoCheckForUpdates)
     }
 
+    func testDownloadNotificationsDefaultOffAndRoundTripOptIn() throws {
+        let old = try JSONDecoder().decode(AppConfig.self, from: Data("{}".utf8))
+        XCTAssertFalse(old.notifyOnDownloadCompletion)
+        var enabled = old
+        enabled.notifyOnDownloadCompletion = true
+        XCTAssertEqual(try PreferencesStore.decode(PreferencesStore.encode(enabled)), enabled)
+    }
+
     func testAppConfigDefaultsRemoveTorrentFileSettings() throws {
         // Backward-compatible: configs written before this feature have no key.
         let cfg = try JSONDecoder().decode(AppConfig.self, from: Data("{}".utf8))

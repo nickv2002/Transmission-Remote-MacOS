@@ -85,7 +85,7 @@ extension MainWindowController: NSToolbarDelegate, NSToolbarItemValidation, NSMe
         if itemIdentifier == ToolbarID.server { return makeNativeServerItem() }
         if itemIdentifier == ToolbarID.speedLimits {
             let item = NSMenuToolbarItem(itemIdentifier: itemIdentifier)
-            item.label = "Speed Limits"
+            item.label = String(localized: "Speed Limits")
             item.isBordered = true
             item.autovalidates = false
             configureSpeedLimitsItem(item)
@@ -110,8 +110,8 @@ extension MainWindowController: NSToolbarDelegate, NSToolbarItemValidation, NSMe
         // The Add pull-down: primary click adds a file; the menu offers file/link.
         if itemIdentifier == ToolbarID.add {
             let item = NSMenuToolbarItem(itemIdentifier: itemIdentifier)
-            item.label = "Add"
-            item.image = NSImage(systemSymbolName: "plus", accessibilityDescription: "Add")
+            item.label = String(localized: "Add")
+            item.image = NSImage(systemSymbolName: "plus", accessibilityDescription: String(localized: "Add"))
             item.isBordered = true
             item.target = self
             item.action = #selector(addFile(_:))
@@ -121,14 +121,14 @@ extension MainWindowController: NSToolbarDelegate, NSToolbarItemValidation, NSMe
 
         let spec: (label: String, symbol: String, action: Selector)?
         switch itemIdentifier {
-        case ToolbarID.serverOptions: spec = ("Server Settings", "slider.horizontal.3", #selector(openServerSettings(_:)))
-        case ToolbarID.start: spec = ("Start", "play", #selector(startSelected(_:)))
-        case ToolbarID.stop: spec = ("Stop", "stop", #selector(stopSelected(_:)))
-        case ToolbarID.forceStart: spec = ("Force Start", "forward", #selector(forceStartSelected(_:)))
-        case ToolbarID.rename: spec = ("Rename", "square.and.pencil", #selector(renameSelected(_:)))
-        case ToolbarID.move: spec = ("Move", "folder", #selector(moveSelected(_:)))
-        case ToolbarID.verify: spec = ("Verify", "checkmark.shield", #selector(verifySelected(_:)))
-        case ToolbarID.remove: spec = ("Remove…", "trash", #selector(removeSelected(_:)))
+        case ToolbarID.serverOptions: spec = (String(localized: "Server Settings"), "slider.horizontal.3", #selector(openServerSettings(_:)))
+        case ToolbarID.start: spec = (String(localized: "Start"), "play", #selector(startSelected(_:)))
+        case ToolbarID.stop: spec = (String(localized: "Stop"), "stop", #selector(stopSelected(_:)))
+        case ToolbarID.forceStart: spec = (String(localized: "Force Start"), "forward", #selector(forceStartSelected(_:)))
+        case ToolbarID.rename: spec = (String(localized: "Rename"), "square.and.pencil", #selector(renameSelected(_:)))
+        case ToolbarID.move: spec = (String(localized: "Move"), "folder", #selector(moveSelected(_:)))
+        case ToolbarID.verify: spec = (String(localized: "Verify"), "checkmark.shield", #selector(verifySelected(_:)))
+        case ToolbarID.remove: spec = (String(localized: "Remove…"), "trash", #selector(removeSelected(_:)))
         default: spec = nil
         }
         guard let spec else { return nil }
@@ -144,8 +144,8 @@ extension MainWindowController: NSToolbarDelegate, NSToolbarItemValidation, NSMe
 
     private func makeNativeServerItem() -> NSMenuToolbarItem {
         let item = NSMenuToolbarItem(itemIdentifier: ToolbarID.server)
-        item.label = "Server"
-        item.image = NSImage(systemSymbolName: "externaldrive.connected.to.line.below", accessibilityDescription: "Server")
+        item.label = String(localized: "Server")
+        item.image = NSImage(systemSymbolName: "externaldrive.connected.to.line.below", accessibilityDescription: String(localized: "Server"))
         item.isBordered = true
         item.autovalidates = false
         configureServerItem(item, standalone: !buildingToolbarGroup)
@@ -158,7 +158,7 @@ extension MainWindowController: NSToolbarDelegate, NSToolbarItemValidation, NSMe
             item.title = ""
             item.image = NativeToolbarGroup.imageWithTitle(
                 refresh.currentServerName,
-                icon: NSImage(systemSymbolName: "externaldrive.connected.to.line.below", accessibilityDescription: "Server"),
+                icon: NSImage(systemSymbolName: "externaldrive.connected.to.line.below", accessibilityDescription: String(localized: "Server")),
                 scale: toolbarLayout.showsLabels ? 1 : NativeToolbarGroup.iconOnlyScale)
         } else {
             item.title = refresh.currentServerName
@@ -183,7 +183,7 @@ extension MainWindowController: NSToolbarDelegate, NSToolbarItemValidation, NSMe
     }
 
     private func makeServerMenu() -> NSMenu {
-        let menu = NSMenu(title: "Server")
+        let menu = NSMenu(title: String(localized: "Server"))
         for name in refresh.availableServerNames {
             let item = menu.addItem(withTitle: name, action: #selector(serverMenuChanged(_:)), keyEquivalent: "")
             item.target = self
@@ -201,9 +201,9 @@ extension MainWindowController: NSToolbarDelegate, NSToolbarItemValidation, NSMe
     /// Pull-down for the Add toolbar item: torrent file or magnet/URL.
     private func addMenu() -> NSMenu {
         let menu = NSMenu()
-        let file = menu.addItem(withTitle: "Add Torrent File…", action: #selector(addFile(_:)), keyEquivalent: "")
+        let file = menu.addItem(withTitle: String(localized: "Add Torrent File…"), action: #selector(addFile(_:)), keyEquivalent: "")
         file.target = self
-        let link = menu.addItem(withTitle: "Add Magnet or URL…", action: #selector(addLink(_:)), keyEquivalent: "")
+        let link = menu.addItem(withTitle: String(localized: "Add Magnet or URL…"), action: #selector(addLink(_:)), keyEquivalent: "")
         link.target = self
         return menu
     }
@@ -212,11 +212,11 @@ extension MainWindowController: NSToolbarDelegate, NSToolbarItemValidation, NSMe
     /// mode (Fuzzy vs Exact). Checkmarks are kept current in `validateMenuItem`.
     private func searchModeMenu() -> NSMenu {
         let menu = NSMenu()
-        let fuzzy = menu.addItem(withTitle: "Fuzzy Match",
+        let fuzzy = menu.addItem(withTitle: String(localized: "Fuzzy Match"),
                                  action: #selector(searchModeChanged(_:)), keyEquivalent: "")
         fuzzy.tag = SearchMode.fuzzy.rawValue
         fuzzy.target = self
-        let exact = menu.addItem(withTitle: "Exact Match",
+        let exact = menu.addItem(withTitle: String(localized: "Exact Match"),
                                  action: #selector(searchModeChanged(_:)), keyEquivalent: "")
         exact.tag = SearchMode.exact.rawValue
         exact.target = self
@@ -245,22 +245,23 @@ extension MainWindowController: NSToolbarDelegate, NSToolbarItemValidation, NSMe
 
     func rowContextMenu() -> NSMenu {
         let menu = NSMenu()
-        menu.addItem(withTitle: "Start", action: #selector(startSelected(_:)), keyEquivalent: "s")
+        menu.delegate = self
+        menu.addItem(withTitle: String(localized: "Start"), action: #selector(startSelected(_:)), keyEquivalent: "s")
             .keyEquivalentModifierMask = [.command]
-        menu.addItem(withTitle: "Stop", action: #selector(stopSelected(_:)), keyEquivalent: ".")
+        menu.addItem(withTitle: String(localized: "Stop"), action: #selector(stopSelected(_:)), keyEquivalent: ".")
             .keyEquivalentModifierMask = [.command]
-        menu.addItem(withTitle: "Force Start", action: #selector(forceStartSelected(_:)), keyEquivalent: "s")
+        menu.addItem(withTitle: String(localized: "Force Start"), action: #selector(forceStartSelected(_:)), keyEquivalent: "s")
             .keyEquivalentModifierMask = [.command, .option]
         menu.addItem(.separator())
-        menu.addItem(withTitle: "Verify", action: #selector(verifySelected(_:)), keyEquivalent: "")
-        menu.addItem(withTitle: "Reannounce", action: #selector(reannounceSelected(_:)), keyEquivalent: "")
+        menu.addItem(withTitle: String(localized: "Verify"), action: #selector(verifySelected(_:)), keyEquivalent: "")
+        menu.addItem(withTitle: String(localized: "Reannounce"), action: #selector(reannounceSelected(_:)), keyEquivalent: "")
 
         // Queue submenu.
-        let queueItem = menu.addItem(withTitle: "Queue", action: nil, keyEquivalent: "")
+        let queueItem = menu.addItem(withTitle: String(localized: "Queue"), action: nil, keyEquivalent: "")
         let queueMenu = NSMenu()
         let queueSpecs: [(String, Int)] = [
-            ("Move to Top", QueueMoveTag.top), ("Move Up", QueueMoveTag.up),
-            ("Move Down", QueueMoveTag.down), ("Move to Bottom", QueueMoveTag.bottom),
+            (String(localized: "Move to Top"), QueueMoveTag.top), (String(localized: "Move Up"), QueueMoveTag.up),
+            (String(localized: "Move Down"), QueueMoveTag.down), (String(localized: "Move to Bottom"), QueueMoveTag.bottom),
         ]
         for (title, tag) in queueSpecs {
             let item = queueMenu.addItem(withTitle: title, action: #selector(queueMoveSelected(_:)), keyEquivalent: "")
@@ -270,49 +271,53 @@ extension MainWindowController: NSToolbarDelegate, NSToolbarItemValidation, NSMe
         queueItem.submenu = queueMenu
 
         // Priority submenu.
-        let priorityItem = menu.addItem(withTitle: "Priority", action: nil, keyEquivalent: "")
+        let priorityItem = menu.addItem(withTitle: String(localized: "Priority"), action: nil, keyEquivalent: "")
         let priorityMenu = NSMenu(title: Self.torrentPriorityMenuTitle)
         priorityMenu.delegate = self
         for priority in [BandwidthPriority.high, .normal, .low] {
-            let item = priorityMenu.addItem(withTitle: priority.displayName, action: #selector(setPrioritySelected(_:)), keyEquivalent: "")
+            let item = priorityMenu.addItem(withTitle: priority.localizedName, action: #selector(setPrioritySelected(_:)), keyEquivalent: "")
             item.tag = priority.rawValue
             item.target = self
         }
         priorityItem.submenu = priorityMenu
 
-        menu.addItem(withTitle: "Bandwidth Group…", action: #selector(assignBandwidthGroupSelected(_:)), keyEquivalent: "")
+        menu.addItem(withTitle: String(localized: "Bandwidth Group…"), action: #selector(assignBandwidthGroupSelected(_:)), keyEquivalent: "")
+        Self.addLabelMenuItems(to: menu)
 
         menu.addItem(.separator())
-        menu.addItem(withTitle: "Reveal in Finder", action: #selector(revealInFinderSelected(_:)), keyEquivalent: "r")
+        menu.addItem(withTitle: String(localized: "Reveal in Finder"), action: #selector(revealInFinderSelected(_:)), keyEquivalent: "r")
             .keyEquivalentModifierMask = [.command, .shift]
-        menu.addItem(withTitle: "Open", action: #selector(openSelected(_:)), keyEquivalent: "\r")
+        menu.addItem(withTitle: String(localized: "Open"), action: #selector(openSelected(_:)), keyEquivalent: "\r")
             .keyEquivalentModifierMask = [.command]
         menu.addItem(.separator())
-        menu.addItem(withTitle: "Copy Name", action: #selector(copyNameSelected(_:)), keyEquivalent: "c")
+        menu.addItem(withTitle: String(localized: "Copy Name"), action: #selector(copyNameSelected(_:)), keyEquivalent: "c")
             .keyEquivalentModifierMask = [.command]
-        menu.addItem(withTitle: "Copy Remote Path", action: #selector(copyRemotePathSelected(_:)), keyEquivalent: "c")
+        menu.addItem(withTitle: String(localized: "Copy Remote Path"), action: #selector(copyRemotePathSelected(_:)), keyEquivalent: "c")
             .keyEquivalentModifierMask = [.command, .shift]
-        menu.addItem(withTitle: "Copy Magnet Link", action: #selector(copyMagnetLinkSelected(_:)), keyEquivalent: "")
+        menu.addItem(withTitle: String(localized: "Copy Magnet Link"), action: #selector(copyMagnetLinkSelected(_:)), keyEquivalent: "")
         menu.addItem(.separator())
-        menu.addItem(withTitle: "Rename…", action: #selector(renameSelected(_:)), keyEquivalent: "\r")
+        menu.addItem(withTitle: String(localized: "Rename…"), action: #selector(renameSelected(_:)), keyEquivalent: "\r")
             .keyEquivalentModifierMask = []
-        menu.addItem(withTitle: "Move…", action: #selector(moveSelected(_:)), keyEquivalent: "m")
+        menu.addItem(withTitle: String(localized: "Move…"), action: #selector(moveSelected(_:)), keyEquivalent: "m")
             .keyEquivalentModifierMask = [.command, .shift]
         menu.addItem(.separator())
         // "Remove Torrent" — no confirmation needed (reversible: just removes from daemon).
-        let removeItem = menu.addItem(withTitle: "Remove Torrent", action: #selector(removeTorrentDirectly(_:)), keyEquivalent: "")
+        let removeItem = menu.addItem(withTitle: String(localized: "Remove Torrent"), action: #selector(removeTorrentDirectly(_:)), keyEquivalent: "")
         removeItem.target = self
 
-        // "Remove + Data" — confirmation by default; Option skips it.
-        let removeDataItem = menu.addItem(withTitle: "Remove Torrent + Data…", action: #selector(removeTorrentWithDataConfirm(_:)), keyEquivalent: "")
+        // Deleting data always requires confirmation.
+        let removeDataItem = menu.addItem(withTitle: String(localized: "Remove Torrent + Data…"), action: #selector(removeTorrentWithDataConfirm(_:)), keyEquivalent: "")
         removeDataItem.target = self
-        let removeDataAlt = menu.addItem(withTitle: "Remove + Data Without Confirmation", action: #selector(removeTorrentWithDataDirectly(_:)), keyEquivalent: "")
-        removeDataAlt.target = self
-        removeDataAlt.isAlternate = true
-        removeDataAlt.keyEquivalentModifierMask = .option
 
         for item in menu.items where item.action != nil && item.target == nil { item.target = self }
         return menu
+    }
+
+    func menuWillOpen(_ menu: NSMenu) {
+        guard menu === tableView.menu,
+              let removeData = menu.items.first(where: { $0.action == #selector(removeTorrentWithDataConfirm(_:)) }) else { return }
+        // Polls can reorder rows while the menu is up.
+        removeData.representedObject = try? captureTorrentRemoval(selectionForAction())
     }
 
     /// Tags used to carry the queue direction through a single menu selector.
@@ -331,6 +336,14 @@ extension MainWindowController: NSToolbarDelegate, NSToolbarItemValidation, NSMe
     }
 
     func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
+        if menuItem.action == #selector(addLabelSelected(_:)) || menuItem.action == #selector(removeLabelSelected(_:)) {
+            return canEditLabels(from: menuItem)
+        }
+        if menuItem.action == #selector(copyFilePaths(_:)) {
+            let count = targetedFilePaths().count
+            menuItem.title = count > 1 ? String(localized: "Copy File Paths") : String(localized: "Copy File Path")
+            return count > 0
+        }
         // Reflect the active search mode as a checkmark in the search-field menu.
         if menuItem.action == #selector(searchModeChanged(_:)) {
             menuItem.state = (menuItem.tag == searchMode.rawValue) ? .on : .off
@@ -373,11 +386,9 @@ extension MainWindowController: NSToolbarDelegate, NSToolbarItemValidation, NSMe
             return true
         case #selector(renameSelected(_:)):
             return selection.count == 1
-        case #selector(verifySelected(_:)), #selector(reannounceSelected(_:)),
-             #selector(removeSelected(_:)),
-             #selector(removeTorrentDirectly(_:)),
-             #selector(removeTorrentWithDataConfirm(_:)),
-             #selector(removeTorrentWithDataDirectly(_:)),
+        case #selector(removeSelected(_:)), #selector(removeTorrentWithDataConfirm(_:)):
+            return activeTorrentListClient != nil && removalHost != nil && window?.attachedSheet == nil
+        case #selector(verifySelected(_:)), #selector(reannounceSelected(_:)), #selector(removeTorrentDirectly(_:)),
              #selector(queueMoveSelected(_:)), #selector(setPrioritySelected(_:)):
             return true
         default:
@@ -414,14 +425,75 @@ extension MainWindowController: NSToolbarDelegate, NSToolbarItemValidation, NSMe
         performOnSelection { try await $0.stop(ids: $1) }
     }
 
+    var canChangeAllTorrents: Bool {
+        !isChangingAllTorrents && !isEditingLabels && activeTorrentListClient != nil
+            && window?.isVisible == true && window?.isMiniaturized == false && window?.attachedSheet == nil
+            && allTorrentHashes != nil
+    }
+
+    /// The confirmed scope uses the unfiltered list and stable daemon hashes.
+    private var allTorrentHashes: [String]? {
+        let hashes = torrents.map(\.hashString)
+        guard !hashes.isEmpty, hashes.allSatisfy({ !$0.isEmpty }), Set(hashes).count == hashes.count else { return nil }
+        return hashes
+    }
+
+    func confirmChangingAllTorrents(_ command: TransmissionClient.TorrentRunCommand) {
+        guard canChangeAllTorrents, let client = activeTorrentListClient,
+              let window, let hashes = allTorrentHashes else { return }
+        let profileID = refresh.activeServerConfig.id
+        let serverName = refresh.currentServerName
+        let windowRevision = mainWindowRevision
+        let starting = command == .start
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText = starting ? String(localized: "Start all torrents?") : String(localized: "Stop all torrents?")
+        alert.informativeText = hashes.count == 1
+            ? String(localized: "This applies to the only torrent on “\(serverName)”, even if a filter hides it.")
+            : String(localized: "This applies to all \(hashes.count) torrents on “\(serverName)”, including any hidden by filters.")
+        let confirm = alert.addButton(withTitle: starting ? String(localized: "Start All") : String(localized: "Stop All"))
+        confirm.setAccessibilityIdentifier("server-bulk-confirm")
+        confirm.keyEquivalent = ""
+        let cancel = alert.addButton(withTitle: String(localized: "Cancel"))
+        cancel.setAccessibilityIdentifier("server-bulk-cancel")
+        cancel.keyEquivalent = "\u{1b}"
+        alert.window.defaultButtonCell = nil
+        alert.window.initialFirstResponder = cancel
+
+        isChangingAllTorrents = true
+        alert.beginSheetModal(for: window) { [weak self] response in
+            guard let self else { return }
+            guard response == .alertFirstButtonReturn else {
+                isChangingAllTorrents = false
+                return
+            }
+            Task { @MainActor in
+                defer { self.isChangingAllTorrents = false }
+                guard self.mainWindowRevision == windowRevision else { return }
+                guard self.activeTorrentListClient === client, self.refresh.activeServerConfig.id == profileID else {
+                    self.showToast(String(localized: "The active server changed. Choose the intended server and try again."))
+                    return
+                }
+                do {
+                    try await client.changeTorrentRunState(command, hashes: hashes)
+                    if self.activeTorrentListClient === client { self.refresh.refreshNow() }
+                } catch {
+                    if self.activeTorrentListClient === client, self.mainWindowRevision == windowRevision {
+                        self.showError(error)
+                    }
+                }
+            }
+        }
+    }
+
     @objc func forceStartSelected(_ sender: Any?) {
         performOnSelection { try await $0.startNow(ids: $1) }
     }
 
     @objc func renameSelected(_ sender: Any?) {
         guard let t = selectionForAction().first else { return }
-        promptText(title: "Rename Torrent",
-                   message: "New name for “\(t.name)”:",
+        promptText(title: String(localized: "Rename Torrent"),
+                   message: String(localized: "New name for “\(t.name)”:"),
                    defaultValue: t.name) { [weak self] newName in
             guard let newName, newName != t.name, !newName.isEmpty else { return }
             self?.runRPC { try await $0.rename(id: t.id, path: t.name, name: newName) }
@@ -432,10 +504,10 @@ extension MainWindowController: NSToolbarDelegate, NSToolbarItemValidation, NSMe
         let targets = selectionForAction()
         guard !targets.isEmpty else { return }
         let message = targets.count == 1
-            ? "New location on the server for “\(targets[0].name)”:"
-            : "New location on the server for \(targets.count) torrents:"
+            ? String(localized: "New location on the server for “\(targets[0].name)”:")
+            : String(localized: "New location on the server for \(targets.count) torrents:")
         promptLocation(
-            title: "Set Torrent Location",
+            title: String(localized: "Set Torrent Location"),
             message: message,
             defaultValue: targets[0].downloadDir
         ) { [weak self] location, moveData in
@@ -475,33 +547,7 @@ extension MainWindowController: NSToolbarDelegate, NSToolbarItemValidation, NSMe
     }
 
     @objc func removeSelected(_ sender: Any?) {
-        let targets = selectionForAction()
-        guard !targets.isEmpty, let window else { return }
-        let ids = targets.map(\.id)
-
-        let alert = NSAlert()
-        alert.alertStyle = .warning
-        alert.messageText = targets.count == 1
-            ? "Remove “\(targets[0].name)”?"
-            : "Remove \(targets.count) torrents?"
-        alert.informativeText = "This removes the torrent from Transmission. Choose “Remove + Data” to also delete the downloaded files from the server — this cannot be undone."
-        // Cancel is added first (rightmost, and the default/Return-key button) so a
-        // stray Return on this sheet doesn't remove anything.
-        alert.addButton(withTitle: "Cancel")
-        alert.addButton(withTitle: "Remove")
-        let deleteButton = alert.addButton(withTitle: "Remove + Data")
-        if #available(macOS 11.0, *) { deleteButton.hasDestructiveAction = true }
-
-        alert.beginSheetModal(for: window) { [weak self] response in
-            switch response {
-            case .alertSecondButtonReturn:
-                self?.runRPC { try await $0.remove(ids: ids, deleteLocalData: false) }
-            case .alertThirdButtonReturn:
-                self?.confirmDeleteWithData(ids: ids, count: targets.count)
-            default:
-                break   // Cancel
-            }
-        }
+        runConfirmedRemoval(allowKeepingFiles: true)
     }
 
     /// Context-menu "Remove Torrent" — no confirmation (removing from the daemon is reversible via re-add).
@@ -513,34 +559,142 @@ extension MainWindowController: NSToolbarDelegate, NSToolbarItemValidation, NSMe
 
     /// Context-menu "Remove Torrent + Data…" — one destructive-action confirmation, then deletes files.
     @objc func removeTorrentWithDataConfirm(_ sender: Any?) {
-        let targets = selectionForAction()
-        guard !targets.isEmpty else { return }
-        confirmDeleteWithData(ids: targets.map(\.id), count: targets.count)
-    }
-
-    /// Context-menu Option-held "Remove + Data Without Confirmation" — skips confirmation entirely.
-    @objc func removeTorrentWithDataDirectly(_ sender: Any?) {
-        let ids = selectionForAction().map(\.id)
-        guard !ids.isEmpty else { return }
-        runRPC { try await $0.remove(ids: ids, deleteLocalData: true) }
-    }
-
-    /// Second confirmation before the irreversible "delete files too" path.
-    private func confirmDeleteWithData(ids: [Int], count: Int) {
-        guard let window else { return }
-        let alert = NSAlert()
-        alert.alertStyle = .critical
-        alert.messageText = count == 1
-            ? "Delete the downloaded files too?"
-            : "Delete the downloaded files for \(count) torrents too?"
-        alert.informativeText = "The data will be permanently deleted from the server."
-        alert.addButton(withTitle: "Cancel")
-        let confirm = alert.addButton(withTitle: "Delete Files")
-        if #available(macOS 11.0, *) { confirm.hasDestructiveAction = true }
-        alert.beginSheetModal(for: window) { [weak self] response in
-            guard response == .alertSecondButtonReturn else { return }
-            self?.runRPC { try await $0.remove(ids: ids, deleteLocalData: true) }
+        if let item = sender as? NSMenuItem, let menu = item.menu, menu === tableView.menu {
+            guard let target = item.representedObject as? TorrentRemovalTarget else { return }
+            runConfirmedRemoval(allowKeepingFiles: false, target: target)
+        } else {
+            runConfirmedRemoval(allowKeepingFiles: false)
         }
+    }
+
+    struct TorrentRemovalTarget: Sendable {
+        fileprivate struct Identity: Hashable, Sendable {
+            let id: Int
+            let hash: String
+
+            init(_ torrent: Torrent) {
+                id = torrent.id
+                hash = torrent.hashString
+            }
+        }
+
+        fileprivate let client: TransmissionClient
+        fileprivate let profileID: UUID
+        fileprivate let windowRevision: UUID
+        fileprivate let torrents: [Identity]
+        fileprivate let firstName: String
+    }
+
+    private enum TorrentRemovalError: LocalizedError {
+        case confirmationUnavailable, serverUnavailable, serverChanged, torrentsChanged
+
+        var errorDescription: String? {
+            switch self {
+            case .confirmationUnavailable: String(localized: "Open the main window and close any sheet before removing torrent files.")
+            case .serverUnavailable: String(localized: "Not connected to a Transmission server.")
+            case .serverChanged: String(localized: "The active server changed. Choose the intended server and try again.")
+            case .torrentsChanged: String(localized: "The torrents to remove changed. Select the torrents and try again.")
+            }
+        }
+    }
+
+    private var removalHost: NSWindow? {
+        guard let window, window.isVisible, !window.isMiniaturized, !NSApp.isHidden, NSApp.modalWindow == nil else { return nil }
+        return window
+    }
+
+    func captureTorrentRemoval(_ selection: [Torrent]) throws -> TorrentRemovalTarget {
+        guard let window = removalHost, window.attachedSheet == nil else { throw TorrentRemovalError.confirmationUnavailable }
+        guard let client = activeTorrentListClient else { throw TorrentRemovalError.serverUnavailable }
+        let hashes = selection.map(\.hashString)
+        guard let first = selection.first, hashes.allSatisfy(TransmissionClient.isValidRemovalHash),
+              Set(hashes).count == hashes.count else {
+            throw TorrentRemovalError.torrentsChanged
+        }
+        return .init(client: client, profileID: refresh.activeServerConfig.id, windowRevision: mainWindowRevision,
+                     torrents: selection.map(TorrentRemovalTarget.Identity.init), firstName: first.name)
+    }
+
+    private func checkRemovalTarget(_ target: TorrentRemovalTarget) throws {
+        guard removalHost != nil, mainWindowRevision == target.windowRevision else {
+            throw TorrentRemovalError.confirmationUnavailable
+        }
+        guard activeTorrentListClient === target.client, refresh.activeServerConfig.id == target.profileID else {
+            throw TorrentRemovalError.serverChanged
+        }
+        guard Set(target.torrents).isSubset(of: Set(torrents.map(TorrentRemovalTarget.Identity.init))) else {
+            throw TorrentRemovalError.torrentsChanged
+        }
+    }
+
+    private func runConfirmedRemoval(allowKeepingFiles: Bool, target: TorrentRemovalTarget? = nil) {
+        guard target != nil || !selectedTorrents.isEmpty else { return }
+        let captured: TorrentRemovalTarget
+        do {
+            captured = try target ?? captureTorrentRemoval(selectedTorrents)
+        } catch {
+            showToast(error.localizedDescription)
+            return
+        }
+        Task { [weak self] in
+            guard let self else { return }
+            do {
+                try await confirmRemovingTorrents(captured, allowKeepingFiles: allowKeepingFiles)
+            } catch is CancellationError {
+                return
+            } catch let error as TorrentRemovalError {
+                showToast(error.localizedDescription)
+            } catch {
+                if activeTorrentListClient === captured.client, mainWindowRevision == captured.windowRevision {
+                    showError(error)
+                }
+            }
+        }
+    }
+
+    func confirmRemovingTorrents(_ target: TorrentRemovalTarget, allowKeepingFiles: Bool = false) async throws {
+        try checkRemovalTarget(target)
+        guard let window = removalHost, window.attachedSheet == nil else { throw TorrentRemovalError.confirmationUnavailable }
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        let name = target.firstName
+        let count = target.torrents.count
+        if allowKeepingFiles {
+            alert.messageText = count == 1 ? String(localized: "Remove “\(name)”?") : String(localized: "Remove \(count) torrents?")
+            alert.informativeText = String(localized: "This removes the torrent from Transmission. Choose “Remove + Data” to also delete the downloaded files from the server — this cannot be undone.")
+            let keep = alert.addButton(withTitle: String(localized: "Remove"))
+            keep.keyEquivalent = ""
+            keep.setAccessibilityIdentifier("torrent-remove-keep-data")
+        } else {
+            alert.messageText = count == 1
+                ? String(localized: "Remove “\(name)” and delete its files?")
+                : String(localized: "Remove \(count) torrents and delete their files?")
+            alert.informativeText = String(localized: "Downloaded files will be permanently deleted from the server.")
+        }
+        let delete = alert.addButton(withTitle: allowKeepingFiles ? String(localized: "Remove + Data") : String(localized: "Delete Files"))
+        delete.hasDestructiveAction = true
+        delete.keyEquivalent = ""
+        delete.setAccessibilityIdentifier("torrent-remove-delete-files")
+        let cancel = alert.addButton(withTitle: String(localized: "Cancel"))
+        cancel.keyEquivalent = "\u{1b}"
+        cancel.setAccessibilityIdentifier("torrent-remove-cancel")
+        alert.window.defaultButtonCell = nil
+        alert.window.initialFirstResponder = cancel
+        if !TestIsolation.isActive, !window.isKeyWindow {
+            window.makeKeyAndOrderFront(nil)
+            NSApp.activate()
+        }
+        let response = await withCheckedContinuation { continuation in
+            alert.beginSheetModal(for: window) { continuation.resume(returning: $0) }
+        }
+        let deleteData = response == (allowKeepingFiles ? .alertSecondButtonReturn : .alertFirstButtonReturn)
+        guard deleteData || (allowKeepingFiles && response == .alertFirstButtonReturn) else { throw CancellationError() }
+        try Task.checkCancellation()
+        try await target.client.remove(hashes: target.torrents.map(\.hash), deleteLocalData: deleteData) { [weak self] in
+            guard let self else { throw TorrentRemovalError.confirmationUnavailable }
+            try checkRemovalTarget(target)
+        }
+        if activeTorrentListClient === target.client { refresh.refreshNow() }
     }
 
     // MARK: - Reveal / Open (remote→local path mapping)
@@ -566,7 +720,7 @@ extension MainWindowController: NSToolbarDelegate, NSToolbarItemValidation, NSMe
         guard !links.isEmpty else { return }
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(links.joined(separator: "\n"), forType: .string)
-        showToast(links.count == 1 ? "Copied Magnet Link" : "Copied \(links.count) Magnet Links")
+        showToast(links.count == 1 ? String(localized: "Copied Magnet Link") : String(localized: "Copied \(links.count) Magnet Links"))
     }
 
     /// Copy the selected torrents' names, one per line in display order.
@@ -604,11 +758,11 @@ extension MainWindowController: NSToolbarDelegate, NSToolbarItemValidation, NSMe
             // Double-click (warnIfUnmapped) gets the same "not available" toast the
             // context-menu Open shows; the menu items themselves stay disabled when
             // unmapped, so they pass warnIfUnmapped = false and just no-op.
-            if warnIfUnmapped { showToast("Not available locally: \(remotePath)") }
+            if warnIfUnmapped { showToast(String(localized: "Not available locally: \(remotePath)")) }
         case .notFound(let local):
-            showToast("Not available locally: \(local)")
+            showToast(String(localized: "Not available locally: \(local)"))
         case .notMounted(let shareURL):
-            showToast("Share not currently mounted: \(shareURL)", actionTitle: "Open Share") {
+            showToast(String(localized: "Share not currently mounted: \(shareURL)"), actionTitle: String(localized: "Open Share")) {
                 if let url = URL(string: shareURL) {
                     NSWorkspace.shared.open(url)
                 }
@@ -636,31 +790,31 @@ extension MainWindowController: NSToolbarDelegate, NSToolbarItemValidation, NSMe
         Task { @MainActor [self] in
             do {
                 guard try await client.fetchServerOptions().supportsGroups else {
-                    throw ServerOptionsError(message: "Bandwidth groups require Transmission 4.0 or later.")
+                    throw ServerOptionsError(message: String(localized: "Bandwidth groups require Transmission 4.0 or later."))
                 }
                 let groups = try await client.fetchBandwidthGroups().sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
                 let baseline = try await client.fetchTorrentGroups(hashes: hashes)
                 guard Set(baseline.map(\.hashString)) == Set(hashes) else {
-                    throw ServerOptionsError(message: "Some selected torrents are no longer available.")
+                    throw ServerOptionsError(message: String(localized: "Some selected torrents are no longer available."))
                 }
                 guard window.attachedSheet == nil else { return }
                 let alert = NSAlert()
-                alert.messageText = "Assign Bandwidth Group"
-                alert.informativeText = "Apply to \(hashes.count) selected torrent(s) on \(serverName). Manage group limits in Server Settings → Speed."
-                alert.addButton(withTitle: "Apply")
-                alert.addButton(withTitle: "Cancel")
+                alert.messageText = String(localized: "Assign Bandwidth Group")
+                alert.informativeText = String(localized: "Apply to \(hashes.count) selected torrent(s) on \(serverName). Manage group limits in Server Settings → Speed.")
+                alert.addButton(withTitle: String(localized: "Apply"))
+                alert.addButton(withTitle: String(localized: "Cancel"))
                 let popup = NSPopUpButton(frame: NSRect(x: 0, y: 0, width: 350, height: 28))
-                popup.addItem(withTitle: "None (session limits only)")
+                popup.addItem(withTitle: String(localized: "None (session limits only)"))
                 popup.addItems(withTitles: groups.map(\.name))
                 let current = Set(baseline.map(\.group))
                 var names = [""] + groups.map(\.name)
                 if current.count == 1, let name = current.first, let index = names.firstIndex(of: name) { popup.selectItem(at: index) }
                 else {
-                    popup.addItem(withTitle: "Mixed or unavailable — choose a group")
+                    popup.addItem(withTitle: String(localized: "Mixed or unavailable — choose a group"))
                     names.append("__unchanged__")
                     popup.selectItem(at: names.count - 1)
                 }
-                popup.setAccessibilityLabel("Bandwidth group for selected torrents")
+                popup.setAccessibilityLabel(String(localized: "Bandwidth group for selected torrents"))
                 alert.accessoryView = popup
                 let choices = names
                 alert.beginSheetModal(for: window) { [weak self] response in
@@ -706,8 +860,8 @@ extension MainWindowController: NSToolbarDelegate, NSToolbarItemValidation, NSMe
         let alert = NSAlert()
         alert.messageText = title
         alert.informativeText = message
-        alert.addButton(withTitle: "OK")
-        alert.addButton(withTitle: "Cancel")
+        alert.addButton(withTitle: String(localized: "OK"))
+        alert.addButton(withTitle: String(localized: "Cancel"))
 
         let combo = NSComboBox()
         combo.stringValue = defaultValue
@@ -727,7 +881,7 @@ extension MainWindowController: NSToolbarDelegate, NSToolbarItemValidation, NSMe
 
         let hasPathMappings = !refresh.activeServerConfig.pathMappings.isEmpty
         if hasPathMappings {
-            let browse = NSButton(title: "Browse…", target: self, action: #selector(browseForRemoteLocation(_:)))
+            let browse = NSButton(title: String(localized: "Browse…"), target: self, action: #selector(browseForRemoteLocation(_:)))
             browse.bezelStyle = .rounded
             pendingMoveCombo = combo
 
@@ -741,12 +895,12 @@ extension MainWindowController: NSToolbarDelegate, NSToolbarItemValidation, NSMe
             stack.addArrangedSubview(combo)
         }
 
-        let moveCheck = NSButton(checkboxWithTitle: "Move data to new location", target: nil, action: nil)
+        let moveCheck = NSButton(checkboxWithTitle: String(localized: "Move data to new location"), target: nil, action: nil)
         moveCheck.state = .on
         stack.addArrangedSubview(moveCheck)
 
         let explanation = NSTextField(wrappingLabelWithString:
-            "Unchecking only updates Transmission’s records — the data must already exist at the new path.")
+            String(localized: "Unchecking only updates Transmission’s records — the data must already exist at the new path."))
         explanation.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
         explanation.textColor = .secondaryLabelColor
         explanation.isSelectable = false
@@ -788,8 +942,8 @@ extension MainWindowController: NSToolbarDelegate, NSToolbarItemValidation, NSMe
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
         panel.allowsMultipleSelection = false
-        panel.prompt = "Choose"
-        panel.message = "Choose the local folder that maps to the torrent's remote location."
+        panel.prompt = String(localized: "Choose")
+        panel.message = String(localized: "Choose the local folder that maps to the torrent's remote location.")
 
         if let mappedLocal = config.mapRemoteToLocal(combo.stringValue),
            FileManager.default.fileExists(atPath: mappedLocal) {
@@ -805,9 +959,9 @@ extension MainWindowController: NSToolbarDelegate, NSToolbarItemValidation, NSMe
                 combo.stringValue = remote
             } else {
                 let error = NSAlert()
-                error.messageText = "Unable to Map Folder"
-                error.informativeText = "Unable to map this folder to a remote path. Check Path Mappings for this server in Settings."
-                error.addButton(withTitle: "OK")
+                error.messageText = String(localized: "Unable to Map Folder")
+                error.informativeText = String(localized: "Unable to map this folder to a remote path. Check Path Mappings for this server in Settings.")
+                error.addButton(withTitle: String(localized: "OK"))
                 error.beginSheetModal(for: sheetWindow) { _ in
                     sheetWindow.makeFirstResponder(combo)
                 }
@@ -823,8 +977,8 @@ extension MainWindowController: NSToolbarDelegate, NSToolbarItemValidation, NSMe
         let alert = NSAlert()
         alert.messageText = title
         alert.informativeText = message
-        alert.addButton(withTitle: "OK")
-        alert.addButton(withTitle: "Cancel")
+        alert.addButton(withTitle: String(localized: "OK"))
+        alert.addButton(withTitle: String(localized: "Cancel"))
 
         let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 320, height: 24))
         field.stringValue = defaultValue

@@ -98,7 +98,7 @@ enum AccessOAuth {
                 return url
             }
         }
-        throw AccessError.discovery("the server didn’t name a Cloudflare Access sign-in server")
+        throw AccessError.discovery(String(localized: "the server didn’t name a Cloudflare Access sign-in server"))
     }
 
     /// `<issuer>/.well-known/oauth-authorization-server` (RFC 8414).
@@ -116,21 +116,21 @@ enum AccessOAuth {
     static func validate(_ metadata: ServerMetadata, issuer: URL) throws {
         guard metadata.issuer.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
                 == issuer.absoluteString.trimmingCharacters(in: CharacterSet(charactersIn: "/")) else {
-            throw AccessError.discovery("the sign-in server identified itself differently")
+            throw AccessError.discovery(String(localized: "the sign-in server identified itself differently"))
         }
         var endpoints = [metadata.authorizationEndpoint, metadata.tokenEndpoint]
         endpoints += [metadata.registrationEndpoint, metadata.revocationEndpoint].compactMap { $0 }
         guard endpoints.allSatisfy({ $0.scheme == "https" && $0.host == issuer.host }) else {
-            throw AccessError.discovery("the sign-in server’s endpoints aren’t on its own HTTPS host")
+            throw AccessError.discovery(String(localized: "the sign-in server’s endpoints aren’t on its own HTTPS host"))
         }
         guard metadata.codeChallengeMethodsSupported?.contains("S256") == true else {
-            throw AccessError.discovery("the sign-in server doesn’t support PKCE (S256)")
+            throw AccessError.discovery(String(localized: "the sign-in server doesn’t support PKCE (S256)"))
         }
         guard metadata.tokenEndpointAuthMethodsSupported?.contains("none") == true else {
-            throw AccessError.discovery("the sign-in server doesn’t accept apps without a client secret")
+            throw AccessError.discovery(String(localized: "the sign-in server doesn’t accept apps without a client secret"))
         }
         guard metadata.registrationEndpoint != nil else {
-            throw AccessError.discovery("the sign-in server doesn’t allow apps to register")
+            throw AccessError.discovery(String(localized: "the sign-in server doesn’t allow apps to register"))
         }
     }
 
