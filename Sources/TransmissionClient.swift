@@ -97,7 +97,7 @@ final class RedirectRefuser: NSObject, URLSessionTaskDelegate, Sendable {
 
 /// Talks to a single Transmission daemon over JSON-RPC. Handles HTTP Basic auth
 /// and the CSRF `X-Transmission-Session-Id` 409 dance (see `rpc.pas`).
-actor TransmissionClient: ServerOptionsService, TorrentPropertiesService, WatchFolderClient {
+actor TransmissionClient: ServerOptionsService, TorrentPropertiesService, TorrentLabelService, WatchFolderClient {
     private let endpoint: URL
     private let authHeader: String?
     private let session: URLSession
@@ -274,6 +274,22 @@ actor TransmissionClient: ServerOptionsService, TorrentPropertiesService, WatchF
         try await sendIgnoringResult(method: "torrent-set", arguments: payload)
     }
 
+    func fetchTorrentLabels(hashes: [String]) async throws -> [TorrentLabelEntry] {
+        guard !hashes.isEmpty else { return [] }
+        struct Result: Decodable { let torrents: [TorrentLabelEntry] }
+        let response: RPCResponse<Result> = try await send(
+            method: "torrent-get", arguments: ["ids": hashes, "fields": ["hashString", "labels"]])
+        guard let torrents = response.arguments?.torrents else {
+            throw TransmissionError.decodingFailed(String(localized: "missing torrent labels"))
+        }
+        return torrents
+    }
+
+    func setTorrentLabels(_ labels: [TorrentLabel], hashes: [String]) async throws {
+        guard !hashes.isEmpty, hashes.allSatisfy({ !$0.isEmpty }) else { throw TorrentLabelEditError.selectionChanged }
+        try await sendIgnoringResult(method: "torrent-set", arguments: ["ids": hashes, "labels": labels.map(\.name)])
+    }
+
     /// Sets (or clears, with nil) the regular speed limit for one direction in
     /// KB/s. Like the legacy app, this also leaves turtle mode so the new limit
     /// is the one in force.
@@ -375,6 +391,14 @@ actor TransmissionClient: ServerOptionsService, TorrentPropertiesService, WatchF
         return response.arguments?.torrents.first?.files ?? []
     }
 
+    /// Files tab requests use a stable hash because a restarted daemon can reuse numeric IDs.
+    func fetchFiles(hash: String) async throws -> [TorrentFile] {
+        guard !hash.isEmpty else { return [] }
+        let args: [String: Any] = ["ids": [hash], "fields": ["id", "hashString", "files", "fileStats"]]
+        let response: RPCResponse<TorrentFilesArguments> = try await send(method: "torrent-get", arguments: args)
+        return response.arguments?.torrents.first { $0.hashString == hash }?.files ?? []
+    }
+
     /// Fetch the peer list for one torrent (`peers`). Kept separate from the
     /// list poll for the same reason as `fetchFiles` — the array is heavy and
     /// only needed for the selected torrent.
@@ -394,12 +418,13 @@ actor TransmissionClient: ServerOptionsService, TorrentPropertiesService, WatchF
         return response.arguments?.torrents.first
     }
 
-    /// Per-tracker announce/scrape state for one torrent. On demand, like
-    /// `fetchPeers`, to keep the list poll light.
-    func fetchTrackers(id: Int) async throws -> [TrackerStatsInfo] {
-        let args: [String: Any] = ["ids": [id], "fields": ["id", "trackerStats"]]
+    /// Per-tracker state and optional editing capability for the selected torrent.
+    func fetchTrackers(hash: String, includeTrackerList: Bool) async throws -> TorrentTrackersEntry? {
+        guard !hash.isEmpty else { return nil }
+        let fields = includeTrackerList ? ["hashString", "trackerStats", "trackerList"] : ["hashString", "trackerStats"]
+        let args: [String: Any] = ["ids": [hash], "fields": fields]
         let response: RPCResponse<TorrentTrackersArguments> = try await send(method: "torrent-get", arguments: args)
-        return response.arguments?.torrents.first?.trackerStats ?? []
+        return response.arguments?.torrents.first { $0.hashString == hash }
     }
 
     func setFilesWanted(id: Int, fileIndices: [Int], wanted: Bool) async throws {

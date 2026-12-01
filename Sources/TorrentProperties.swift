@@ -146,7 +146,7 @@ struct TorrentProperties: Decodable, Sendable, Equatable {
     static func same(_ property: TorrentProperty, _ a: ServerOptionValue?, _ b: ServerOptionValue?) -> Bool {
         guard let a, let b else { return a == nil && b == nil }
         if property == .trackerList, case .string(let x) = a, case .string(let y) = b {
-            return TrackerListText.tiers(x) == TrackerListText.tiers(y)
+            return TrackerListText.rawTiers(x) == TrackerListText.rawTiers(y)
         }
         return ServerOptionValue.matches(a, b)
     }
@@ -184,7 +184,8 @@ enum TrackerListText {
         return rawTiers(text).joined().first { !seen.insert($0).inserted }
     }
 
-    private static func rawTiers(_ text: String) -> [[String]] {
+    /// Parse formatting without hiding repeated URLs or changing their order.
+    static func rawTiers(_ text: String) -> [[String]] {
         var result: [[String]] = []
         var current: [String] = []
         for raw in text.replacingOccurrences(of: "\r\n", with: "\n").components(separatedBy: "\n") {
@@ -199,7 +200,11 @@ enum TrackerListText {
 
     /// Canonical text for `tiers`.
     static func normalized(_ text: String) -> String {
-        tiers(text).map { $0.joined(separator: "\n") }.joined(separator: "\n\n")
+        render(tiers(text))
+    }
+
+    static func render(_ tiers: [[String]]) -> String {
+        tiers.map { $0.joined(separator: "\n") }.joined(separator: "\n\n")
     }
 }
 
@@ -402,11 +407,13 @@ struct TorrentPropertiesEditor: Sendable {
 
     /// Every changed key reads back as sent on every torrent.
     static func mismatches(_ changes: [TorrentProperty: ServerOptionValue], in readback: [TorrentProperties],
-                           hashes: [String]) -> [TorrentProperty] {
+                           hashes: [String],
+                           matches: (TorrentProperty, ServerOptionValue?, ServerOptionValue?) -> Bool = TorrentProperties.same)
+        -> [TorrentProperty] {
         let byHash = Dictionary(readback.map { ($0.hashString, $0) }, uniquingKeysWith: { a, _ in a })
         return TorrentProperty.allCases.filter { property in
             guard let desired = changes[property] else { return false }
-            return hashes.contains { !TorrentProperties.same(property, byHash[$0]?.value(property), desired) }
+            return hashes.contains { !matches(property, byHash[$0]?.value(property), desired) }
         }
     }
 }
@@ -441,11 +448,12 @@ final class TorrentPropertiesSession {
         editor?.set(property, text: text)
     }
 
-    func load() async throws {
+    func load(checkOptions: (ServerOptionsSnapshot) throws -> Void = { _ in }) async throws {
         guard !isBusy else { return }
         isBusy = true
         defer { isBusy = false }
         let options = try await service.fetchServerOptions()
+        try checkOptions(options)
         let torrents = try await service.fetchTorrentProperties(hashes: hashes)
         guard Set(torrents.map(\.hashString)) == Set(hashes) else {
             throw ServerOptionsError(message: String(localized: "Some selected torrents are no longer available."))
@@ -459,7 +467,8 @@ final class TorrentPropertiesSession {
     }
 
     /// Conflict check, `torrent-set` with the changed keys only, then readback.
-    func apply() async throws {
+    func apply(checkLatest: ([TorrentProperties]) throws -> Void = { _ in },
+               matchesReadback: (TorrentProperty, ServerOptionValue?, ServerOptionValue?) -> Bool = TorrentProperties.same) async throws {
         guard !isBusy, let editor else { return }
         guard !needsReload else { throw ServerOptionsError(message: String(localized: "Click Revert to load the current values before applying again.")) }
         let initial = try editor.patch()
@@ -467,12 +476,13 @@ final class TorrentPropertiesSession {
         isBusy = true
         defer { isBusy = false }
         let latest = try await service.fetchTorrentProperties(hashes: hashes)
+        try checkLatest(latest)
         let changes = try editor.checkedPatch(latest: latest)
         needsReload = true
         do {
             try await service.setTorrentProperties(hashes: hashes, arguments: changes)
             let verified = try await service.fetchTorrentProperties(hashes: hashes)
-            let wrong = TorrentPropertiesEditor.mismatches(changes, in: verified, hashes: hashes)
+            let wrong = TorrentPropertiesEditor.mismatches(changes, in: verified, hashes: hashes, matches: matchesReadback)
             guard wrong.isEmpty else {
                 let titles = wrong.map(\.title).joined(separator: ", ")
                 throw ServerOptionsError(message: String(localized: "The server did not keep: \(titles)."))
@@ -483,6 +493,168 @@ final class TorrentPropertiesSession {
             needsReload = false
         } catch {
             throw ServerOptionsError(message: String(localized: "The change could not be fully verified. \(error.localizedDescription) Click Revert to load the current values."))
+        }
+    }
+}
+
+enum TrackerRowAction: Sendable {
+    case add(String)
+    case replace(announce: String, with: String)
+    case remove(announce: String)
+}
+
+enum TrackerRowEditError: Error, Equatable {
+    case unsupported
+    case staleTracker
+    case invalidURL
+    case duplicateURL
+    case tierConflict
+    case conflict
+    case targetChanged
+    case unverified
+}
+
+@MainActor
+enum TrackerRowEditor {
+    static func apply(_ action: TrackerRowAction, service: any TorrentPropertiesService, hash: String,
+                      isCurrent: @MainActor @Sendable () -> Bool) async throws {
+        func requireCurrent() throws {
+            guard !hash.isEmpty, !Task.isCancelled, isCurrent() else { throw TrackerRowEditError.targetChanged }
+        }
+
+        try requireCurrent()
+        let session = TorrentPropertiesSession(service: service, hashes: [hash])
+        var stripIPv6Brackets = false
+        try await session.load(checkOptions: { options in
+            try requireCurrent()
+            guard options.supportsTrackerList else { throw TrackerRowEditError.unsupported }
+            stripIPv6Brackets = options.capabilities.requiresLegacyTrackerIPv6Spelling
+        })
+        try requireCurrent()
+        guard let baseline = session.editor?.torrents.first?.trackerList else {
+            throw TrackerRowEditError.unsupported
+        }
+        let original = TrackerListText.rawTiers(baseline)
+        let (updated, operatedURL) = try applying(action, to: original, stripIPv6Brackets: stripIPv6Brackets)
+        guard updated != original else { return }
+        session.set(.trackerList, text: TrackerListText.render(updated))
+
+        do {
+            try await session.apply(checkLatest: { latest in
+                try requireCurrent()
+                guard let torrent = latest.first, latest.count == 1, torrent.hashString == hash else {
+                    throw TrackerRowEditError.staleTracker
+                }
+                guard let trackerList = torrent.trackerList else { throw TrackerRowEditError.unsupported }
+                guard TrackerListText.rawTiers(trackerList) == original else { throw TrackerRowEditError.conflict }
+            }, matchesReadback: { property, actual, expected in
+                guard property == .trackerList, let operatedURL,
+                      case .string(let actual)? = actual, case .string(let expected)? = expected else {
+                    return TorrentProperties.same(property, actual, expected)
+                }
+                return matchesTrackerReadback(actual, expected: expected, moving: operatedURL)
+            })
+        } catch {
+            if session.needsReload { throw TrackerRowEditError.unverified }
+            throw error
+        }
+    }
+
+    private static func applying(_ action: TrackerRowAction, to original: [[String]], stripIPv6Brackets: Bool) throws
+        -> (tiers: [[String]], operatedURL: String?) {
+        func validURL(_ input: String, replacing old: String? = nil) throws -> String {
+            let url = input.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard TrackerListText.isValidURL(url) else { throw TrackerRowEditError.invalidURL }
+            guard url == old || !original.joined().contains(url) else { throw TrackerRowEditError.duplicateURL }
+            return url
+        }
+
+        func location(of announce: String) throws -> (tier: Int, row: Int) {
+            var location: (Int, Int)?
+            for tier in original.indices {
+                for row in original[tier].indices where original[tier][row] == announce {
+                    guard location == nil else { throw TrackerRowEditError.conflict }
+                    location = (tier, row)
+                }
+            }
+            guard let location else { throw TrackerRowEditError.staleTracker }
+            return location
+        }
+
+        var updated = original
+        let operatedURL: String?
+        switch action {
+        case .add(let input):
+            let url = try validURL(input)
+            operatedURL = url
+            let siblingTier = TrackerEndpoint(url, stripIPv6Brackets: stripIPv6Brackets).flatMap { endpoint in
+                original.firstIndex { $0.contains { TrackerEndpoint($0, stripIPv6Brackets: stripIPv6Brackets) == endpoint } }
+            }
+            if let siblingTier { updated[siblingTier].append(url) }
+            else { updated.append([url]) }
+        case .replace(let announce, let input):
+            let (tier, row) = try location(of: announce)
+            let url = try validURL(input, replacing: announce)
+            operatedURL = url
+            updated[tier][row] = url
+        case .remove(let announce):
+            let (tier, row) = try location(of: announce)
+            operatedURL = nil
+            updated[tier].remove(at: row)
+            if updated[tier].isEmpty { updated.remove(at: tier) }
+        }
+        // A whole-list write must never strip an unrelated duplicate on the server.
+        let urls = updated.flatMap { $0 }
+        guard Set(urls).count == urls.count else { throw TrackerRowEditError.conflict }
+        if updated != original {
+            // Transmission groups siblings together when it reparses the list.
+            var endpointTiers: [TrackerEndpoint: Int] = [:]
+            for (tier, announcements) in updated.enumerated() {
+                for url in announcements {
+                    guard let endpoint = TrackerEndpoint(url, stripIPv6Brackets: stripIPv6Brackets) else { continue }
+                    if let previous = endpointTiers.updateValue(tier, forKey: endpoint), previous != tier {
+                        throw TrackerRowEditError.tierConflict
+                    }
+                }
+            }
+        }
+        return (updated, operatedURL)
+    }
+
+    private static func matchesTrackerReadback(_ actual: String, expected: String, moving announce: String) -> Bool {
+        let expectedTiers = TrackerListText.rawTiers(expected)
+        var actualTiers = TrackerListText.rawTiers(actual)
+        guard let tier = expectedTiers.firstIndex(where: { $0.contains(announce) }),
+              let expectedRow = expectedTiers[tier].firstIndex(of: announce),
+              actualTiers.count == expectedTiers.count, actualTiers[tier].count == expectedTiers[tier].count,
+              let actualRow = actualTiers[tier].firstIndex(of: announce) else { return false }
+        actualTiers[tier].remove(at: actualRow)
+        actualTiers[tier].insert(announce, at: expectedRow)
+        return actualTiers == expectedTiers
+    }
+
+    /// Transmission groups raw host and path tokens. Version 4.0 removes
+    /// IPv6 brackets before comparing hosts, while 4.1 retains them.
+    private struct TrackerEndpoint: Hashable {
+        let host: Substring
+        let path: Substring
+
+        init?(_ url: String, stripIPv6Brackets: Bool) {
+            guard let colon = url.firstIndex(of: ":") else { return nil }
+            let address = url[url.index(after: colon)...]
+            guard address.hasPrefix("//") else { return nil }
+            let location = address.dropFirst(2)
+            let authority = location.prefix { !"/?#".contains($0) }
+            guard !authority.isEmpty else { return nil }
+            path = location[authority.endIndex...].prefix { !"?#".contains($0) }
+            if authority.first == "[" {
+                guard let bracket = authority.firstIndex(of: "]") else { return nil }
+                host = stripIPv6Brackets ? authority.dropFirst()[..<bracket] : authority[...bracket]
+            } else if authority.filter({ $0 == ":" }).count > 1 {
+                host = authority
+            } else {
+                host = authority.prefix { $0 != ":" }
+            }
         }
     }
 }

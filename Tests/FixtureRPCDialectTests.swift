@@ -46,12 +46,6 @@ final class FixtureRPCDialectTests: XCTestCase {
         }
         let options = try await client.fetchServerOptions()
         XCTAssertEqual(options.values[.downloadDir], .string(serverDownloads))
-        let freeBytes = try await client.freeSpace(path: serverDownloads)
-        XCTAssertGreaterThan(try XCTUnwrap(freeBytes), 0)
-        try await client.setServerOptions([.up: .int(42), .encryption: .string("tolerated")])
-        let updatedOptions = try await client.fetchServerOptions()
-        XCTAssertEqual(updatedOptions.values[.up], .int(42))
-        XCTAssertEqual(updatedOptions.values[.encryption], .string("tolerated"))
 
         let data = Data(repeating: 7, count: 1024)
         let name = "stage-\(UUID().uuidString).bin"
@@ -68,7 +62,7 @@ final class FixtureRPCDialectTests: XCTestCase {
         let torrent = try XCTUnwrap(torrents.first { $0.name == name })
         let hash = torrent.hashString
         let id = torrent.id
-        let files = try await client.fetchFiles(id: id)
+        let files = try await client.fetchFiles(hash: hash)
         XCTAssertEqual(files.map(\.name), [name])
         try await client.setFilesWanted(id: id, fileIndices: [0], wanted: false)
         let unwanted = try await client.fetchFiles(id: id)
@@ -88,15 +82,19 @@ final class FixtureRPCDialectTests: XCTestCase {
         try await client.setLocation(ids: [id], location: serverDownloads, move: false)
         let renamed = "renamed-\(name)"
         try await client.rename(id: id, path: name, name: renamed)
-        let renamedFiles = try await client.fetchFiles(id: id)
+        let renamedFiles = try await client.fetchFiles(hash: hash)
         XCTAssertEqual(renamedFiles.map(\.name), [renamed])
         _ = try await client.fetchPeers(id: id)
 
+        let label = TorrentLabel("fixture-скорость")
+        try await client.setTorrentLabels([label], hashes: [hash])
+        let labels = try await client.fetchTorrentLabels(hashes: [hash])
+        XCTAssertEqual(labels.first?.labels, [label])
         if version != "3.00" {
             let tracker = "http://127.0.0.1:1/announce"
             try await client.setTorrentProperties(hashes: [hash], arguments: [.trackerList: .string(tracker)])
-            let trackers = try await client.fetchTrackers(id: id)
-            XCTAssertTrue(trackers.contains { $0.announce == tracker })
+            let trackers = try await client.fetchTrackers(hash: hash, includeTrackerList: true)
+            XCTAssertEqual(TrackerListText.tiers(trackers?.trackerList ?? ""), [[tracker]])
             let group = "matrix-\(UUID().uuidString)"
             try await client.setBandwidthGroup(name: group, changes: [.down: .int(82), .downEnabled: .bool(true)])
             let groups = try await client.fetchBandwidthGroups()

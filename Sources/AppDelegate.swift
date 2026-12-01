@@ -12,6 +12,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                                          action: #selector(toggleToolbar(_:)), keyEquivalent: "")
     private let toolbarLabelsItem = NSMenuItem(title: String(localized: "Show Button Labels"),
                                                action: #selector(toggleToolbarLabels(_:)), keyEquivalent: "")
+    private let sidebarLabelsItem = NSMenuItem(title: String(localized: "Show Labels in Sidebar"),
+                                               action: #selector(toggleSidebarLabels(_:)), keyEquivalent: "")
     /// The one Settings window (General + per-server settings), created lazily on first open.
     private var settingsController: SettingsWindowController?
     private var watchFolderProcessor: WatchFolderProcessor?
@@ -543,6 +545,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         viewMenu.addItem(toolbarItem)
         viewMenu.addItem(withTitle: String(localized: "Customize Toolbar…"),
                          action: #selector(NSWindow.runToolbarCustomizationPalette(_:)), keyEquivalent: "")
+        viewMenu.addItem(.separator())
+        sidebarLabelsItem.target = self
+        viewMenu.addItem(sidebarLabelsItem)
         viewMenuItem.submenu = viewMenu
 
         // Torrent menu — mirrors the right-click context menu. Targets are nil so
@@ -592,6 +597,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         torrentMenu.addItem(withTitle: String(localized: "Priority"), action: nil, keyEquivalent: "")
             .submenu = prioritySub
+        MainWindowController.addLabelMenuItems(to: torrentMenu)
 
         torrentMenu.addItem(.separator())
 
@@ -746,6 +752,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         item.submenu = controller.makeSpeedLimitsMenu()
     }
 
+    @objc private func toggleSidebarLabels(_ sender: NSMenuItem) {
+        windowController?.toggleSidebarLabels()
+    }
+
     /// View ▸ Show Title Bar: same setting as Settings ▸ General ▸ Title bar.
     @objc private func toggleTitleBar(_ sender: NSMenuItem) {
         var layout = config.toolbarLayout
@@ -804,6 +814,9 @@ extension AppDelegate: NSMenuItemValidation {
             let toolbar = NSApp.keyWindow?.toolbar
             item.state = toolbar?.isVisible == true ? .on : .off
             return toolbar != nil
+        case sidebarLabelsItem:
+            item.state = windowController?.sidebar.showsLabels == true ? .on : .off
+            return windowController != nil
         default: break
         }
         return true

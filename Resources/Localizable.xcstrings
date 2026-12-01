@@ -655,6 +655,26 @@
         }
       }
     },
+    "Add Label": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Добавить метку"
+          }
+        }
+      }
+    },
+    "Add Label…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Добавить метку…"
+          }
+        }
+      }
+    },
     "Add Magnet or URL…": {
       "localizations": {
         "ru": {
@@ -721,6 +741,26 @@
         }
       }
     },
+    "Add Tracker": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Добавить трекер"
+          }
+        }
+      }
+    },
+    "Add Tracker…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Добавить трекер…"
+          }
+        }
+      }
+    },
     "Add header": {
       "localizations": {
         "ru": {
@@ -747,6 +787,50 @@
           "stringUnit": {
             "state": "translated",
             "value": "Добавить сервер"
+          }
+        }
+      }
+    },
+    "Add this label to %lld selected torrents.": {
+      "localizations": {
+        "ru": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Добавить метку к %lld выбранному торренту."
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Добавить метку к %lld выбранным торрентам."
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Добавить метку к %lld выбранным торрентам."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Добавить метку к %lld выбранного торрента."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Add this label to the selected torrent.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Добавить метку к выбранному торренту."
           }
         }
       }
@@ -867,6 +951,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Альт. скорость отдачи (кБ/с)"
+          }
+        }
+      }
+    },
+    "Another tracker group already uses this host and path. Enter a URL with a different host or path.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Другая группа трекеров уже использует этот хост и путь. Введите URL с другим хостом или путём."
           }
         }
       }
@@ -1279,6 +1373,26 @@
         }
       }
     },
+    "Check the selected torrents before trying again.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверьте выбранные торренты перед повторной попыткой."
+          }
+        }
+      }
+    },
+    "Check the selection and try again.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверьте выбор и повторите попытку."
+          }
+        }
+      }
+    },
     "Check the server names and connection addresses in Settings before exporting.": {
       "localizations": {
         "ru": {
@@ -1295,6 +1409,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Проверяется"
+          }
+        }
+      }
+    },
+    "Checking labels…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверка меток…"
           }
         }
       }
@@ -1759,6 +1883,26 @@
         }
       }
     },
+    "Copy File Path": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Скопировать путь файла"
+          }
+        }
+      }
+    },
+    "Copy File Paths": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Скопировать пути файлов"
+          }
+        }
+      }
+    },
     "Copy Link": {
       "localizations": {
         "ru": {
@@ -2017,6 +2161,56 @@
           "stringUnit": {
             "state": "translated",
             "value": "Не удалось начать вход: %@."
+          }
+        }
+      }
+    },
+    "Couldn’t update labels": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось обновить метки"
+          }
+        }
+      }
+    },
+    "Couldn’t update trackers": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось обновить трекеры"
+          }
+        }
+      }
+    },
+    "Couldn’t verify label changes": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось проверить изменения меток"
+          }
+        }
+      }
+    },
+    "Couldn’t verify label changes on %@": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось проверить изменения меток на сервере «%@»"
+          }
+        }
+      }
+    },
+    "Couldn’t verify tracker changes. Check the tracker list before trying again.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось проверить изменения. Проверьте список трекеров перед повторной попыткой."
           }
         }
       }
@@ -2683,6 +2877,26 @@
         }
       }
     },
+    "Edit Tracker": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Изменить трекер"
+          }
+        }
+      }
+    },
+    "Edit Tracker…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Изменить трекер…"
+          }
+        }
+      }
+    },
     "Editing trackers needs Transmission 4.0 or later.": {
       "localizations": {
         "ru": {
@@ -2823,6 +3037,16 @@
         }
       }
     },
+    "Enter a label.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Введите метку."
+          }
+        }
+      }
+    },
     "Enter a name for each custom header.": {
       "localizations": {
         "ru": {
@@ -2849,6 +3073,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Введите одно расширение файла без подстановочных знаков."
+          }
+        }
+      }
+    },
+    "Enter an HTTP, HTTPS, or UDP tracker URL.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Введите URL трекера с протоколом HTTP, HTTPS или UDP."
           }
         }
       }
@@ -3655,6 +3889,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "Продолжить редактирование"
+          }
+        }
+      }
+    },
+    "Label": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Метка"
+          }
+        }
+      }
+    },
+    "Labels": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Метки"
+          }
+        }
+      }
+    },
+    "Last Activity": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Последняя активность"
           }
         }
       }
@@ -4959,6 +5223,16 @@
         }
       }
     },
+    "Remaining": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Остаток"
+          }
+        }
+      }
+    },
     "Remote→local, one per line.\ne.g.  /video=/Volumes/Video\nLocal side also accepts smb://host/share/path, resolved to wherever that share is currently mounted.": {
       "localizations": {
         "ru": {
@@ -5033,6 +5307,26 @@
         }
       }
     },
+    "Remove Label": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить метку"
+          }
+        }
+      }
+    },
+    "Remove Label…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить метку…"
+          }
+        }
+      }
+    },
     "Remove Rule": {
       "localizations": {
         "ru": {
@@ -5073,6 +5367,26 @@
         }
       }
     },
+    "Remove Tracker…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить трекер…"
+          }
+        }
+      }
+    },
+    "Remove commas from the label.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Уберите запятые из метки."
+          }
+        }
+      }
+    },
     "Remove header": {
       "localizations": {
         "ru": {
@@ -5089,6 +5403,42 @@
           "stringUnit": {
             "state": "translated",
             "value": "Удалить сервер"
+          }
+        }
+      }
+    },
+    "Remove this label from %lld of %lld selected torrents.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Remove this label from %1$lld of %2$lld selected torrents."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить метку у %1$lld из %2$lld выбранных торрентов."
+          }
+        }
+      }
+    },
+    "Remove this label from the selected torrent.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить метку у выбранного торрента."
+          }
+        }
+      }
+    },
+    "Remove this tracker?": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить этот трекер?"
           }
         }
       }
@@ -5403,6 +5753,16 @@
         }
       }
     },
+    "Seeding Time": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Время раздачи"
+          }
+        }
+      }
+    },
     "Seeding finished script": {
       "localizations": {
         "ru": {
@@ -5693,6 +6053,16 @@
         }
       }
     },
+    "Show Labels in Sidebar": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Показывать метки в боковой панели"
+          }
+        }
+      }
+    },
     "Show Title Bar": {
       "localizations": {
         "ru": {
@@ -5915,6 +6285,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Некоторые выбранные торренты больше недоступны."
+          }
+        }
+      }
+    },
+    "Source": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Источник"
           }
         }
       }
@@ -6405,6 +6785,16 @@
         }
       }
     },
+    "The selected torrents already have this label.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "У выбранных торрентов уже есть эта метка."
+          }
+        }
+      }
+    },
     "The selected torrents changed on the server. Click Revert to reload them.": {
       "localizations": {
         "ru": {
@@ -6421,6 +6811,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Выбранные торренты изменились на сервере. Откройте выбор группы заново."
+          }
+        }
+      }
+    },
+    "The selected torrents have no labels to remove.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "У выбранных торрентов нет меток для удаления."
+          }
+        }
+      }
+    },
+    "The selection changed. Open the label action again.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выбор изменился. Запустите действие с метками ещё раз."
           }
         }
       }
@@ -6481,6 +6891,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Сервер не ответил."
+          }
+        }
+      }
+    },
+    "The server didn’t return labels for the selected torrents.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сервер не вернул метки выбранных торрентов."
           }
         }
       }
@@ -6759,6 +7179,16 @@
         }
       }
     },
+    "This torrent already has that tracker.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "У этого торрента уже есть такой трекер."
+          }
+        }
+      }
+    },
     "Thu": {
       "localizations": {
         "ru": {
@@ -6869,6 +7299,16 @@
         }
       }
     },
+    "Tracker URL": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "URL трекера"
+          }
+        }
+      }
+    },
     "Trackers": {
       "localizations": {
         "ru": {
@@ -6895,6 +7335,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Трекеры можно менять для одного торрента за раз."
+          }
+        }
+      }
+    },
+    "Trackers changed on the server. Check the current list and try again.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Трекеры изменились на сервере. Проверьте текущий список и повторите попытку."
           }
         }
       }
@@ -7201,6 +7651,26 @@
         }
       }
     },
+    "Updating labels…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Обновление меток…"
+          }
+        }
+      }
+    },
+    "Updating trackers…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Обновление трекеров…"
+          }
+        }
+      }
+    },
     "Updating…": {
       "localizations": {
         "ru": {
@@ -7357,6 +7827,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "Значение"
+          }
+        }
+      }
+    },
+    "Verified the requested label state on %lld of %lld torrents on %@.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Verified the requested label state on %1$lld of %2$lld torrents on %3$@."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Результат подтверждён для %1$lld из %2$lld торрентов на сервере «%3$@»."
+          }
+        }
+      }
+    },
+    "Verified the requested label state on %lld of %lld torrents.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Verified the requested label state on %1$lld of %2$lld torrents."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Результат подтверждён для %1$lld из %2$lld торрентов."
           }
         }
       }
@@ -8013,6 +8515,16 @@
         }
       }
     },
+    "missing torrent labels": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "отсутствуют метки торрентов"
+          }
+        }
+      }
+    },
     "missing torrent properties": {
       "localizations": {
         "ru": {
@@ -8600,6 +9112,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Недопустимое имя заголовка «%@». Используйте только буквы, цифры и дефис."
+          }
+        }
+      }
+    },
+    "“%@” will be removed from this torrent.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Трекер «%@» будет удалён из этого торрента."
           }
         }
       }

@@ -41,17 +41,20 @@ enum Formatters {
         switch seconds {
         case ..<(-1): return ""
         case -1: return "∞"
-        default:
-            if seconds == 0 { return String(localized: "Done") }
-            let d = seconds / 86400
-            let h = (seconds % 86400) / 3600
-            let m = (seconds % 3600) / 60
-            let s = seconds % 60
-            if d > 0 { return String(localized: "\(d)d \(h)h") }
-            if h > 0 { return String(localized: "\(h)h \(m)m") }
-            if m > 0 { return String(localized: "\(m)m \(s)s") }
-            return String(localized: "\(s)s")
+        case 0: return String(localized: "Done")
+        default: return duration(seconds)
         }
+    }
+
+    static func duration(_ seconds: Int) -> String {
+        let d = seconds / 86400
+        let h = (seconds % 86400) / 3600
+        let m = (seconds % 3600) / 60
+        let s = seconds % 60
+        if d > 0 { return String(localized: "\(d)d \(h)h") }
+        if h > 0 { return String(localized: "\(h)h \(m)m") }
+        if m > 0 { return String(localized: "\(m)m \(s)s") }
+        return String(localized: "\(s)s")
     }
 
     /// Compact, region-aware numeric date (e.g. `6/13/26`). Used for the Added

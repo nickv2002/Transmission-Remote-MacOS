@@ -37,9 +37,12 @@ final class TorrentTrackerTests: XCTestCase {
     }
 
     func testDecodeTrackersArguments() throws {
-        let json = #"{"torrents":[{"id":7,"trackerStats":[{"id":0,"announce":"udp://a:1"},{"id":1,"announce":"udp://b:2"}]}]}"#
+        let json = #"{"torrents":[{"hashString":"0123456789abcdef0123456789abcdef01234567","trackerStats":[{"id":0,"announce":"udp://a:1"},{"id":1,"announce":"udp://b:2"}],"trackerList":"udp://a:1\n\nudp://b:2\n"}]}"#
         let args = try JSONDecoder().decode(TorrentTrackersArguments.self, from: Data(json.utf8))
-        XCTAssertEqual(args.torrents.first?.trackerStats.map(\.announce), ["udp://a:1", "udp://b:2"])
+        let torrent = try XCTUnwrap(args.torrents.first)
+        XCTAssertEqual(torrent.hashString, "0123456789abcdef0123456789abcdef01234567")
+        XCTAssertEqual(torrent.trackerStats.map(\.announce), ["udp://a:1", "udp://b:2"])
+        XCTAssertEqual(torrent.trackerList, "udp://a:1\n\nudp://b:2\n")
     }
 
     // MARK: - Status text
@@ -147,11 +150,15 @@ final class TorrentTrackerTests: XCTestCase {
     }
 
     func testTrackersArgumentsWithNoTorrentsOrStats() throws {
-        let empty = try JSONDecoder().decode(TorrentTrackersArguments.self, from: Data(#"{"torrents":[]}"#.utf8))
+        let decoder = JSONDecoder()
+        let empty = try decoder.decode(TorrentTrackersArguments.self, from: Data(#"{"torrents":[]}"#.utf8))
         XCTAssertTrue(empty.torrents.isEmpty)
-        let none = try JSONDecoder().decode(TorrentTrackersArguments.self,
-                                            from: Data(#"{"torrents":[{"id":1,"trackerStats":[]}]}"#.utf8))
-        XCTAssertEqual(none.torrents.first?.trackerStats.count, 0)
+        let json = #"{"torrents":[{"hashString":"0123456789abcdef0123456789abcdef01234567","trackerStats":[]},{"hashString":"abcdef0123456789abcdef0123456789abcdef01","trackerStats":[],"trackerList":""}]}"#
+        let args = try decoder.decode(TorrentTrackersArguments.self, from: Data(json.utf8))
+        XCTAssertEqual(args.torrents.map(\.hashString),
+                       ["0123456789abcdef0123456789abcdef01234567", "abcdef0123456789abcdef0123456789abcdef01"])
+        XCTAssertTrue(args.torrents.allSatisfy { $0.trackerStats.isEmpty })
+        XCTAssertEqual(args.torrents.map(\.trackerList), [nil, ""])
     }
 
     func testUpdatingTrackersDoNotCountAsScheduledWhenSortingByUpdateIn() {

@@ -184,7 +184,7 @@ struct TransmissionRPCNegotiationTests {
         #expect(encryption == .string("tolerated"))
         let directory = "/Volumes/Файлы/allowed"
         try await client.setServerOptions([.encryption: encryption, .cacheSize: .int(24), .downloadDir: .string(directory)])
-        let decoded = try #require(try await client.fetchFiles(id: 7).first)
+        let decoded = try #require(try await client.fetchFiles(hash: hash).first)
         #expect(decoded.name == name && decoded.bytesCompleted == 4 && !decoded.wanted)
         try await client.addWatchedTorrent(Data([1, 2, 3]), infoHash: hash, downloadDir: directory)
         let sent = try payloads(host)
@@ -197,7 +197,7 @@ struct TransmissionRPCNegotiationTests {
         #expect(settings["cache_size_mib"] as? Int == 24)
         #expect(settings["download_dir"] as? String == directory)
         let fetch = try #require(sent[3]["params"] as? [String: Any])
-        #expect(fetch["fields"] as? [String] == ["id", "files", "file_stats"])
+        #expect(fetch["fields"] as? [String] == ["id", "hash_string", "files", "file_stats"])
         let add = try #require(sent[4]["params"] as? [String: Any])
         #expect(add["download_dir"] as? String == directory && add["paused"] == nil)
     }

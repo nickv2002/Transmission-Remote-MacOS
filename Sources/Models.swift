@@ -127,6 +127,8 @@ struct Torrent: Codable, Sendable, Identifiable, Equatable {
     let peersGettingFromUs: Int
     let addedDate: Double
     let hashString: String
+    /// Nil when this poll omitted labels or the daemon does not expose them.
+    let labels: [TorrentLabel]?
     let queuePosition: Int
     let bandwidthPriorityRaw: Int
     let trackers: [TrackerInfo]
@@ -135,6 +137,7 @@ struct Torrent: Codable, Sendable, Identifiable, Equatable {
     let errorCode: Int
     let doneDate: Double
     let activityDate: Double
+    let secondsSeeding: Int?
     let downloadedEver: Int64
     let uploadedEver: Int64
     let seedRatioLimit: Double
@@ -161,6 +164,7 @@ struct Torrent: Codable, Sendable, Identifiable, Equatable {
         case peersGettingFromUs
         case addedDate
         case hashString
+        case labels
         case queuePosition
         case bandwidthPriorityRaw = "bandwidthPriority"
         case trackers
@@ -169,6 +173,7 @@ struct Torrent: Codable, Sendable, Identifiable, Equatable {
         case errorCode = "error"
         case doneDate
         case activityDate
+        case secondsSeeding
         case downloadedEver
         case uploadedEver
         case seedRatioLimit
@@ -200,6 +205,7 @@ struct Torrent: Codable, Sendable, Identifiable, Equatable {
         errorString = try c.decodeIfPresent(String.self, forKey: .errorString) ?? ""
         addedDate = try c.decodeIfPresent(Double.self, forKey: .addedDate) ?? 0
         hashString = try c.decodeIfPresent(String.self, forKey: .hashString) ?? ""
+        labels = try? c.decode([TorrentLabel].self, forKey: .labels)
         queuePosition = try c.decodeIfPresent(Int.self, forKey: .queuePosition) ?? 0
         bandwidthPriorityRaw = try c.decodeIfPresent(Int.self, forKey: .bandwidthPriorityRaw) ?? 0
         errorCode = try c.decodeIfPresent(Int.self, forKey: .errorCode) ?? 0
@@ -212,6 +218,7 @@ struct Torrent: Codable, Sendable, Identifiable, Equatable {
         peersGettingFromUs = try c.decodeIfPresent(Int.self, forKey: .peersGettingFromUs) ?? 0
         doneDate = try c.decodeIfPresent(Double.self, forKey: .doneDate) ?? 0
         activityDate = try c.decodeIfPresent(Double.self, forKey: .activityDate) ?? 0
+        secondsSeeding = try c.decodeIfPresent(Int.self, forKey: .secondsSeeding)
         downloadedEver = try c.decodeIfPresent(Int64.self, forKey: .downloadedEver) ?? 0
         uploadedEver = try c.decodeIfPresent(Int64.self, forKey: .uploadedEver) ?? 0
         seedRatioLimit = try c.decodeIfPresent(Double.self, forKey: .seedRatioLimit) ?? 0
@@ -328,10 +335,10 @@ struct Torrent: Codable, Sendable, Identifiable, Equatable {
     /// The remote path of the torrent itself, or (with `fileName`) a file inside
     /// it: the normalized download dir + the torrent's name, or + the file's
     /// relative name. This is the path fed to `ServerConfig.mapRemoteToLocal(_:)`
-    /// for Reveal in Finder / Open / drag-out-to-Finder — kept in one place so
-    /// those three call sites can't drift apart.
+    /// for Reveal in Finder / Open / drag-out-to-Finder and copied as plain text.
     func remotePath(fileName: String? = nil) -> String {
-        normalizedDownloadDir + "/" + (fileName ?? name)
+        let directory = normalizedDownloadDir
+        return (directory == "/" ? directory : directory + "/") + (fileName ?? name)
     }
 
     /// Host of the torrent's primary tracker (e.g. `tracker.example.org`), or nil.
@@ -400,8 +407,7 @@ struct Torrent: Codable, Sendable, Identifiable, Equatable {
     }
 
     /// Field groups the regular poll can request. Each one is asked for only while
-    /// the UI that shows it is on screen (see `MainWindowController.requiredFieldGroups`),
-    /// so a hidden column or a closed Info tab costs nothing on the wire.
+    /// the UI needs it for a visible column, a retained sort, or a detail tab.
     struct FieldGroups: OptionSet, Sendable {
         let rawValue: Int
         /// Seeds and Peers columns: connected counts plus the tracker scrape totals.
@@ -416,7 +422,13 @@ struct Torrent: Codable, Sendable, Identifiable, Equatable {
         static let info = FieldGroups(rawValue: 1 << 4)
         /// Completed column (`doneDate`).
         static let completed = FieldGroups(rawValue: 1 << 5)
-        static let all: FieldGroups = [.seedsAndPeers, .uploaded, .ratioLimit, .added, .info, .completed]
+        /// Seeding Time and Last Activity are independent of the heavier Info group.
+        static let seedingTime = FieldGroups(rawValue: 1 << 6)
+        static let lastActivity = FieldGroups(rawValue: 1 << 7)
+        /// Labels are requested only when the sidebar asks for them.
+        static let labels = FieldGroups(rawValue: 1 << 8)
+        static let all: FieldGroups = [.seedsAndPeers, .uploaded, .ratioLimit, .added, .info, .completed,
+                                       .seedingTime, .lastActivity]
     }
 
     /// Always requested: identity, sidebar and filter inputs (`trackers`,
@@ -436,23 +448,28 @@ struct Torrent: Codable, Sendable, Identifiable, Equatable {
         case .ratioLimit: return ["seedRatioLimit", "seedRatioMode"]
         case .added: return ["addedDate"]
         case .completed: return ["doneDate"]
+        case .seedingTime: return ["secondsSeeding"]
+        case .lastActivity: return ["activityDate"]
+        case .labels: return ["labels"]
         case .info: return ["peersConnected", "peersSendingToUs", "peersGettingFromUs", "addedDate",
                             "comment", "doneDate", "activityDate", "downloadedEver", "uploadedEver"]
         default: return []
         }
     }
 
-    /// The `torrent-get` field list for the given groups: the base fields plus each
-    /// requested group's fields, de-duplicated in first-seen order.
-    static func fields(for groups: FieldGroups) -> [String] {
-        let all = baseFields + [FieldGroups.seedsAndPeers, .uploaded, .ratioLimit, .added, .info, .completed]
-            .filter { groups.contains($0) }
+    /// Add required fields in first-seen order. Keep the first paint slim apart
+    /// from these cheap scalars when their columns or sort keys need them.
+    static func fields(for groups: FieldGroups, firstFetch: Bool = false) -> [String] {
+        let base = firstFetch ? firstFetchFields : baseFields
+        let candidates: [FieldGroups] = firstFetch ? [.seedingTime, .lastActivity, .labels]
+            : [.seedsAndPeers, .uploaded, .ratioLimit, .added, .info, .completed, .seedingTime, .lastActivity, .labels]
+        let all = base + candidates.filter { groups.contains($0) }
             .flatMap(groupFields)
         var seen = Set<String>()
         return all.filter { seen.insert($0).inserted }
     }
 
-    /// Every field the UI can read; equal to the list the app used before groups.
+    /// Default fields, excluding opt-in labels.
     static let requestedFields = fields(for: .all)
 
     /// A slimmer field set for the very first poll after a fresh connect, so the
@@ -612,10 +629,11 @@ func rowsToReselect<Item: Identifiable>(ids: Set<Item.ID>, in items: [Item]) -> 
     IndexSet(items.indices.filter { ids.contains(items[$0].id) })
 }
 
-/// One torrent's `trackerStats` array from a single-torrent `torrent-get`.
+/// The Trackers tab's rows and, if requested and available, the editable list.
 struct TorrentTrackersEntry: Decodable, Sendable {
-    let id: Int
+    let hashString: String
     let trackerStats: [TrackerStatsInfo]
+    let trackerList: String?
 }
 
 /// Decoded `arguments` for a single-torrent trackers `torrent-get`.
@@ -691,9 +709,13 @@ struct TransmissionRPCCapabilities: Sendable {
 
     var isKnown: Bool { semantic != nil || legacy != nil }
     var supportsSeedIdle: Bool { allows(3, 4, legacy: 10) }
+    var supportsLabels: Bool { allows(5, 2, legacy: 16) }
     var supportsTrackerList: Bool { allows(5, 3, legacy: 17) }
     var supportsGroups: Bool { allows(5, 3, legacy: 17) }
     var supportsPortProtocol: Bool { allows(6, 0, legacy: 18) }
+    var requiresLegacyTrackerIPv6Spelling: Bool {
+        semantic.map { $0.major == 5 && $0.minor >= 3 } ?? (legacy == 17)
+    }
 
     private func allows(_ major: Int, _ minor: Int, legacy minimum: Int) -> Bool {
         if (legacy ?? 0) >= minimum { return true }
@@ -793,6 +815,10 @@ struct SessionInfo: Codable, Sendable {
 
     /// True when turtle ("alternative speed") mode is on.
     var isTurtleOn: Bool { altSpeedEnabled ?? false }
+
+    var capabilities: TransmissionRPCCapabilities { .init(semantic: rpcSemver, legacy: rpcVersion) }
+    var supportsTrackerList: Bool { capabilities.supportsTrackerList }
+    var supportsLabels: Bool { capabilities.supportsLabels }
 
     /// The regular (non-turtle) limits; nil = unlimited.
     var normalLimits: SpeedLimits {
@@ -900,15 +926,17 @@ private struct RawFileStat: Decodable {
 /// One torrent's `files` + `fileStats`, merged into `[TorrentFile]`.
 struct TorrentFilesEntry: Decodable, Sendable {
     let id: Int
+    let hashString: String?
     let files: [TorrentFile]
 
     private enum CodingKeys: String, CodingKey {
-        case id, files, fileStats
+        case id, hashString, files, fileStats
     }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         id = try c.decode(Int.self, forKey: .id)
+        hashString = try c.decodeIfPresent(String.self, forKey: .hashString)
         let raw = try c.decode([RawFile].self, forKey: .files)
         let stats = try c.decodeIfPresent([RawFileStat].self, forKey: .fileStats) ?? []
         files = raw.enumerated().map { index, file in

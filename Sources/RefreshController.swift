@@ -219,7 +219,7 @@ final class RefreshController {
         guard let client else { return String(localized: "Not connected.") }
         do {
             try await action(client)
-            if let fresh = try? await client.fetchSession() {
+            if let fresh = try? await client.fetchSession(), self.client === client {
                 session = fresh
                 onSessionChanged?()
             }
@@ -418,7 +418,8 @@ final class RefreshController {
         // cold paint; later polls request the base fields plus the groups whose
         // columns or tab are on screen.
         let firstFetch = !hasFetchedTorrentsOnce
-        let fields = firstFetch ? Torrent.firstFetchFields : Torrent.fields(for: fieldGroups)
+        let groups = session?.supportsLabels == true ? fieldGroups : fieldGroups.subtracting(.labels)
+        let fields = Torrent.fields(for: groups, firstFetch: firstFetch)
         let started = Date()
 
         do {

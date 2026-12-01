@@ -133,6 +133,7 @@ extension MainWindowController {
         menu.addItem(.separator())
         menu.addItem(withTitle: String(localized: "Reveal in Finder"), action: #selector(revealFileInFinder(_:)), keyEquivalent: "")
         menu.addItem(withTitle: String(localized: "Open"), action: #selector(openFile(_:)), keyEquivalent: "")
+        menu.addItem(withTitle: String(localized: "Copy File Path"), action: #selector(copyFilePaths(_:)), keyEquivalent: "")
         for item in menu.items where item.action != nil { item.target = self }
         return menu
     }
@@ -147,6 +148,26 @@ extension MainWindowController {
     @objc func openFile(_ sender: Any?) {
         guard let remote = targetedNodeRemotePath() else { return }
         revealOrOpen(remotePath: remote, open: true)
+    }
+
+    @objc func copyFilePaths(_ sender: Any?) { copyFilePaths(to: .general) }
+
+    func copyFilePaths(to pasteboard: @autoclosure () -> NSPasteboard) {
+        let paths = targetedFilePaths()
+        guard !paths.isEmpty else { return }
+        let destination = pasteboard()
+        destination.clearContents()
+        destination.setString(paths.joined(separator: "\n"), forType: .string)
+    }
+
+    func targetedFilePaths() -> [String] {
+        let selection = selectedTorrents
+        guard detailTabView.selectedTabViewItem?.identifier as? String == "files",
+              selection.count == 1, let torrent = selection.first, !torrent.downloadDir.isEmpty,
+              let client = activeTorrentListClient, isCurrentFileTree(client: client, id: torrent.id, hash: torrent.hashString) else {
+            return []
+        }
+        return targetedNodes().compactMap { $0.file?.name }.map { torrent.remotePath(fileName: $0) }
     }
 
     /// Double-clicking a *file* row opens it locally if a path mapping resolves
@@ -210,10 +231,13 @@ extension MainWindowController {
     func loadFilesIfNeeded() {
         let isFilesTabVisible = detailTabView.selectedTabViewItem?.identifier as? String == "files"
         let selection = selectedTorrents
-        guard isFilesTabVisible, selection.count == 1, let torrent = selection.first else {
+        guard isFilesTabVisible, selection.count == 1, let torrent = selection.first,
+              let client = activeTorrentListClient else {
             if filesTorrentId != nil || !filesTopLevel.isEmpty {
                 filesFetchTask?.cancel()
                 filesTorrentId = nil
+                filesTorrentHash = nil
+                filesSourceClient = nil
                 files = []
                 reloadFilesData()
             }
@@ -224,28 +248,34 @@ extension MainWindowController {
         // another torrent's files while the new ones load. Expansion state is
         // session-only and per torrent; the new torrent's single root folder
         // opens itself once when its tree first builds.
-        if filesTorrentId != torrent.id {
+        let id = torrent.id
+        let hash = torrent.hashString
+        if !isCurrentFileTree(client: client, id: id, hash: hash) {
             filesTorrentId = torrent.id
+            filesTorrentHash = hash
+            filesSourceClient = client
             files = []
             expandedFolderPaths = []
             filesAutoExpandRoot = true
             reloadFilesData()
         }
 
-        guard let client = refresh.activeClient else { return }
-        let id = torrent.id
         filesFetchTask?.cancel()
         let ticket = filesFetchSequence.begin()
         filesFetchTask = Task { @MainActor in
             do {
-                let fetched = try await client.fetchFiles(id: id)
-                guard !Task.isCancelled, self.filesTorrentId == id,
+                let fetched = try await client.fetchFiles(hash: hash)
+                guard !Task.isCancelled, self.isCurrentFileTree(client: client, id: id, hash: hash),
                       self.filesFetchSequence.shouldApply(ticket) else { return }
                 self.applyFetchedFiles(fetched)
             } catch {
                 // Silent: the list poll surfaces connection errors already.
             }
         }
+    }
+
+    private func isCurrentFileTree(client: TransmissionClient, id: Int, hash: String) -> Bool {
+        filesTorrentId == id && filesTorrentHash == hash && filesSourceClient === client && activeTorrentListClient === client
     }
 
     // MARK: - Actions
@@ -420,16 +450,19 @@ extension MainWindowController {
 
     /// Run a files RPC then re-fetch the file list to reflect the change.
     private func runFilesRPC(_ body: @escaping (TransmissionClient) async throws -> Void) {
-        guard let client = refresh.activeClient, let id = filesTorrentId else { return }
+        guard let client = activeTorrentListClient, let id = filesTorrentId, let hash = filesTorrentHash,
+              isCurrentFileTree(client: client, id: id, hash: hash) else { return }
         Task { @MainActor in
             do {
                 try await body(client)
+                guard self.isCurrentFileTree(client: client, id: id, hash: hash) else { return }
                 let ticket = self.filesFetchSequence.begin()
-                let fetched = try await client.fetchFiles(id: id)
-                guard self.filesTorrentId == id, self.filesFetchSequence.shouldApply(ticket) else { return }
+                let fetched = try await client.fetchFiles(hash: hash)
+                guard self.isCurrentFileTree(client: client, id: id, hash: hash),
+                      self.filesFetchSequence.shouldApply(ticket) else { return }
                 self.applyFetchedFiles(fetched)
             } catch {
-                self.showError(error)
+                if self.isCurrentFileTree(client: client, id: id, hash: hash) { self.showError(error) }
             }
         }
     }
