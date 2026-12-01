@@ -86,7 +86,7 @@ final class GeoIPStore {
                 database = loaded.0
                 state = .ready(date: loaded.1, ranges: loaded.0.count)
             } else {
-                state = .failed("The saved database couldn't be read.")
+                state = .failed(String(localized: "The saved database couldn't be read."))
             }
         }
     }
@@ -101,12 +101,12 @@ final class GeoIPStore {
         let fetch = self.fetch
         let target = fileURL
         task = Task {
-            var lastError = "Download failed."
+            var lastError = String(localized: "Download failed.")
             for url in urls {
                 do {
                     let data = try await fetch(url)
                     let parsed = await Task.detached { GeoIPDatabase(gzipped: data) }.value
-                    guard let parsed else { lastError = "The downloaded file wasn't a valid database."; continue }
+                    guard let parsed else { lastError = String(localized: "The downloaded file wasn't a valid database."); continue }
                     if Task.isCancelled { return }
                     try FileManager.default.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
                     try data.write(to: target, options: .atomic)
@@ -116,7 +116,7 @@ final class GeoIPStore {
                 } catch is CancellationError {
                     return
                 } catch {
-                    lastError = "Download failed: \(error.localizedDescription)"
+                    lastError = String(localized: "Download failed: \(error.localizedDescription)")
                 }
             }
             if !Task.isCancelled { state = .failed(lastError) }

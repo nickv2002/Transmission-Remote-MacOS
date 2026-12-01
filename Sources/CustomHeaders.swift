@@ -93,21 +93,21 @@ enum HeaderValidation {
         let shown = name.trimmingCharacters(in: .whitespaces)
         switch issue {
         case .emptyName:
-            return "Enter a name for each custom header."
+            return String(localized: "Enter a name for each custom header.")
         case .invalidName:
-            return "“\(shown)” isn’t a valid header name. Use letters, digits and - only (no spaces or colons)."
+            return String(localized: "“\(shown)” isn’t a valid header name. Use letters, digits and - only (no spaces or colons).")
         case .reservedBySystem:
-            return "“\(shown)” is set by macOS and can’t be overridden."
+            return String(localized: "“\(shown)” is set by macOS and can’t be overridden.")
         case .reservedByApp:
-            return "“\(shown)” is set by Transmission Remote and can’t be overridden."
+            return String(localized: "“\(shown)” is set by Transmission Remote and can’t be overridden.")
         case .useCredentials:
-            return "Use the Username and Password fields instead of an Authorization header."
+            return String(localized: "Use the Username and Password fields instead of an Authorization header.")
         case .duplicate:
-            return "“\(shown)” is listed more than once."
+            return String(localized: "“\(shown)” is listed more than once.")
         case .valueHasLineBreak:
-            return "The value of “\(shown)” can’t contain line breaks."
+            return String(localized: "The value of “\(shown)” can’t contain line breaks.")
         case .valueHasControlCharacter:
-            return "The value of “\(shown)” can’t contain control characters."
+            return String(localized: "The value of “\(shown)” can’t contain control characters.")
         }
     }
 

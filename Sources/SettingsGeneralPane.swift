@@ -16,16 +16,24 @@ final class SettingsGeneralPane: NSObject, NSTextFieldDelegate {
 
     let refreshField = NSTextField()
     private let refreshStepper = NSStepper()
-    private let autoCheckBox = NSButton(checkboxWithTitle: "Automatically check for updates", target: nil, action: nil)
+    private let autoCheckBox = NSButton(checkboxWithTitle: String(localized: "Automatically check for updates"), target: nil, action: nil)
     private let removeFileMethodPopup = NSPopUpButton()
-    private let showAddOptionsBox = NSButton(checkboxWithTitle: "Show options when adding torrents", target: nil, action: nil)
-    private let foldersFirstBox = NSButton(checkboxWithTitle: "List folders before files in the Files tab", target: nil, action: nil)
-    private let pieceMapBox = NSButton(checkboxWithTitle: "Show piece map in the Info tab", target: nil, action: nil)
-    private let peerCountryBox = NSButton(checkboxWithTitle: "Show peer countries in the Peers tab", target: nil, action: nil)
+    private let showAddOptionsBox = NSButton(checkboxWithTitle: String(localized: "Show options when adding torrents"), target: nil, action: nil)
+    private let foldersFirstBox = NSButton(checkboxWithTitle: String(localized: "List folders before files in the Files tab"), target: nil, action: nil)
+    private let pieceMapBox = NSButton(checkboxWithTitle: String(localized: "Show piece map in the Info tab"), target: nil, action: nil)
+    private let peerCountryBox = NSButton(checkboxWithTitle: String(localized: "Show peer countries in the Peers tab"), target: nil, action: nil)
     private let peerCountryStatus = NSTextField(wrappingLabelWithString: "")
-    private let peerCountryButton = NSButton(title: "Update Now", target: nil, action: nil)
+    private let peerCountryButton = NSButton(title: String(localized: "Update Now"), target: nil, action: nil)
     private var geoObserver: NSObjectProtocol?
-    private let clipboardBox = NSButton(checkboxWithTitle: "Add magnet links copied to the clipboard", target: nil, action: nil)
+    private let clipboardBox = NSButton(checkboxWithTitle: String(localized: "Add magnet links copied to the clipboard"), target: nil, action: nil)
+    private let watchFolderBox = NSButton(checkboxWithTitle: String(localized: "Watch a folder for .torrent files"), target: nil, action: nil)
+    private let configureWatchFolderButton = NSButton(title: String(localized: "Configure Watch Folder…"), target: nil, action: nil)
+    private lazy var watchFolderSummary = caption("")
+    private lazy var watchFolderReceiptStatus = caption("")
+    var watchFolderReceiptAvailable = true {
+        didSet { reloadWatchFolderReceiptStatus() }
+    }
+    var chooseWatchFolder: WatchFolderSettingsSheet.FolderChooser = WatchFolderSettingsSheet.chooseFolder
     /// "Magnet links: <app>" / ".torrent files: <app>" status + Make Default,
     /// keyed by kind. These act immediately (system-wide).
     private var handlerStatusLabels: [DefaultHandlers.Kind: NSTextField] = [:]
@@ -40,7 +48,7 @@ final class SettingsGeneralPane: NSObject, NSTextFieldDelegate {
     }
 
     private func build() -> NSView {
-        let pane = NSView()
+        let pane = SettingsFlippedView()
         refreshField.translatesAutoresizingMaskIntoConstraints = false
         refreshField.target = self
         refreshField.action = #selector(refreshChanged)
@@ -59,20 +67,16 @@ final class SettingsGeneralPane: NSObject, NSTextFieldDelegate {
         removeFileMethodPopup.configure(for: TorrentFileRemoval.self)
         showAddOptionsBox.target = self
         showAddOptionsBox.action = #selector(showAddOptionsChanged)
-        showAddOptionsBox.toolTip = "When off, clicked magnet links, opened .torrent files, drops, and "
-            + "clipboard links are added straight away to the server's default folder and started."
+        showAddOptionsBox.toolTip = String(localized: "When off, clicked magnet links, opened .torrent files, drops, and clipboard links are added straight away to the server's default folder and started.")
         foldersFirstBox.target = self
         foldersFirstBox.action = #selector(foldersFirstChanged)
-        foldersFirstBox.toolTip = "When sorting the Files tab by a column, keep folders above files. "
-            + "Off mixes them by the sort order."
+        foldersFirstBox.toolTip = String(localized: "When sorting the Files tab by a column, keep folders above files. Off mixes them by the sort order.")
         pieceMapBox.target = self
         pieceMapBox.action = #selector(pieceMapChanged)
-        pieceMapBox.toolTip = "Show the progress bar and map of downloaded pieces at the top of the "
-            + "Info tab. Off also stops fetching the piece bitfield."
+        pieceMapBox.toolTip = String(localized: "Show the progress bar and map of downloaded pieces at the top of the Info tab. Off also stops fetching the piece bitfield.")
         peerCountryBox.target = self
         peerCountryBox.action = #selector(peerCountryChanged)
-        peerCountryBox.toolTip = "Downloads a free country database (about 5 MB) from DB-IP.com and "
-            + "adds a Country column to the Peers tab. Turning this off deletes the download."
+        peerCountryBox.toolTip = String(localized: "Downloads a free country database (about 5 MB) from DB-IP.com and adds a Country column to the Peers tab. Turning this off deletes the download.")
         peerCountryStatus.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
         peerCountryStatus.textColor = .secondaryLabelColor
         peerCountryStatus.preferredMaxLayoutWidth = 420
@@ -85,35 +89,48 @@ final class SettingsGeneralPane: NSObject, NSTextFieldDelegate {
         }
         clipboardBox.target = self
         clipboardBox.action = #selector(clipboardChanged)
-        clipboardBox.toolTip = "When the app becomes active, add a magnet link, .torrent URL, or "
-            + "info-hash that was newly copied to the clipboard."
+        clipboardBox.toolTip = String(localized: "When the app becomes active, add a magnet link, .torrent URL, or info-hash that was newly copied to the clipboard.")
+        watchFolderBox.target = self
+        watchFolderBox.action = #selector(watchFolderChanged)
+        watchFolderBox.setAccessibilityIdentifier("settings-watch-folder-enabled")
+        configureWatchFolderButton.target = self
+        configureWatchFolderButton.action = #selector(configureWatchFolder)
+        configureWatchFolderButton.controlSize = .small
+        configureWatchFolderButton.bezelStyle = .push
+        configureWatchFolderButton.setAccessibilityIdentifier("settings-watch-folder-configure")
+        watchFolderSummary.setAccessibilityIdentifier("settings-watch-folder-summary")
+        watchFolderSummary.isHidden = true
+        watchFolderReceiptStatus.setAccessibilityIdentifier("settings-watch-folder-receipt-status")
+        watchFolderReceiptStatus.isHidden = true
 
         let generalRows: [NSView] = [
-            sectionHeader("General"),
-            stack([label("Refresh every:"), refreshField, refreshStepper, label("seconds")]),
+            sectionHeader(String(localized: "General")),
+            stack([label(String(localized: "Refresh every:")), refreshField, refreshStepper, label(String(localized: "seconds"))]),
             autoCheckBox,
             foldersFirstBox,
             pieceMapBox,
         ]
         var incomingRows: [NSView] = [
-            sectionHeader("Incoming Torrents"),
-            stack([label("Default when adding torrents:"), removeFileMethodPopup]),
+            sectionHeader(String(localized: "Incoming Torrents")),
+            stack([label(String(localized: "Default when adding torrents:")), removeFileMethodPopup]),
             showAddOptionsBox,
-            caption("Each server’s Transfers tab has its own “Start new torrents automatically” default, stored on the server."),
+            caption(String(localized: "Each server’s Transfers tab has its own “Start new torrents automatically” default, stored on the server.")),
             clipboardBox,
         ]
         for kind in DefaultHandlers.Kind.allCases {
             let status = NSTextField(labelWithString: "")
             status.textColor = .secondaryLabelColor
-            let button = NSButton(title: "Make Default", target: self, action: #selector(makeDefaultHandler(_:)))
+            let button = NSButton(title: String(localized: "Make Default"), target: self, action: #selector(makeDefaultHandler(_:)))
             button.controlSize = .small
             button.bezelStyle = .push
             handlerStatusLabels[kind] = status
             handlerButtons[kind] = button
             incomingRows.append(stack([label(kind.title), status, button]))
         }
+        incomingRows += [sectionHeader(String(localized: "Watch Folder")), stack([watchFolderBox, configureWatchFolderButton]),
+                         watchFolderSummary, watchFolderReceiptStatus]
         let advancedRows: [NSView] = [
-            sectionHeader("Advanced"),
+            sectionHeader(String(localized: "Advanced")),
             peerCountryBox,
             stack([peerCountryStatus, peerCountryButton]),
             attributionCaption(),
@@ -121,7 +138,7 @@ final class SettingsGeneralPane: NSObject, NSTextFieldDelegate {
         let separator = NSBox()
         separator.boxType = .separator
         separator.translatesAutoresizingMaskIntoConstraints = false
-        let scope = NSTextField(labelWithString: ServerSettingsScope.Storage.mac.rawValue + " · changes apply immediately")
+        let scope = NSTextField(labelWithString: String(localized: "Stored on this Mac · changes apply immediately"))
         scope.font = .systemFont(ofSize: NSFont.smallSystemFontSize - 1)
         scope.textColor = .secondaryLabelColor
         scope.setAccessibilityHelp(ServerSettingsScope.Storage.mac.help)
@@ -139,14 +156,21 @@ final class SettingsGeneralPane: NSObject, NSTextFieldDelegate {
         column.setCustomSpacing(14, after: separator2)
         separator.widthAnchor.constraint(equalToConstant: 400).isActive = true
         column.translatesAutoresizingMaskIntoConstraints = false
+        let scroll = NSScrollView()
+        scroll.hasVerticalScroller = true
+        scroll.autohidesScrollers = true
+        scroll.drawsBackground = false
+        pane.translatesAutoresizingMaskIntoConstraints = false
+        scroll.documentView = pane
         pane.addSubview(column)
         NSLayoutConstraint.activate([
+            pane.widthAnchor.constraint(equalTo: scroll.contentView.widthAnchor),
             column.topAnchor.constraint(equalTo: pane.topAnchor, constant: 4),
             column.leadingAnchor.constraint(equalTo: pane.leadingAnchor, constant: 0),
             column.trailingAnchor.constraint(lessThanOrEqualTo: pane.trailingAnchor),
-            column.bottomAnchor.constraint(lessThanOrEqualTo: pane.bottomAnchor),
+            column.bottomAnchor.constraint(equalTo: pane.bottomAnchor, constant: -10),
         ])
-        return pane
+        return scroll
     }
 
     private func sectionHeader(_ text: String) -> NSTextField {
@@ -166,19 +190,18 @@ final class SettingsGeneralPane: NSObject, NSTextFieldDelegate {
     /// Country-data credit with clickable links (DB-IP's CC BY 4.0 attribution).
     private func attributionCaption() -> NSTextField {
         let font = NSFont.systemFont(ofSize: NSFont.smallSystemFontSize)
-        let result = NSMutableAttributedString(string: "Country data: ", attributes: [.font: font, .foregroundColor: NSColor.secondaryLabelColor])
-        func link(_ text: String, _ url: String) -> NSAttributedString {
-            NSAttributedString(string: text, attributes: [.font: font, .link: URL(string: url)!])
+        let dataName = "IP to Country Lite"
+        let providerName = "DB-IP.com"
+        let licenseName = "CC BY 4.0"
+        let text = String(localized: "Country data: \(dataName) by \(providerName), licensed \(licenseName). Nothing is downloaded unless this is on.")
+        let result = NSMutableAttributedString(string: text, attributes: [.font: font, .foregroundColor: NSColor.secondaryLabelColor])
+        for (name, address) in [(dataName, "https://db-ip.com/db/download/ip-to-country-lite"),
+                                (providerName, "https://db-ip.com"), (licenseName, "https://creativecommons.org/licenses/by/4.0/")] {
+            let range = (text as NSString).range(of: name)
+            if range.location != NSNotFound, let url = URL(string: address) {
+                result.addAttribute(.link, value: url, range: range)
+            }
         }
-        func plain(_ text: String) -> NSAttributedString {
-            NSAttributedString(string: text, attributes: [.font: font, .foregroundColor: NSColor.secondaryLabelColor])
-        }
-        result.append(link("IP to Country Lite", "https://db-ip.com/db/download/ip-to-country-lite"))
-        result.append(plain(" by "))
-        result.append(link("DB-IP.com", "https://db-ip.com"))
-        result.append(plain(", licensed "))
-        result.append(link("CC BY 4.0", "https://creativecommons.org/licenses/by/4.0/"))
-        result.append(plain(". Nothing is downloaded unless this is on."))
         let l = NSTextField(labelWithAttributedString: result)
         l.allowsEditingTextAttributes = true
         l.isSelectable = true
@@ -212,6 +235,56 @@ final class SettingsGeneralPane: NSObject, NSTextFieldDelegate {
         peerCountryBox.state = editor.showPeerCountry ? .on : .off
         reloadPeerCountryStatus()
         reloadHandlerStatus()
+        reloadWatchFolder()
+    }
+
+    private func reloadWatchFolder() {
+        let editor = read()
+        let settings = editor.watchFolder
+        watchFolderBox.state = settings.enabled ? .on : .off
+        watchFolderSummary.isHidden = !settings.enabled
+        let server = settings.serverID.flatMap { editor.savedConfig.server(id: $0) }
+        let target = server.map { String(localized: "Server Profile — \($0.name)") } ?? String(localized: "Choose a server profile.")
+        watchFolderSummary.stringValue = String(localized: "Folder on This Mac — \(settings.localFolder)\n\(target)\nDownload Folder on Server — \(settings.downloadDir)")
+        reloadWatchFolderReceiptStatus()
+    }
+
+    private func reloadWatchFolderReceiptStatus() {
+        watchFolderReceiptStatus.isHidden = !read().watchFolder.enabled || watchFolderReceiptAvailable
+        guard !watchFolderReceiptStatus.isHidden else { return }
+        let filename = WatchFolderProcessor.defaultReceiptURL.lastPathComponent
+        watchFolderReceiptStatus.stringValue = String(localized: "Watch Folder is paused because its import history couldn’t be read.\nUse Reveal Preferences in Finder to locate the preferences folder, then restore a readable copy of \(filename).")
+    }
+
+    @objc private func watchFolderChanged() {
+        let editor = read()
+        var settings = editor.watchFolder
+        let enabling = watchFolderBox.state == .on
+        let hasServer = settings.serverID.flatMap { editor.savedConfig.server(id: $0) } != nil
+        if enabling, !settings.hasValidPaths || !hasServer {
+            reloadWatchFolder()
+            presentWatchFolderSetup(enableOnSave: true)
+            return
+        }
+        settings.enabled = enabling
+        apply { $0.setWatchFolder(settings) }
+        reloadWatchFolder()
+    }
+
+    @objc private func configureWatchFolder() { presentWatchFolderSetup(enableOnSave: false) }
+
+    private func presentWatchFolderSetup(enableOnSave: Bool) {
+        guard let window, window.attachedSheet == nil else { return }
+        let editor = read()
+        let sheet = WatchFolderSettingsSheet(settings: editor.watchFolder, servers: editor.savedConfig.servers,
+                                            choose: chooseWatchFolder)
+        sheet.present(on: window) { [weak self] settings in
+            guard let self, let serverID = settings.serverID, read().savedConfig.server(id: serverID) != nil else { return }
+            var settings = settings
+            if enableOnSave { settings.enabled = true }
+            apply { $0.setWatchFolder(settings) }
+            reloadWatchFolder()
+        }
     }
 
     /// Refresh the "Magnet links / .torrent files: <app>" rows from Launch Services.
@@ -219,9 +292,9 @@ final class SettingsGeneralPane: NSObject, NSTextFieldDelegate {
         for kind in DefaultHandlers.Kind.allCases {
             let status = DefaultHandlers.status(of: kind)
             switch status {
-            case .thisApp: handlerStatusLabels[kind]?.stringValue = "Transmission Remote ✓"
+            case .thisApp: handlerStatusLabels[kind]?.stringValue = String(localized: "Transmission Remote ✓")
             case .other(let name): handlerStatusLabels[kind]?.stringValue = name
-            case .none: handlerStatusLabels[kind]?.stringValue = "No app"
+            case .none: handlerStatusLabels[kind]?.stringValue = String(localized: "No app")
             }
             handlerButtons[kind]?.isHidden = status == .thisApp
         }
@@ -231,17 +304,17 @@ final class SettingsGeneralPane: NSObject, NSTextFieldDelegate {
     func reloadPeerCountryStatus() {
         let enabled = peerCountryBox.state == .on
         let state = GeoIPStore.shared.state
-        var text = "Off. Nothing is downloaded."
+        var text = String(localized: "Off. Nothing is downloaded.")
         var button: String?
         if enabled {
             switch state {
-            case .absent: text = "Not downloaded yet."; button = "Download"
-            case .loading: text = "Loading…"
-            case .downloading: text = "Downloading…"
+            case .absent: text = String(localized: "Not downloaded yet."); button = String(localized: "Download")
+            case .loading: text = String(localized: "Loading…")
+            case .downloading: text = String(localized: "Downloading…")
             case .ready(let date, let ranges):
-                text = "Downloaded \(date.formatted(date: .abbreviated, time: .omitted)) · \(ranges.formatted()) ranges"
-                button = "Update Now"
-            case .failed(let message): text = message; button = "Retry"
+                text = String(localized: "Downloaded \(date.formatted(date: .abbreviated, time: .omitted)) · \(ranges) ranges")
+                button = String(localized: "Update Now")
+            case .failed(let message): text = message; button = String(localized: "Retry")
             }
         }
         peerCountryStatus.stringValue = text
@@ -274,7 +347,7 @@ final class SettingsGeneralPane: NSObject, NSTextFieldDelegate {
             } catch {
                 let alert = NSAlert()
                 alert.alertStyle = .warning
-                alert.messageText = "Couldn't change the default app"
+                alert.messageText = String(localized: "Couldn't change the default app")
                 alert.informativeText = error.localizedDescription
                 if let window { alert.beginSheetModal(for: window, completionHandler: nil) }
             }

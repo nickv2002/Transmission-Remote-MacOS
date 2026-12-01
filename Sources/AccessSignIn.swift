@@ -3,7 +3,7 @@ import Foundation
 /// Signs in to the Cloudflare Access application in front of a server with
 /// Managed OAuth, in the user's default browser:
 ///
-/// 1. Discover: a token-less `session-get` gets Access's `401` Bearer challenge;
+/// 1. Discover: a token-less `session_get` gets Access's `401` Bearer challenge;
 ///    its resource metadata names the authorization server, whose metadata gives
 ///    the endpoints. A redirect to the Access login page instead means Managed
 ///    OAuth is off for the application.
@@ -94,11 +94,11 @@ enum AccessSignIn {
         _ = await env.openBrowser(url)   // if it fails, Copy Link still works
 
         let query = try await waitForCallback(receiver, timeout: env.callbackTimeout)
-        guard query["state"] == state else { throw AccessError.authorization("the browser returned an unexpected response") }
+        guard query["state"] == state else { throw AccessError.authorization(String(localized: "the browser returned an unexpected response")) }
         if let error = query["error"] {
             throw AccessError.authorization(query["error_description"].map { "\($0) (\(error))" } ?? error)
         }
-        guard let code = query["code"], !code.isEmpty else { throw AccessError.authorization("no authorization code came back") }
+        guard let code = query["code"], !code.isEmpty else { throw AccessError.authorization(String(localized: "no authorization code came back")) }
 
         let tokens = try await tokenCall(AccessOAuth.codeExchangeRequest(
             endpoint: discovery.tokenEndpoint, code: code, clientID: client.clientID, redirectURI: redirectURI,
@@ -132,7 +132,7 @@ enum AccessSignIn {
         }
         var probe = request(appURL, env)
         probe.httpMethod = "POST"
-        probe.httpBody = Data(#"{"method":"session-get"}"#.utf8)
+        probe.httpBody = try TransmissionRPCWire.encode(method: "session-get", arguments: [:], dialect: .modern, id: 1)
         probe.setValue("application/json", forHTTPHeaderField: "Content-Type")
         let (_, response) = try await send(probe, env, host: host)
         let challenge = response.value(forHTTPHeaderField: "WWW-Authenticate")
@@ -143,16 +143,16 @@ enum AccessSignIn {
             throw AccessError.notProtected
         }
         guard metadataURL.host?.lowercased() == host else {
-            throw AccessError.discovery("the server pointed at metadata on another host")
+            throw AccessError.discovery(String(localized: "the server pointed at metadata on another host"))
         }
 
-        let resource: AccessOAuth.ResourceMetadata = try await json(metadataURL, env, what: "the server’s sign-in details")
+        let resource: AccessOAuth.ResourceMetadata = try await json(metadataURL, env, what: String(localized: "the server’s sign-in details"))
         guard URL(string: resource.resource)?.host?.lowercased() == host else {
-            throw AccessError.discovery("the server described a different resource")
+            throw AccessError.discovery(String(localized: "the server described a different resource"))
         }
         let issuer = try AccessOAuth.authorizationServer(from: resource)
         let server: AccessOAuth.ServerMetadata = try await json(AccessOAuth.serverMetadataURL(for: issuer), env,
-                                                               what: "the sign-in server’s details")
+                                                               what: String(localized: "the sign-in server’s details"))
         try AccessOAuth.validate(server, issuer: issuer)
         return Discovery(resource: resource.resource, issuer: issuer,
                          authorizationEndpoint: server.authorizationEndpoint, tokenEndpoint: server.tokenEndpoint,
@@ -167,7 +167,7 @@ enum AccessSignIn {
         let (data, response) = try await send(registration, env, host: discovery.issuer.host ?? "")
         guard (200..<300).contains(response.statusCode),
               let decoded = try? JSONDecoder().decode(AccessOAuth.RegistrationResponse.self, from: data) else {
-            throw AccessError.registration(AccessOAuth.errorDescription(from: data) ?? "HTTP \(response.statusCode)")
+            throw AccessError.registration(AccessOAuth.errorDescription(from: data) ?? String(localized: "HTTP \(response.statusCode)"))
         }
         return AccessRegistration(clientID: decoded.clientID, port: port, issuer: discovery.issuer,
                                   resource: discovery.resource)
@@ -179,7 +179,7 @@ enum AccessSignIn {
     /// Throws `.token` when the grant has ended, after which a browser sign-in
     /// is needed.
     static func refresh(_ session: AccessSession, environment env: Environment) async throws -> AccessSession {
-        guard let refreshToken = session.refreshToken else { throw AccessError.token("there’s no refresh token") }
+        guard let refreshToken = session.refreshToken else { throw AccessError.token(String(localized: "there’s no refresh token")) }
         let tokens = try await tokenCall(AccessOAuth.refreshRequest(
             endpoint: session.discovery.tokenEndpoint, refreshToken: refreshToken,
             clientID: session.registration.clientID, resource: session.discovery.resource), environment: env)
@@ -212,20 +212,20 @@ enum AccessSignIn {
         if response.statusCode == 200 {
             if let tokens = try? JSONDecoder().decode(AccessOAuth.TokenResponse.self, from: data) { return tokens }
             // A 200 that isn't a token response is a proxy or captive portal, not the grant ending.
-            throw AccessError.unreachable(host, "unexpected response")
+            throw AccessError.unreachable(host, String(localized: "unexpected response"))
         }
         // Only a refusal ends the grant. A server error or rate limit is transient:
         // the caller keeps its tokens and tries again.
         if response.statusCode >= 500 || [408, 429].contains(response.statusCode) {
-            throw AccessError.unreachable(host, "HTTP \(response.statusCode)")
+            throw AccessError.unreachable(host, String(localized: "HTTP \(response.statusCode)"))
         }
-        throw AccessError.token(AccessOAuth.errorDescription(from: data) ?? "HTTP \(response.statusCode)")
+        throw AccessError.token(AccessOAuth.errorDescription(from: data) ?? String(localized: "HTTP \(response.statusCode)"))
     }
 
     private static func json<T: Decodable>(_ url: URL, _ env: Environment, what: String) async throws -> T {
         let (data, response) = try await send(request(url, env), env, host: url.host ?? "")
         guard response.statusCode == 200, let value = try? JSONDecoder().decode(T.self, from: data) else {
-            throw AccessError.discovery("couldn’t read \(what) (HTTP \(response.statusCode))")
+            throw AccessError.discovery(String(localized: "couldn’t read \(what) (HTTP \(response.statusCode))"))
         }
         return value
     }
@@ -247,7 +247,7 @@ enum AccessSignIn {
     private static func send(_ request: URLRequest, _ env: Environment, host: String) async throws -> (Data, HTTPURLResponse) {
         do {
             let (data, response) = try await env.session.data(for: request, delegate: RedirectRefuser.shared)
-            guard let http = response as? HTTPURLResponse else { throw AccessError.unreachable(host, "non-HTTP response") }
+            guard let http = response as? HTTPURLResponse else { throw AccessError.unreachable(host, String(localized: "non-HTTP response")) }
             return (data, http)
         } catch let error as AccessError {
             throw error

@@ -44,6 +44,11 @@ final class FormattersTests: XCTestCase {
         XCTAssertEqual(Formatters.eta(90_000), "1d 1h")
     }
 
+    func testDurationUsesTimeForZero() {
+        XCTAssertEqual(Formatters.duration(0), "0s")
+        XCTAssertEqual(Formatters.duration(90_000), "1d 1h")
+    }
+
     func testDatesEmptyForNonPositiveEpoch() {
         XCTAssertEqual(Formatters.compactDate(0), "—")
         XCTAssertEqual(Formatters.compactDateTime(0), "—")

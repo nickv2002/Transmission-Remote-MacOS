@@ -31,8 +31,10 @@ enum SpeedPresets {
     static func label(kbps: Int) -> String {
         if kbps >= 1000 {
             let mb = Double(kbps) / 1000
-            return mb == mb.rounded() ? "\(Int(mb)) MB/s" : String(format: "%.1f MB/s", mb)
+            let digits = mb == mb.rounded() ? 0 : 1
+            let amount = mb.formatted(.number.precision(.fractionLength(digits)).grouping(.never))
+            return String(localized: "\(amount) MB/s")
         }
-        return "\(kbps) KB/s"
+        return String(localized: "\(kbps) KB/s")
     }
 }

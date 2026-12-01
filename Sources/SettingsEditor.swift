@@ -19,23 +19,14 @@ struct SettingsEditor: Equatable {
     /// The saved version of each server removed in this window, kept so Undo
     /// (`restoreServer`) can put the baseline back exactly as it was.
     private var removedBaselines: [UUID: ServerConfig] = [:]
+    private var removedWorkingNames: [UUID: String] = [:]
     /// The last name each server was normalized to, for rows not yet saved. Used
     /// as the revert target when a rename clashes (live edits overwrite the working name).
     private var lastNormalizedNames: [UUID: String] = [:]
 
     init(_ config: AppConfig) {
         // Normalize once so a freshly opened editor isn't spuriously "dirty".
-        let normalized = AppConfig(servers: config.servers,
-                                   refreshSeconds: config.refreshSeconds,
-                                   currentServer: config.currentServer,
-                                   autoCheckForUpdates: config.autoCheckForUpdates,
-                                   removeTorrentFileMethod: config.removeTorrentFileMethod,
-                                   showAddOptions: config.showAddOptions,
-                                   addLinksFromClipboard: config.addLinksFromClipboard,
-                                   filesFoldersFirst: config.filesFoldersFirst,
-                                   showPieceMap: config.showPieceMap,
-                                   showPeerCountry: config.showPeerCountry,
-                                   toolbarLayout: config.toolbarLayout)
+        let normalized = Self.normalize(config)
         self.working = normalized
         self.savedBaseline = normalized
     }
@@ -55,6 +46,7 @@ struct SettingsEditor: Equatable {
     var showPieceMap: Bool { working.showPieceMap }
     var showPeerCountry: Bool { working.showPeerCountry }
     var toolbarLayout: ToolbarLayout { working.toolbarLayout }
+    var watchFolder: WatchFolderSettings { working.watchFolder }
 
     func server(at index: Int) -> ServerConfig? {
         working.servers.indices.contains(index) ? working.servers[index] : nil
@@ -62,17 +54,7 @@ struct SettingsEditor: Equatable {
 
     /// The working copy normalized through `AppConfig.init` (clamps + fallbacks).
     func normalized() -> AppConfig {
-        AppConfig(servers: working.servers,
-                  refreshSeconds: working.refreshSeconds,
-                  currentServer: working.currentServer,
-                  autoCheckForUpdates: working.autoCheckForUpdates,
-                  removeTorrentFileMethod: working.removeTorrentFileMethod,
-                  showAddOptions: working.showAddOptions,
-                  addLinksFromClipboard: working.addLinksFromClipboard,
-                  filesFoldersFirst: working.filesFoldersFirst,
-                  showPieceMap: working.showPieceMap,
-                  showPeerCountry: working.showPeerCountry,
-                  toolbarLayout: working.toolbarLayout)
+        Self.normalize(working)
     }
 
     /// True when any server has changes not yet saved.
@@ -99,6 +81,20 @@ struct SettingsEditor: Equatable {
 
     /// The config as saved, for persistence (General settings + applied servers).
     var savedConfig: AppConfig { Self.normalize(savedBaseline) }
+
+    /// Keep live drafts and names that Undo can restore out of the import's way.
+    var profileImportReservedNames: [String] {
+        let draftIDs = working.servers.map(\.id) + removedWorkingNames.keys
+        let undoNames = removedBaselines.values.map(\.name) + removedWorkingNames.values
+        let names = working.servers.map(\.name) + undoNames + draftIDs.compactMap { committedName(of: $0) }
+        return names + names.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+    }
+
+    /// Adds profiles already committed by the app, preserving the working copy.
+    mutating func appendImportedProfiles(_ profiles: [ServerConfig]) {
+        working.servers.append(contentsOf: profiles)
+        savedBaseline.servers.append(contentsOf: profiles)
+    }
 
     /// Commit one server: its working copy joins the baseline (in list order),
     /// while every other server keeps its saved version. A rename of the default
@@ -139,7 +135,7 @@ struct SettingsEditor: Equatable {
                   autoCheckForUpdates: c.autoCheckForUpdates, removeTorrentFileMethod: c.removeTorrentFileMethod,
                   showAddOptions: c.showAddOptions, addLinksFromClipboard: c.addLinksFromClipboard,
                   filesFoldersFirst: c.filesFoldersFirst, showPieceMap: c.showPieceMap, showPeerCountry: c.showPeerCountry,
-                  toolbarLayout: c.toolbarLayout)
+                  toolbarLayout: c.toolbarLayout, watchFolder: c.watchFolder)
     }
 
     /// Keep the baseline's order in step with the working list (reorders apply at once).
@@ -154,7 +150,7 @@ struct SettingsEditor: Equatable {
     /// Append a new server with a unique "New Server" name; returns its index.
     @discardableResult
     mutating func addServer() -> Int {
-        let base = "New Server"
+        let base = String(localized: "New Server")
         var name = base
         var n = 2
         while working.servers.contains(where: { $0.name == name }) {
@@ -187,6 +183,7 @@ struct SettingsEditor: Equatable {
     mutating func removeServer(at index: Int) -> ServerConfig? {
         guard canRemoveServer(at: index) else { return nil }
         let removed = working.servers.remove(at: index)
+        removedWorkingNames[removed.id] = removed.name
         if working.currentServer == removed.name {
             working.currentServer = working.servers.first?.name
         }
@@ -207,6 +204,7 @@ struct SettingsEditor: Equatable {
     mutating func restoreServer(_ server: ServerConfig, at index: Int, saved: Bool, wasDefault: Bool) {
         guard working.server(id: server.id) == nil else { return }
         let baseline = removedBaselines.removeValue(forKey: server.id)
+        removedWorkingNames.removeValue(forKey: server.id)
         working.servers.insert(server, at: min(max(0, index), working.servers.count))
         if saved, let baseline {
             savedBaseline.servers.append(baseline)
@@ -336,6 +334,11 @@ struct SettingsEditor: Equatable {
     @discardableResult
     mutating func setToolbarLayout(_ layout: ToolbarLayout) -> AppConfig {
         applyImmediately(\.toolbarLayout, layout)
+    }
+
+    @discardableResult
+    mutating func setWatchFolder(_ settings: WatchFolderSettings) -> AppConfig {
+        applyImmediately(\.watchFolder, settings)
     }
 
     // MARK: - Save / reset

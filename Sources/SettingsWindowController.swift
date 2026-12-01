@@ -72,7 +72,7 @@ final class SettingsWindowController: NSWindowController {
     let defaultButton = NSButton()
     private enum Row: Equatable { case header(String), general, server(UUID) }
     private var rows: [Row] {
-        [.header("App"), .general, .header("Servers")] + editor.servers.map { .server($0.id) }
+        [.header(String(localized: "App")), .general, .header(String(localized: "Servers"))] + editor.servers.map { .server($0.id) }
     }
     private static let firstServerRow = 3
     static let footerButtonHeight: CGFloat = 24
@@ -85,16 +85,16 @@ final class SettingsWindowController: NSWindowController {
     let nameLabel = NSTextField(labelWithString: "")
     let stateLabel = NSTextField(labelWithString: "")
     let detailLabel = NSTextField(labelWithString: "")
-    let notActiveLabel = NSTextField(labelWithString: "Not the active server")
-    let tabPicker = ServerOptionsSectionPicker(labels: Tab.allCases.map(\.rawValue), trackingMode: .selectOne, target: nil, action: nil)
+    let notActiveLabel = NSTextField(labelWithString: String(localized: "Not the active server"))
+    let tabPicker = ServerOptionsSectionPicker(labels: Tab.allCases.map(\.displayName), trackingMode: .selectOne, target: nil, action: nil)
     let tabView = NSTabView()
     private let contentPanel = NSBox()
 
     // Bottom bar.
     let statusLabel = NSTextField(wrappingLabelWithString: "")
     private let spinner = NSProgressIndicator()
-    let revertButton = NSButton(title: "Revert", target: nil, action: nil)
-    let applyButton = NSButton(title: "Apply", target: nil, action: nil)
+    let revertButton = NSButton(title: String(localized: "Revert"), target: nil, action: nil)
+    let applyButton = NSButton(title: String(localized: "Apply"), target: nil, action: nil)
     private(set) var working = false
     private var groupsController: BandwidthGroupsWindowController?
     private var isSelectingProgrammatically = false
@@ -120,7 +120,7 @@ final class SettingsWindowController: NSWindowController {
             contentRect: NSRect(x: 0, y: 0, width: 860, height: 640),
             styleMask: [.titled, .closable, .miniaturizable, .resizable],
             backing: .buffered, defer: false)
-        window.title = "Settings"
+        window.title = String(localized: "Settings")
         window.contentMinSize = NSSize(width: 760, height: 560)
         window.isReleasedWhenClosed = false
         super.init(window: window)
@@ -187,7 +187,7 @@ final class SettingsWindowController: NSWindowController {
         sidebar.delegate = self
         sidebar.allowsEmptySelection = false
         sidebar.registerForDraggedTypes([Self.serverRowType])
-        sidebar.setAccessibilityLabel("Settings sections and servers")
+        sidebar.setAccessibilityLabel(String(localized: "Settings sections and servers"))
         sidebar.setAccessibilityIdentifier("settings-sidebar")
         let menu = NSMenu()
         menu.delegate = self
@@ -201,22 +201,22 @@ final class SettingsWindowController: NSWindowController {
         sidebar.columnAutoresizingStyle = .uniformColumnAutoresizingStyle
         column.resizingMask = .autoresizingMask
         addButton.bezelStyle = .smallSquare
-        addButton.image = NSImage(systemSymbolName: "plus", accessibilityDescription: "Add server")
+        addButton.image = NSImage(systemSymbolName: "plus", accessibilityDescription: String(localized: "Add server"))
         addButton.target = self
         addButton.action = #selector(addServer)
         addButton.setAccessibilityIdentifier("settings-add-server")
         removeButton.bezelStyle = .smallSquare
-        removeButton.image = NSImage(systemSymbolName: "minus", accessibilityDescription: "Remove server")
+        removeButton.image = NSImage(systemSymbolName: "minus", accessibilityDescription: String(localized: "Remove server"))
         removeButton.target = self
         removeButton.action = #selector(removeServer)
         removeButton.setAccessibilityIdentifier("settings-remove-server")
         defaultButton.bezelStyle = .smallSquare
-        defaultButton.title = "Default"
+        defaultButton.title = String(localized: "Default")
         defaultButton.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
         defaultButton.target = self
         defaultButton.action = #selector(makeSelectedDefault(_:))
-        defaultButton.toolTip = "Make this the default server"
-        defaultButton.setAccessibilityLabel("Make this the default server")
+        defaultButton.toolTip = String(localized: "Make this the default server")
+        defaultButton.setAccessibilityLabel(String(localized: "Make this the default server"))
         defaultButton.setAccessibilityIdentifier("settings-make-default")
         let divider = NSBox()
         divider.boxType = .separator
@@ -291,7 +291,7 @@ final class SettingsWindowController: NSWindowController {
         tabPicker.selectedSegment = 0
         tabPicker.target = self
         tabPicker.action = #selector(tabPicked(_:))
-        tabPicker.setAccessibilityLabel("Server Settings tabs")
+        tabPicker.setAccessibilityLabel(String(localized: "Server Settings tabs"))
         tabPicker.setAccessibilityIdentifier("server-options-sections")
 
         // Start at a usable size so adding items before Auto Layout doesn't squeeze them.
@@ -301,7 +301,7 @@ final class SettingsWindowController: NSWindowController {
         tabView.delegate = self
         for tab in Tab.allCases {
             let item = NSTabViewItem(identifier: tab.rawValue)
-            item.label = tab.rawValue
+            item.label = tab.displayName
             item.view = tab.pane.flatMap { form.paneViews[$0] } ?? connectionPane.view
             tabView.addTabViewItem(item)
         }
@@ -325,7 +325,7 @@ final class SettingsWindowController: NSWindowController {
         // Esc never discards; Apply and Revert are explicit clicks only.
         revertButton.keyEquivalent = ""
         applyButton.keyEquivalent = ""
-        revertButton.toolTip = "Discard unsaved changes to this server and load its current values from the server."
+        revertButton.toolTip = String(localized: "Discard unsaved changes to this server and load its current values from the server.")
 
         let separator = NSBox()
         separator.boxType = .separator
@@ -382,6 +382,7 @@ final class SettingsWindowController: NSWindowController {
     private func wireForm() {
         form.onEdit = { [weak self] in self?.updateDirtyState() }
         form.onTestPort = { [weak self] choice in self?.runPortTest(choice) }
+        form.onUpdateBlocklist = { [weak self] in self?.runBlocklistUpdate() }
         form.onManageGroups = { [weak self] in self?.manageGroups() }
         form.onRetry = { [weak self] in
             guard let self, case .server(let id) = selection else { return }
@@ -456,6 +457,20 @@ final class SettingsWindowController: NSWindowController {
         reset(to: config)
     }
 
+    var profileImportReservedNames: [String] { editor.profileImportReservedNames }
+
+    func appendImportedProfiles(_ profiles: [ServerConfig]) {
+        editor.appendImportedProfiles(profiles)
+        // The existing rows keep their indices and the connection fields stay
+        // as typed. Routing through select() would reload that draft's form.
+        let selectedRows = sidebar.selectedRowIndexes
+        isSelectingProgrammatically = true
+        sidebar.reloadData()
+        sidebar.selectRowIndexes(selectedRows, byExtendingSelection: false)
+        isSelectingProgrammatically = false
+        updateFooter()
+    }
+
     /// Keep the editor in step with a toolbar layout changed in the View menu,
     /// without touching pending server edits.
     func showToolbarLayout(_ layout: ToolbarLayout) {
@@ -473,7 +488,7 @@ final class SettingsWindowController: NSWindowController {
             if focusPresets { focusPresetsField() }
         }
         if destination != selection, case .server(let current) = selection, isDirty(current) {
-            resolvePendingEdits(for: current, action: "Switching servers", then: go)
+            resolvePendingEdits(for: current, detail: String(localized: "Switching servers leaves edits that haven’t been applied."), then: go)
         } else {
             go()
         }
@@ -505,7 +520,7 @@ final class SettingsWindowController: NSWindowController {
         case .general:
             generalPane.view.isHidden = false
             serverView.isHidden = true
-            window?.title = "Settings"
+            window?.title = String(localized: "Settings")
             generalPane.reload()
         case .server(let id):
             generalPane.view.isHidden = true
@@ -605,17 +620,16 @@ final class SettingsWindowController: NSWindowController {
 
     /// The default provider: race the server's host candidates with a fresh client.
     static func resolveService(_ server: ServerConfig) async throws -> ResolvedService {
-        let winner = await ConnectionResolver.firstToRespond(server.connectionCandidates) { candidate -> ServerConfig? in
-            guard let client = try? TransmissionClient(server: candidate, timeout: 5),
-                  (try? await client.fetchSession()) != nil else { return nil }
-            return candidate
+        let winner = await ConnectionResolver.firstToRespond(server.connectionCandidates) { candidate -> (client: TransmissionClient, server: ServerConfig)? in
+            guard let client = try? TransmissionClient(server: candidate, timeout: 30),
+                  (try? await client.fetchSession(timeout: 5)) != nil else { return nil }
+            return (client, candidate)
         }
         guard let winner else {
             throw ServerOptionsError(message: server.hasMultipleHostCandidates
-                ? "None of its \(server.connectionCandidates.count) hosts responded." : "The server didn’t respond.")
+                ? String(localized: "None of its \(server.connectionCandidates.count) hosts responded.") : String(localized: "The server didn’t respond."))
         }
-        return ResolvedService(service: try TransmissionClient(server: winner, timeout: 30),
-                               endpoint: SettingsConnectionPane.endpointLabel(winner))
+        return ResolvedService(service: winner.client, endpoint: SettingsConnectionPane.endpointLabel(winner.server))
     }
 
     private static func shortMessage(_ error: Error) -> String {
@@ -697,25 +711,25 @@ final class SettingsWindowController: NSWindowController {
         let availability = availability(id)
         let state = remote[id]
         nameLabel.stringValue = server.name
-        window?.title = "Settings — \(server.name)"
+        window?.title = String(localized: "Settings — \(server.name)")
         switch availability {
         case .unsavedNewServer:
-            stateLabel.stringValue = "Not saved"
+            stateLabel.stringValue = String(localized: "Not saved")
             stateLabel.textColor = .secondaryLabelColor
             detailLabel.stringValue = ""
         case .connecting:
-            stateLabel.stringValue = "Connecting…"
+            stateLabel.stringValue = String(localized: "Connecting…")
             stateLabel.textColor = .secondaryLabelColor
             detailLabel.stringValue = ""
         case .offline:
-            stateLabel.stringValue = "● Offline"
+            stateLabel.stringValue = String(localized: "● Offline")
             stateLabel.textColor = .systemOrange
             detailLabel.stringValue = ""
         case .ready:
-            stateLabel.stringValue = "● Connected"
+            stateLabel.stringValue = String(localized: "● Connected")
             stateLabel.textColor = .systemGreen
             let version = state?.session?.editor?.baseline.version
-            detailLabel.stringValue = [state?.endpoint.map { "via \($0)" }, version.map { "Transmission \($0)" }]
+            detailLabel.stringValue = [state?.endpoint.map { String(localized: "via \($0)") }, version.map { String(localized: "Transmission \($0)") }]
                 .compactMap { $0 }.joined(separator: " · ")
         }
         notActiveLabel.isHidden = activeServerID() == id || !editor.isSaved(id)
@@ -731,14 +745,14 @@ final class SettingsWindowController: NSWindowController {
 
     private func statusMessage(_ id: UUID, availability: ServerSettingsScope.Availability) -> String {
         if selectedServerID == id, let problem = connectionPane.validationError { return problem }
-        if remote[id]?.changedOnServer == true { return "Speed limits changed on the server. Click Revert to load them (this discards your unsaved changes)." }
-        if remote[id]?.session?.needsReload == true { return "Click Revert to load the server’s current values before applying again." }
+        if remote[id]?.changedOnServer == true { return String(localized: "Speed limits changed on the server. Click Revert to load them (this discards your unsaved changes).") }
+        if remote[id]?.session?.needsReload == true { return String(localized: "Click Revert to load the server’s current values before applying again.") }
         if case .ready = availability, let editor = remote[id]?.session?.editor {
             let missing = ServerOption.allCases.filter { !editor.supports($0) }.count
-            if missing > 0 { return "\(missing) settings are unavailable on this server. Changes apply only when you click Apply." }
+            if missing > 0 { return String(localized: "\(missing) settings are unavailable on this server. Changes apply only when you click Apply.") }
         }
-        if case .unsavedNewServer = availability { return "Fill in the connection, then click Apply to save this server." }
-        return "Changes apply only when you click Apply. Revert discards them and loads the server’s current values."
+        if case .unsavedNewServer = availability { return String(localized: "Fill in the connection, then click Apply to save this server.") }
+        return String(localized: "Changes apply only when you click Apply. Revert discards them and loads the server’s current values.")
     }
 
     // MARK: - Sidebar rows
@@ -758,16 +772,16 @@ final class SettingsWindowController: NSWindowController {
         let isActive = activeServerID() == id
         let status: (NSColor, String)
         switch (saved, state) {
-        case (false, _): status = (.tertiaryLabelColor, "not saved")
-        case (_, .loaded): status = (.systemGreen, "connected")
-        case (_, .failed): status = (.systemOrange, "offline")
-        case (_, .loading): status = (.secondaryLabelColor, "connecting")
-        case (_, .notLoaded): status = (isActive ? .systemGreen : .tertiaryLabelColor, isActive ? "active" : "not checked")
+        case (false, _): status = (.tertiaryLabelColor, String(localized: "not saved"))
+        case (_, .loaded): status = (.systemGreen, String(localized: "connected"))
+        case (_, .failed): status = (.systemOrange, String(localized: "offline"))
+        case (_, .loading): status = (.secondaryLabelColor, String(localized: "connecting"))
+        case (_, .notLoaded): status = (isActive ? .systemGreen : .tertiaryLabelColor, isActive ? String(localized: "active") : String(localized: "not checked"))
         }
         let isDefault = editor.currentServer == server.name
         let dirty = isDirty(id)
-        cell.configure(name: server.name, dot: status.0, badge: isDefault ? "Default" : nil, edited: dirty)
-        cell.setAccessibilityLabel([server.name, "server", status.1, isDefault ? "default" : nil, dirty ? "edited" : nil]
+        cell.configure(name: server.name, dot: status.0, badge: isDefault ? String(localized: "Default") : nil, edited: dirty)
+        cell.setAccessibilityLabel([server.name, String(localized: "server"), status.1, isDefault ? String(localized: "default") : nil, dirty ? String(localized: "edited") : nil]
             .compactMap { $0 }.joined(separator: ", "))
     }
 
@@ -789,7 +803,7 @@ final class SettingsWindowController: NSWindowController {
             window?.makeFirstResponder(connectionPane.nameField)
         }
         if let current = selectedServerID, isDirty(current) {
-            resolvePendingEdits(for: current, action: "Adding a server", then: add)
+            resolvePendingEdits(for: current, detail: String(localized: "Adding a server leaves edits that haven’t been applied."), then: add)
         } else {
             add()
         }
@@ -811,7 +825,7 @@ final class SettingsWindowController: NSWindowController {
             target.sidebar.reloadData()
             target.select(.server(removed.id), tab: nil)
         }
-        window?.undoManager?.setActionName("Remove Server")
+        window?.undoManager?.setActionName(String(localized: "Remove Server"))
     }
 
     /// Sidebar footer: − needs a server and more than one; Default needs a saved, non-default server.
@@ -851,7 +865,7 @@ final class SettingsWindowController: NSWindowController {
         let stored = editor.updateServer(at: index, to: candidate, normalizeName: normalize)
         if normalize, connectionPane.nameField.stringValue != stored.name { connectionPane.nameField.stringValue = stored.name }
         nameLabel.stringValue = stored.name
-        window?.title = "Settings — \(stored.name)"
+        window?.title = String(localized: "Settings — \(stored.name)")
         if !working {
             statusLabel.stringValue = statusMessage(id, availability: availability(id))
             statusLabel.textColor = connectionPane.validationError == nil ? .secondaryLabelColor : .systemRed
@@ -881,8 +895,8 @@ final class SettingsWindowController: NSWindowController {
         if plan == .nothing { completion?(true); return }
         let session = remote[id]?.session
         let before = editor.savedServer(id)
-        let serverName = editor.servers.first { $0.id == id }?.name ?? "the server"
-        perform(message: "Applying and verifying changes…", completion: completion) { [self] in
+        let serverName = editor.servers.first { $0.id == id }?.name ?? String(localized: "the server")
+        perform(message: String(localized: "Applying and verifying changes…"), completion: completion) { [self] in
             try await ServerSettingsScope.apply(plan, remote: {
                 guard let session else { return }
                 try await session.apply()
@@ -901,8 +915,8 @@ final class SettingsWindowController: NSWindowController {
             onApplied?(id)
             for server in editor.servers { updateRow(server.id) }   // name / Default badge
             switch plan {
-            case .localOnly: return "Saved \(serverName) on this Mac."
-            default: return "Changes saved and verified on \(serverName)."
+            case .localOnly: return String(localized: "Saved \(serverName) on this Mac.")
+            default: return String(localized: "Changes saved and verified on \(serverName).")
             }
         }
     }
@@ -954,11 +968,11 @@ final class SettingsWindowController: NSWindowController {
 
     private func refetchServerValues(_ id: UUID) {
         guard let session = remote[id]?.session else { ensureLoaded(id, force: true); return }
-        perform(message: "Loading the server’s current values…", completion: nil) { [self] in
+        perform(message: String(localized: "Loading the server’s current values…"), completion: nil) { [self] in
             try await session.load()
             remote[id]?.changedOnServer = false
             if selectedServerID == id { form.render() }
-            return "Reverted to the server’s current values."
+            return String(localized: "Reverted to the server’s current values.")
         }
     }
 
@@ -978,11 +992,33 @@ final class SettingsWindowController: NSWindowController {
 
     private func runPortTest(_ choice: PeerPortProtocol) {
         guard let id = selectedServerID, let session = remote[id]?.session else { return }
-        perform(message: "Testing the server’s applied incoming port (\(choice.displayName))…", completion: nil) {
+        perform(message: String(localized: "Testing the server’s applied incoming port (\(choice.displayName))…"), completion: nil) {
             let current = try await session.service.fetchServerOptions()
             let result = try await session.testPort(protocol: choice)
-            let port = current.values[.peerPort]?.text(for: .peerPort) ?? "unknown"
-            return "Port \(port) — " + result.description(requested: choice)
+            let port = current.values[.peerPort]?.text(for: .peerPort) ?? String(localized: "unknown")
+            return String(localized: "Port \(port) — \(result.description(requested: choice))")
+        }
+    }
+
+    private func runBlocklistUpdate() {
+        guard let id = selectedServerID, let saved = editor.savedServer(id), let session = remote[id]?.session,
+              form.session === session, form.canUpdateBlocklist else { return }
+        let name = saved.name
+        perform(message: String(localized: "Updating blocklist on “\(name)”…"), completion: nil) {
+            do {
+                let count = try await session.updateBlocklist()
+                return String(localized: "Blocklist updated on “\(name)”. Downloaded \(count) rules.")
+            } catch BlocklistUpdateError.unverified {
+                throw ServerOptionsError(message: String(localized: "Couldn’t verify whether the blocklist on “\(name)” was updated. Click Revert to load the server’s current values."))
+            } catch {
+                let detail: String
+                if case .rpcError = error as? TransmissionError {
+                    detail = String(localized: "The server couldn’t download or read its saved blocklist.")
+                } else {
+                    detail = Self.shortMessage(error)
+                }
+                throw ServerOptionsError(message: String(localized: "Couldn’t update the blocklist on “\(name)”. \(detail)"))
+            }
         }
     }
 
@@ -1021,13 +1057,13 @@ final class SettingsWindowController: NSWindowController {
             let result = statusLabel.stringValue
             let color = statusLabel.textColor
             refreshServerUI()
+            if let key = focusKey { focus(key) }
             statusLabel.stringValue = result
             statusLabel.textColor = color
             if let window {
                 NSAccessibility.post(element: window, notification: .announcementRequested,
                                      userInfo: [.announcement: result, .priority: NSAccessibilityPriorityLevel.high.rawValue])
             }
-            if let key = focusKey { focus(key) }
             completion?(ok)
         }
     }
@@ -1045,9 +1081,9 @@ final class SettingsWindowController: NSWindowController {
     // MARK: - Pending-edit guards
 
     /// Apply / Discard / Cancel before leaving a server with unsaved edits.
-    private func resolvePendingEdits(for id: UUID, action: String, then proceed: @escaping () -> Void) {
+    private func resolvePendingEdits(for id: UUID, detail: String, then proceed: @escaping () -> Void) {
         guard isDirty(id), !working else { if !working { proceed() }; return }
-        switch askAboutPendingEdits(id, detail: "\(action) leaves edits that haven’t been applied.") {
+        switch askAboutPendingEdits(id, detail: detail) {
         case .apply:
             if selectedServerID != id { select(.server(id), tab: nil) }
             applySelected { ok in if ok { proceed() } }
@@ -1064,14 +1100,14 @@ final class SettingsWindowController: NSWindowController {
 
     /// The Apply / Discard / Cancel question for one server's unsaved edits.
     private func askAboutPendingEdits(_ id: UUID, detail: String) -> PendingChoice {
-        let name = editor.servers.first { $0.id == id }?.name ?? "this server"
+        let name = editor.servers.first { $0.id == id }?.name ?? String(localized: "this server")
         let alert = NSAlert()
         alert.alertStyle = .warning
-        alert.messageText = "Apply changes to “\(name)”?"
+        alert.messageText = String(localized: "Apply changes to “\(name)”?")
         alert.informativeText = detail
-        alert.addButton(withTitle: "Apply")
-        alert.addButton(withTitle: "Discard")
-        alert.addButton(withTitle: "Cancel")
+        alert.addButton(withTitle: String(localized: "Apply"))
+        alert.addButton(withTitle: String(localized: "Discard"))
+        alert.addButton(withTitle: String(localized: "Cancel"))
         switch alert.runModal() {
         case .alertFirstButtonReturn: return .apply
         case .alertSecondButtonReturn: return .discard
@@ -1095,7 +1131,7 @@ final class SettingsWindowController: NSWindowController {
         guard isDirty(id) else { confirmQuitEdits(for: remaining, reply: reply); return }
         if selectedServerID != id { select(.server(id), tab: nil) }
         window?.makeKeyAndOrderFront(nil)
-        switch askAboutPendingEdits(id, detail: "Your changes haven’t been applied. Apply them before quitting?") {
+        switch askAboutPendingEdits(id, detail: String(localized: "Your changes haven’t been applied. Apply them before quitting?")) {
         case .apply:
             applySelected { [weak self] ok in
                 guard ok else { reply(false); return }
@@ -1142,10 +1178,10 @@ extension SettingsWindowController: NSTableViewDataSource, NSTableViewDelegate {
             return cell
         case .general:
             let cell = ServerRowCell()
-            cell.configure(name: "General", dot: nil, badge: nil, edited: false)
+            cell.configure(name: String(localized: "General"), dot: nil, badge: nil, edited: false)
             cell.icon.image = NSImage(systemSymbolName: "gearshape", accessibilityDescription: nil)
             cell.icon.contentTintColor = .secondaryLabelColor
-            cell.setAccessibilityLabel("General settings")
+            cell.setAccessibilityLabel(String(localized: "General settings"))
             return cell
         case .server(let id):
             let cell = (tableView.makeView(withIdentifier: ServerRowCell.reuseID, owner: self) as? ServerRowCell) ?? ServerRowCell()
@@ -1230,7 +1266,7 @@ extension SettingsWindowController: NSMenuDelegate {
         menu.removeAllItems()
         let row = sidebar.clickedRow
         guard rows.indices.contains(row), case .server(let id) = rows[row] else { return }
-        let item = menu.addItem(withTitle: "Make Default", action: #selector(makeDefaultFromMenu(_:)), keyEquivalent: "")
+        let item = menu.addItem(withTitle: String(localized: "Make Default"), action: #selector(makeDefaultFromMenu(_:)), keyEquivalent: "")
         item.target = self
         item.representedObject = id
         item.isEnabled = canMakeDefault(id)
@@ -1258,7 +1294,7 @@ extension SettingsWindowController: NSWindowDelegate {
         if let groupsController, !groupsController.canQuit() { return false }
         guard let id = editor.servers.map(\.id).first(where: isDirty) else { return true }
         if selectedServerID != id { select(.server(id), tab: nil) }
-        switch askAboutPendingEdits(id, detail: "Your changes haven’t been applied. Apply them before closing?") {
+        switch askAboutPendingEdits(id, detail: String(localized: "Your changes haven’t been applied. Apply them before closing?")) {
         case .apply:
             // Apply is asynchronous (a server round trip): close once it succeeds.
             applySelected { [weak self] ok in if ok { self?.window?.close() } }
@@ -1310,7 +1346,7 @@ final class ServerRowCell: NSTableCellView {
         badge.textColor = .secondaryLabelColor
         editedDot.font = .systemFont(ofSize: 8)
         editedDot.textColor = .controlAccentColor
-        editedDot.toolTip = "Unsaved changes"
+        editedDot.toolTip = String(localized: "Unsaved changes")
         textField = nameField
         imageView = icon
         for view in [icon, nameField, badge, editedDot] {

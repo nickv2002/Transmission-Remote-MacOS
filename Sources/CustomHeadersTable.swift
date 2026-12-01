@@ -35,7 +35,7 @@ final class CustomHeadersTable: NSObject, NSTableViewDataSource, NSTableViewDele
     }
 
     private func build() -> NSView {
-        for (id, title, width) in [(Self.nameColumn, "Name", 175.0), (Self.valueColumn, "Value", 105.0)] {
+        for (id, title, width) in [(Self.nameColumn, String(localized: "Name"), 175.0), (Self.valueColumn, String(localized: "Value"), 105.0)] {
             let column = NSTableColumn(identifier: id)
             column.title = title
             column.width = width
@@ -51,7 +51,7 @@ final class CustomHeadersTable: NSObject, NSTableViewDataSource, NSTableViewDele
         tableView.rowSizeStyle = .custom
         tableView.rowHeight = 19
         tableView.setAccessibilityIdentifier("server-headers-table")
-        tableView.setAccessibilityLabel("Custom headers")
+        tableView.setAccessibilityLabel(String(localized: "Custom headers"))
 
         let scroll = NSScrollView()
         scroll.documentView = tableView
@@ -60,12 +60,12 @@ final class CustomHeadersTable: NSObject, NSTableViewDataSource, NSTableViewDele
         scroll.translatesAutoresizingMaskIntoConstraints = false
 
         addButton.bezelStyle = .smallSquare
-        addButton.image = NSImage(systemSymbolName: "plus", accessibilityDescription: "Add header")
+        addButton.image = NSImage(systemSymbolName: "plus", accessibilityDescription: String(localized: "Add header"))
         addButton.target = self
         addButton.action = #selector(addHeader)
         addButton.setAccessibilityIdentifier("server-headers-add")
         removeButton.bezelStyle = .smallSquare
-        removeButton.image = NSImage(systemSymbolName: "minus", accessibilityDescription: "Remove header")
+        removeButton.image = NSImage(systemSymbolName: "minus", accessibilityDescription: String(localized: "Remove header"))
         removeButton.target = self
         removeButton.action = #selector(removeHeaders)
         removeButton.setAccessibilityIdentifier("server-headers-remove")
@@ -154,9 +154,9 @@ final class CustomHeadersTable: NSObject, NSTableViewDataSource, NSTableViewDele
         field.lineBreakMode = .byTruncatingTail
         field.cell?.usesSingleLineMode = true
         field.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
-        field.placeholderString = secure ? "value" : "X-Header-Name"
+        field.placeholderString = secure ? String(localized: "value") : "X-Header-Name"
         field.delegate = self
-        field.setAccessibilityLabel(secure ? "Header value" : "Header name")
+        field.setAccessibilityLabel(secure ? String(localized: "Header value") : String(localized: "Header name"))
         return HeaderCellView(identifier: identifier, field: field)
     }
 
