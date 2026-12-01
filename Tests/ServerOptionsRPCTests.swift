@@ -39,7 +39,7 @@ struct ServerOptionsRPCTests {
         config.protocolClasses = [OptionsURLProtocol.self]
         return try TransmissionClient(server: ServerConfig(name: "Protocol stub", host: "fixture.invalid", port: 19091,
                                       useHTTPS: false, rpcPath: "/transmission/rpc", username: "test", password: "test"),
-                                      configuration: config)
+                                      configuration: config, negotiatedDialect: .legacy)
     }
 
     private func body(_ request: URLRequest) throws -> [String: Any] {
@@ -71,6 +71,58 @@ struct ServerOptionsRPCTests {
         let request = try #require(OptionsURLProtocol.requests.first)
         #expect(try body(request)["method"] as? String == "session-get")
         #expect(request.value(forHTTPHeaderField: "Authorization") == "Basic dGVzdDp0ZXN0")
+    }
+
+    @Test func filesByHashRejectsReusedNumericIDAfterSessionRetry() async throws {
+        let requestedHash = String(repeating: "a", count: 40)
+        let otherHash = String(repeating: "b", count: 40)
+        func reply(hash: String, name: String) -> OptionsURLProtocol.Reply {
+            .init(body: """
+                {"result":"success","arguments":{"torrents":[{"id":1,"hashString":"\(hash)",
+                "files":[{"name":"\(name)","length":10,"bytesCompleted":0}]}]}}
+                """)
+        }
+        let c = try client([reply(hash: requestedHash, name: "original.mkv"),
+                            .init(status: 409, headers: ["X-Transmission-Session-Id": "new-session"]),
+                            reply(hash: otherHash, name: "unrelated.mkv")])
+        let original = try await c.fetchFiles(hash: requestedHash)
+        let afterRestart = try await c.fetchFiles(hash: requestedHash)
+        #expect(original.map(\.name) == ["original.mkv"])
+        #expect(afterRestart.isEmpty)
+        let requests = try OptionsURLProtocol.requests.map(body)
+        #expect(requests.count == 3)
+        for request in requests {
+            let arguments = try #require(request["arguments"] as? [String: Any])
+            #expect(arguments["ids"] as? [String] == [requestedHash])
+            #expect((arguments["fields"] as? [String])?.contains("hashString") == true)
+        }
+    }
+
+    @Test func fileSelectionUsesOnlyTorrentAddWithOriginalIndicesAndPausedFlag() async throws {
+        let c = try client([.init(body: #"{"result":"success","arguments":{"torrent-duplicate":{"id":42,"name":"Existing"}}}"#)])
+        let outcome = try await c.addTorrent(metainfoBase64: "AA==", filename: nil, downloadDir: "/target", paused: true,
+                                             wantedFileIndices: [2], unwantedFileIndices: [0, 1])
+        #expect(outcome.duplicate)
+        #expect(OptionsURLProtocol.requests.count == 1)
+        let payload = try body(#require(OptionsURLProtocol.requests.first))
+        #expect(payload["method"] as? String == "torrent-add")
+        let arguments = try #require(payload["arguments"] as? [String: Any])
+        #expect(arguments["metainfo"] as? String == "AA==")
+        #expect(arguments["download-dir"] as? String == "/target")
+        #expect(arguments["paused"] as? Bool == true)
+        #expect(arguments["files-wanted"] as? [Int] == [2])
+        #expect(arguments["files-unwanted"] as? [Int] == [0, 1])
+    }
+
+    @Test func ordinaryAddOmitsFileSelectionArguments() async throws {
+        let c = try client([.init(body: #"{"result":"success","arguments":{"torrent-added":{"id":42,"name":"New"}}}"#)])
+        _ = try await c.addTorrent(metainfoBase64: nil, filename: "magnet:?xt=urn:btih:example", downloadDir: nil, paused: false,
+                                   wantedFileIndices: [], unwantedFileIndices: [])
+        let payload = try body(#require(OptionsURLProtocol.requests.first))
+        let arguments = try #require(payload["arguments"] as? [String: Any])
+        #expect(arguments["files-wanted"] == nil)
+        #expect(arguments["files-unwanted"] == nil)
+        #expect(arguments["paused"] as? Bool == false)
     }
 
     @Test func saveSendsOnlyTypedEditsAndDoesNotToggleTurtleMode() async throws {

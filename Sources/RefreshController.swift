@@ -216,10 +216,10 @@ final class RefreshController {
     /// away so menus and the status bar don't lag a poll behind. Returns an error
     /// message on failure.
     func updateSession(_ action: @Sendable (TransmissionClient) async throws -> Void) async -> String? {
-        guard let client else { return "Not connected." }
+        guard let client else { return String(localized: "Not connected.") }
         do {
             try await action(client)
-            if let fresh = try? await client.fetchSession() {
+            if let fresh = try? await client.fetchSession(), self.client === client {
                 session = fresh
                 onSessionChanged?()
             }
@@ -331,8 +331,9 @@ final class RefreshController {
         // dead/hanging host never blocks a reachable one behind it.
         let raced = await ConnectionResolver.firstToRespond(
             candidates, preferred: lastGoodKey, headStart: nonPreferredDelay
-        ) { [probeTimeout] candidate in
-            await Self.probe(candidate, timeout: probeTimeout, accessFailures: accessFailures)
+        ) { [probeTimeout, operationalTimeout] candidate in
+            await Self.probe(candidate, probeTimeout: probeTimeout, operationalTimeout: operationalTimeout,
+                             accessFailures: accessFailures)
         }
         if let raced {
             adopt(raced)
@@ -350,24 +351,19 @@ final class RefreshController {
 
         // No candidate responded. Before the first-ever success, stay `.connecting`
         // (the loop keeps retrying) so the first paint never flashes an error.
-        let detail = "Could not reach any configured host."
+        let detail = String(localized: "Could not reach any configured host.")
         let message = candidates.count > 1
-            ? "Could not reach any of the \(candidates.count) configured hosts. \(detail)"
+            ? String(localized: "Could not reach any of the \(candidates.count) configured hosts. \(detail)")
             : detail
         state = hasConnectedOnce ? .failed(message) : .connecting
     }
 
     /// Adopt a resolved connection as the live client and publish connected state.
     ///
-    /// `resolved.client` was built with a short probe timeout purely for fast host
-    /// failover — it must not become the client polling and one-shot actions run
-    /// on for the rest of the connection's life, or a slow RPC (large delete,
-    /// verify, a laggy poll on weak hardware) trips that short timeout and looks
-    /// like a dropped connection even though the daemon is still working. Rebuild
-    /// at the operational timeout instead; the one extra 409/session-id round trip
-    /// this costs on the first request is a fine trade.
+    /// Keep the winning endpoint's verified RPC mode and session ID. Only its
+    /// probe used the shorter timeout.
     private func adopt(_ resolved: ResolvedConnection) {
-        client = (try? TransmissionClient(server: resolved.server, timeout: operationalTimeout)) ?? resolved.client
+        client = resolved.client
         resolvedServer = resolved.server
         defaultDownloadDir = resolved.info.downloadDir
         session = resolved.info
@@ -383,11 +379,11 @@ final class RefreshController {
     /// Build a client for `candidate`, run `session-get`, and return the connected
     /// client on success or nil on any failure. `nonisolated static` so it is
     /// `Sendable`-safe to call from concurrent probe tasks.
-    nonisolated private static func probe(_ candidate: ServerConfig, timeout: TimeInterval,
+    nonisolated private static func probe(_ candidate: ServerConfig, probeTimeout: TimeInterval, operationalTimeout: TimeInterval,
                                           accessFailures: AccessFailures? = nil) async -> ResolvedConnection? {
         do {
-            let client = try TransmissionClient(server: candidate, timeout: timeout)
-            let info = try await client.fetchSession()
+            let client = try TransmissionClient(server: candidate, timeout: operationalTimeout)
+            let info = try await client.fetchSession(timeout: probeTimeout)
             return ResolvedConnection(client: client, server: candidate, info: info)
         } catch {
             if let reason = error.accessSignInReason { accessFailures?.append(reason) }
@@ -422,7 +418,8 @@ final class RefreshController {
         // cold paint; later polls request the base fields plus the groups whose
         // columns or tab are on screen.
         let firstFetch = !hasFetchedTorrentsOnce
-        let fields = firstFetch ? Torrent.firstFetchFields : Torrent.fields(for: fieldGroups)
+        let groups = session?.supportsLabels == true ? fieldGroups : fieldGroups.subtracting(.labels)
+        let fields = Torrent.fields(for: groups, firstFetch: firstFetch)
         let started = Date()
 
         do {
@@ -436,12 +433,14 @@ final class RefreshController {
             }()
             // Best-effort: a daemon that can't answer this must not fail the poll.
             async let sessionTask: SessionInfo? = try? await client.fetchSession()
-            let torrents = try await torrentsTask
-            freeSpace = await freeTask
-            if let fresh = await sessionTask {
+            let (torrents, free, fresh) = try await (torrentsTask, freeTask, sessionTask)
+            guard !Task.isCancelled, self.client === client else { return true }
+            if dir == freeSpaceDir { freeSpace = free }
+            if let fresh {
                 session = fresh
                 onSessionChanged?()
             }
+            guard !Task.isCancelled, self.client === client else { return true }
             rateHistory.append(
                 down: torrents.reduce(0) { $0 + $1.rateDownload },
                 up: torrents.reduce(0) { $0 + $1.rateUpload })
@@ -452,6 +451,7 @@ final class RefreshController {
             onTorrents?(torrents)
             return true
         } catch {
+            guard !Task.isCancelled, self.client === client else { return true }
             state = hasConnectedOnce
                 ? .failed((error as? LocalizedError)?.errorDescription ?? error.localizedDescription)
                 : .connecting

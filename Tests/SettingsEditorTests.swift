@@ -47,6 +47,132 @@ final class SettingsEditorTests: XCTestCase {
         XCTAssertFalse(e.isDirty)
     }
 
+    func testFolderRulesApplyInOrderToOnlyTheSelectedProfileAndRevert() throws {
+        var editor = SettingsEditor(sample())
+        var first = editor.servers[0]
+        var second = editor.servers[1]
+        let ordered = [DownloadFolderRule(kind: .filename, pattern: "Sample*", folder: "/Samples"),
+                       DownloadFolderRule(kind: .fileExtension, pattern: "mkv", folder: "/Movies")]
+        first.downloadFolderRules = ordered
+        second.downloadFolderRules = [DownloadFolderRule(kind: .fileExtension, pattern: "mp3", folder: "/Music")]
+        editor.updateServer(at: 0, to: first, normalizeName: true)
+        editor.updateServer(at: 1, to: second, normalizeName: true)
+
+        let applied = editor.applyServer(first.id)
+        XCTAssertEqual(applied.server(id: first.id)?.downloadFolderRules, ordered)
+        XCTAssertEqual(applied.server(id: second.id)?.downloadFolderRules, [])
+        XCTAssertTrue(editor.isServerDirty(second.id))
+        editor.revertServer(second.id)
+        XCTAssertEqual(try XCTUnwrap(editor.servers.first { $0.id == second.id }).downloadFolderRules, [])
+        XCTAssertFalse(editor.isDirty)
+    }
+
+    func testWatchFolderWritesThroughWithoutApplyingPendingServerEdits() throws {
+        let config = sample()
+        var editor = SettingsEditor(config)
+        var pending = config.servers[1]
+        pending.host = "unsaved.local"
+        editor.updateServer(at: 1, to: pending, normalizeName: true)
+        let settings = WatchFolderSettings(enabled: true, localFolder: "/tmp/Incoming Torrents",
+                                           serverID: pending.id, downloadDir: "/data/Downloads ")
+
+        let saved = editor.setWatchFolder(settings)
+        XCTAssertEqual(saved.watchFolder, settings)
+        XCTAssertEqual(saved.server(id: pending.id)?.host, config.servers[1].host)
+        XCTAssertTrue(editor.isServerDirty(pending.id))
+        XCTAssertEqual(SettingsEditor(saved).watchFolder, settings)
+
+        let updated = editor.setShowAddOptions(false)
+        XCTAssertEqual(updated.watchFolder, settings)
+        XCTAssertEqual(try XCTUnwrap(updated.watchFolder.serverID), pending.id)
+    }
+
+    func testImportedProfilesKeepPendingEditsAndSavedDefault() {
+        let config = sample()
+        var editor = SettingsEditor(config)
+        var draft = config.servers[0]
+        draft.name = "Draft A"
+        editor.updateServer(at: 0, to: draft, normalizeName: true)
+        let unsaved = editor.addServer()
+        let imported = server("Imported")
+
+        editor.appendImportedProfiles([imported])
+
+        XCTAssertEqual(editor.savedConfig.servers, config.servers + [imported])
+        XCTAssertEqual(editor.savedConfig.currentServer, config.currentServer)
+        XCTAssertEqual(editor.working.currentServer, draft.name)
+        XCTAssertEqual(editor.servers.first, draft)
+        XCTAssertFalse(editor.isSaved(editor.servers[unsaved].id))
+        XCTAssertEqual(editor.dirtyServerIDs, [draft.id, editor.servers[unsaved].id])
+        XCTAssertTrue(editor.profileImportReservedNames.contains(draft.name))
+    }
+
+    func testImportReservesRemovedDraftNamesUntilUndo() throws {
+        let config = sample()
+        var editor = SettingsEditor(config)
+        let unsavedIndex = editor.addServer()
+        let removedUnsaved = try XCTUnwrap(editor.removeServer(at: unsavedIndex))
+        var draft = config.servers[0]
+        draft.name = "Draft A"
+        draft.host = "draft.local"
+        editor.updateServer(at: 0, to: draft, normalizeName: true)
+        let removedSaved = try XCTUnwrap(editor.removeServer(at: 0))
+
+        XCTAssertTrue(Set(editor.profileImportReservedNames).isSuperset(of: [removedUnsaved.name, draft.name, "A"]))
+        let incoming = [server(removedUnsaved.name, host: "incoming-one.local"),
+                        server(draft.name, host: "incoming-two.local")]
+        let document = try ProfileTransfer.decode(ProfileTransfer.export(incoming))
+        let plan = document.preview(against: editor.savedConfig.servers, reservedNames: editor.profileImportReservedNames)
+        XCTAssertEqual(plan.rows.map(\.status), [.rename, .rename])
+        editor.appendImportedProfiles(plan.additions)
+
+        editor.restoreServer(removedSaved, at: 0, saved: true, wasDefault: true)
+        editor.restoreServer(removedUnsaved, at: unsavedIndex, saved: false, wasDefault: false)
+        XCTAssertEqual(Set(editor.serverNames).count, editor.serverCount)
+        XCTAssertEqual(editor.servers.first, draft)
+        XCTAssertEqual(editor.savedConfig.server(id: draft.id), config.servers[0])
+        XCTAssertEqual(editor.savedConfig.currentServer, "A")
+        XCTAssertFalse(editor.isSaved(removedUnsaved.id))
+
+        var renamed = removedUnsaved
+        renamed.name = "Renamed Draft"
+        let restoredIndex = try XCTUnwrap(editor.index(of: removedUnsaved.id))
+        editor.updateServer(at: restoredIndex, to: renamed, normalizeName: true)
+        XCTAssertFalse(editor.profileImportReservedNames.contains(removedUnsaved.name))
+    }
+
+    func testImportReservesTheTrimmedDraftAndItsFallbackBeforeTextEditingEnds() throws {
+        var editor = SettingsEditor(sample())
+        let index = editor.addServer()
+        var draft = editor.servers[index]
+        let fallback = draft.name
+        draft.name = "  Draft  "
+        editor.updateServer(at: index, to: draft, normalizeName: false)
+
+        let incoming = [server(fallback, host: "imported-one.local"), server("Draft", host: "imported-two.local")]
+        let document = try ProfileTransfer.decode(ProfileTransfer.export(incoming))
+        let plan = document.preview(against: editor.savedConfig.servers, reservedNames: editor.profileImportReservedNames)
+        XCTAssertEqual(plan.rows.map(\.status), [.rename, .rename])
+        editor.appendImportedProfiles(plan.additions)
+
+        draft.name = " "
+        let restored = editor.updateServer(at: index, to: draft, normalizeName: true)
+        XCTAssertEqual(restored.name, fallback)
+        XCTAssertEqual(Set(editor.serverNames).count, editor.serverCount)
+    }
+
+    @MainActor
+    func testEditingConnectionFormPreservesTheImportOriginName() {
+        var imported = server("Renamed Import")
+        imported.profileImportOriginName = "Original Profile"
+        let pane = SettingsConnectionPane()
+        pane.load(imported)
+        pane.nameField.stringValue = "Edited Name"
+        XCTAssertEqual(pane.currentServer().profileImportOriginName, "Original Profile")
+        pane.load(server("Other"))
+        XCTAssertNil(pane.currentServer().profileImportOriginName)
+    }
+
     func testResetRevertsToBaseline() {
         var e = SettingsEditor(sample())
         e.updateServer(at: 0, to: server("A", host: "x"), normalizeName: true)

@@ -139,6 +139,12 @@ final class ModelsTests: XCTestCase {
                        "/data/movies/Example Torrent/sub/episode01.mkv")
     }
 
+    func testRemotePathAtRootPreservesOriginalUnicodeAndUsesOneSeparator() {
+        let torrent = TorrentFactory.make(["downloadDir": "/"])
+        let file = "Папка/e\u{301} 中文.mkv"
+        XCTAssertEqual(Array(torrent.remotePath(fileName: file).utf8), Array(("/" + file).utf8))
+    }
+
     func testTrackerHostStripsWww() {
         let t = TorrentFactory.make([
             "trackers": [["announce": "https://www.tracker.example.org:443/announce"]]])
@@ -244,6 +250,21 @@ final class ModelsTests: XCTestCase {
         XCTAssertEqual(t.downloadedEver, 0)
         XCTAssertEqual(t.uploadedEver, 0)
         XCTAssertEqual(t.seedRatioMode, .global)
+        XCTAssertNil(t.secondsSeeding)
+        XCTAssertEqual(t.activityDate, 0)
+    }
+
+    func testAdditionalColumnValuesDistinguishZeroAndMissing() {
+        let inactive = TorrentFactory.make(["leftUntilDone": 0, "secondsSeeding": 0, "activityDate": 0])
+        XCTAssertEqual(inactive.leftUntilDone, 0)
+        XCTAssertEqual(inactive.secondsSeeding, 0)
+        XCTAssertEqual(inactive.activityDate, 0)
+
+        let active = TorrentFactory.make(["leftUntilDone": 2_500_000_000, "secondsSeeding": 100_001,
+                                          "activityDate": 1_763_224_800])
+        XCTAssertEqual(active.leftUntilDone, 2_500_000_000)
+        XCTAssertEqual(active.secondsSeeding, 100_001)
+        XCTAssertEqual(active.activityDate, 1_763_224_800)
     }
 
     /// `firstFetchFields` must be a subset of the full set and must exclude the
@@ -257,8 +278,7 @@ final class ModelsTests: XCTestCase {
         XCTAssertLessThan(slim.count, full.count)
     }
 
-    /// Every group on: the request is exactly the field set the app read before
-    /// groups existed (plus `isFinished` for the Finished status), with no duplicates.
+    /// Every group on: the request contains all display fields, with no duplicates.
     func testAllGroupsRequestEveryPreviouslyRequestedField() {
         let expected: Set<String> = [
             "id", "name", "status", "percentDone", "totalSize", "sizeWhenDone",
@@ -267,7 +287,7 @@ final class ModelsTests: XCTestCase {
             "peersGettingFromUs", "addedDate", "hashString", "queuePosition",
             "bandwidthPriority", "trackers", "trackerStats", "comment", "error", "doneDate",
             "activityDate", "downloadedEver", "uploadedEver", "seedRatioLimit",
-            "seedRatioMode", "recheckProgress", "isFinished",
+            "seedRatioMode", "recheckProgress", "isFinished", "secondsSeeding",
         ]
         let fields = Torrent.fields(for: .all)
         XCTAssertEqual(Set(fields), expected)
@@ -278,12 +298,13 @@ final class ModelsTests: XCTestCase {
     /// stay, while column- and Info-only data is not requested.
     func testBaseRequestOmitsOptionalGroupFields() {
         let base = Set(Torrent.fields(for: []))
-        for field in ["id", "name", "trackers", "errorString", "error", "downloadDir", "hashString", "queuePosition"] {
+        for field in ["id", "name", "trackers", "errorString", "error", "downloadDir", "hashString", "queuePosition",
+                      "leftUntilDone"] {
             XCTAssertTrue(base.contains(field), field)
         }
         for field in ["trackerStats", "peersSendingToUs", "peersGettingFromUs", "uploadedEver",
                       "seedRatioLimit", "seedRatioMode", "addedDate", "comment", "peersConnected",
-                      "doneDate", "activityDate", "downloadedEver"] {
+                      "doneDate", "activityDate", "downloadedEver", "secondsSeeding"] {
             XCTAssertFalse(base.contains(field), field)
         }
     }
@@ -299,8 +320,18 @@ final class ModelsTests: XCTestCase {
         XCTAssertEqual(added(.ratioLimit), ["seedRatioLimit", "seedRatioMode"])
         XCTAssertEqual(added(.added), ["addedDate"])
         XCTAssertEqual(added(.completed), ["doneDate"])
+        XCTAssertEqual(added(.seedingTime), ["secondsSeeding"])
+        XCTAssertEqual(added(.lastActivity), ["activityDate"])
         XCTAssertEqual(added(.info), ["peersConnected", "peersSendingToUs", "peersGettingFromUs", "addedDate",
                                       "comment", "doneDate", "activityDate", "downloadedEver", "uploadedEver"])
+        XCTAssertEqual(Torrent.fields(for: [.info, .lastActivity]), Torrent.fields(for: .info))
+    }
+
+    func testFirstFetchAddsOnlyRequestedAdditionalColumnFields() {
+        XCTAssertEqual(Torrent.fields(for: [.info], firstFetch: true), Torrent.firstFetchFields)
+        let fields = Torrent.fields(for: [.info, .lastActivity, .seedingTime], firstFetch: true)
+        XCTAssertEqual(fields, Torrent.firstFetchFields + ["secondsSeeding", "activityDate"])
+        XCTAssertTrue(fields.contains("leftUntilDone"))
     }
 
     func testFilesEntryMergesFilesAndStats() {

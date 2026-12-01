@@ -8,7 +8,7 @@ extension MainWindowController {
     /// Builds the menu for the active server's current session. Items are
     /// disabled until the first handshake provides a session.
     func makeSpeedLimitsMenu() -> NSMenu {
-        let menu = NSMenu(title: "Speed Limits")
+        let menu = NSMenu(title: String(localized: "Speed Limits"))
         menu.autoenablesItems = false
         let session = refresh.session
 
@@ -16,9 +16,9 @@ extension MainWindowController {
             for group in SpeedMenuModel.groups(session: session, server: refresh.activeServerConfig) {
                 if group.inline {
                     for entry in group.entries { menu.addItem(speedItem(for: entry)) }
+                    menu.addItem(.separator())
                     continue
                 }
-                if group.title == "Turtle Download Limit" { menu.addItem(.separator()) }
                 let parent = NSMenuItem(title: group.title, action: nil, keyEquivalent: "")
                 let sub = NSMenu(title: group.title)
                 sub.autoenablesItems = false
@@ -28,11 +28,11 @@ extension MainWindowController {
             }
             menu.addItem(.separator())
         } else {
-            let waiting = menu.addItem(withTitle: "Connecting…", action: nil, keyEquivalent: "")
+            let waiting = menu.addItem(withTitle: String(localized: "Connecting…"), action: nil, keyEquivalent: "")
             waiting.isEnabled = false
             menu.addItem(.separator())
         }
-        let edit = menu.addItem(withTitle: "Edit Presets…", action: #selector(editSpeedPresets(_:)), keyEquivalent: "")
+        let edit = menu.addItem(withTitle: String(localized: "Edit Presets…"), action: #selector(editSpeedPresets(_:)), keyEquivalent: "")
         edit.target = self
         edit.isEnabled = true
         return menu
@@ -59,7 +59,7 @@ extension MainWindowController {
                 case .editPresets: break
                 }
             }
-            if let error { showToast("Speed limit change failed: \(error)") }
+            if let error { showToast(String(localized: "Speed limit change failed: \(error)")) }
         }
     }
 
@@ -85,8 +85,8 @@ extension MainWindowController {
         } else {
             symbol = "speedometer"
         }
-        item.image = NSImage(systemSymbolName: symbol, accessibilityDescription: "Speed Limits")
-            ?? NSImage(systemSymbolName: "speedometer", accessibilityDescription: "Speed Limits")
+        item.image = NSImage(systemSymbolName: symbol, accessibilityDescription: String(localized: "Speed Limits"))
+            ?? NSImage(systemSymbolName: "speedometer", accessibilityDescription: String(localized: "Speed Limits"))
         if toolbarLayout.showsToolTips {
             item.toolTip = speedSummary(session)
         } else {
@@ -96,10 +96,11 @@ extension MainWindowController {
 
     /// "Speed limits — ↓ 500 KB/s  ↑ unlimited" (turtle noted when active).
     func speedSummary(_ session: SessionInfo?) -> String {
-        guard let session else { return "Speed Limits" }
+        guard let session else { return String(localized: "Speed Limits") }
         let l = session.effectiveLimits
-        func text(_ v: Int?) -> String { v.map { SpeedPresets.label(kbps: $0) } ?? "unlimited" }
-        let mode = session.isTurtleOn ? "Turtle mode — " : "Speed limits — "
-        return "\(mode)↓ \(text(l.down))  ↑ \(text(l.up))"
+        func text(_ v: Int?) -> String { v.map { SpeedPresets.label(kbps: $0) } ?? String(localized: "unlimited") }
+        return session.isTurtleOn
+            ? String(localized: "Turtle mode — ↓ \(text(l.down))  ↑ \(text(l.up))")
+            : String(localized: "Speed limits — ↓ \(text(l.down))  ↑ \(text(l.up))")
     }
 }

@@ -14,8 +14,8 @@ enum DefaultHandlers {
 
         var title: String {
             switch self {
-            case .magnetLinks: return "Open magnet: links with:"
-            case .torrentFiles: return "Open .torrent files with:"
+            case .magnetLinks: return String(localized: "Open magnet: links with:")
+            case .torrentFiles: return String(localized: "Open .torrent files with:")
             }
         }
     }

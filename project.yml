@@ -1,6 +1,7 @@
 name: TransmissionRemote
 options:
   bundleIdPrefix: com.nickvance
+  developmentLanguage: en
   deploymentTarget:
     macOS: "15.0"
   createIntermediateGroups: true
@@ -51,6 +52,7 @@ targets:
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.utilities
         INFOPLIST_KEY_NSHighResolutionCapable: YES
         SWIFT_STRICT_CONCURRENCY: complete
+        SWIFT_EMIT_LOC_STRINGS: YES
         # We use an explicit main.swift entry point; the Xcode "debug dylib"
         # split assumes an @main type and breaks the link, so disable it.
         ENABLE_DEBUG_DYLIB: NO
@@ -115,6 +117,7 @@ targets:
       - path: Sources/GeoIPDatabase.swift
       - path: Sources/GeoIPStore.swift
       - path: Sources/AppConfig.swift
+      - path: Sources/ProfileTransfer.swift
       - path: Sources/CustomHeaders.swift
       - path: Sources/HeaderSecretStore.swift
       - path: Sources/CloudflareAccess.swift
@@ -125,6 +128,7 @@ targets:
       - path: Sources/AccessHeaderSource.swift
       - path: Sources/AccessSignInController.swift
       - path: Sources/TransmissionClient.swift
+      - path: Sources/TransmissionRPCWire.swift
       - path: Sources/ServerOptionsFeatures.swift
       - path: Sources/ServerOptions.swift
       - path: Sources/ServerSettingsPane.swift
@@ -144,7 +148,12 @@ targets:
       - path: Sources/ServerIdentity.swift
       - path: Sources/TorrentFileRemover.swift
       - path: Sources/TorrentFileTree.swift
+      - path: Sources/DownloadFolderRule.swift
+      - path: Sources/TorrentLabels.swift
       - path: Sources/TorrentLink.swift
+      - path: Sources/TorrentMetainfo.swift
+      - path: Sources/WatchFolderFiles.swift
+      - path: Sources/WatchFolderProcessor.swift
       - path: Sources/ServerMenuSync.swift
       - path: Sources/PopUpEnum.swift
       - path: Sources/ToolbarLayoutAppKit.swift
@@ -154,7 +163,9 @@ targets:
       - path: Sources/MainWindowController+Access.swift
       - path: Sources/MainWindowController+Speed.swift
       - path: Sources/MainWindowController+Add.swift
+      - path: Sources/AddTorrentFilesView.swift
       - path: Sources/MainWindowController+Files.swift
+      - path: Sources/MainWindowController+Labels.swift
       - path: Sources/MainWindowController+Peers.swift
       - path: Sources/MainWindowController+Pieces.swift
       - path: Sources/MainWindowController+Trackers.swift
@@ -166,7 +177,9 @@ targets:
       - path: Sources/SidebarController.swift
       - path: Sources/SettingsWindowController.swift
       - path: Sources/SettingsGeneralPane.swift
+      - path: Sources/WatchFolderSettingsSheet.swift
       - path: Sources/SettingsConnectionPane.swift
+      - path: Sources/DownloadFolderRulesView.swift
       - path: Sources/CustomHeadersTable.swift
       - path: Sources/DefaultHandlers.swift
     settings:
