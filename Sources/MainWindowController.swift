@@ -24,9 +24,17 @@ final class MainWindowController: NSWindowController {
     /// The toast currently on screen, if any, so a new toast can replace it at once.
     private weak var activeToast: ToastView?
 
-    /// Detail-pane tabs (Info / Files / Trackers / Peers), the per-file tree
+    /// Detail-pane tabs (Info / Files / Trackers / Peers / Properties), the per-file tree
     /// (NSOutlineView), and the trackers and peers tables (NSTableView).
     let detailTabView = NSTabView()
+    private let detailTabPicker = NSSegmentedControl()
+    private let detailSplit = NSSplitView()
+    private let detailPane = NSBox()
+    private static let minimumDetailHeight: CGFloat = 96
+    private static let minimumTorrentListHeight: CGFloat = 64
+    var isDetailPaneVisible: Bool {
+        !detailTabView.isHiddenOrHasHiddenAncestor && !detailSplit.isSubviewCollapsed(detailPane)
+    }
     let filesOutline = FilesOutlineView()
     let trackersTable = NSTableView()
     let addTrackerButton = NSButton()
@@ -39,6 +47,7 @@ final class MainWindowController: NSWindowController {
     let sidebar = SidebarController()
     /// The active sidebar filter applied before the search filter.
     private var activeFilter: SidebarFilter = .all
+    private let searchEmptyState = NSStackView()
     private var labelSelectionHashes: Set<String> = []
     private(set) var labelSelectionRevision = UUID()
     private(set) var mainWindowRevision = UUID()
@@ -460,6 +469,32 @@ final class MainWindowController: NSWindowController {
         scroll.hasVerticalScroller = true
         scroll.hasHorizontalScroller = true
         scroll.autohidesScrollers = true
+        let listPane = NSView()
+        listPane.clipsToBounds = true
+        let emptyTitle = NSTextField(wrappingLabelWithString: String(localized: "No matching torrents"))
+        emptyTitle.alignment = .center
+        emptyTitle.textColor = .secondaryLabelColor
+        let clearSearch = NSButton(title: String(localized: "Clear Search"), target: self, action: #selector(clearSearchFromList(_:)))
+        clearSearch.bezelStyle = .rounded
+        searchEmptyState.orientation = .vertical
+        searchEmptyState.alignment = .centerX
+        searchEmptyState.spacing = 8
+        searchEmptyState.addArrangedSubview(emptyTitle)
+        searchEmptyState.addArrangedSubview(clearSearch)
+        searchEmptyState.isHidden = true
+        for view in [scroll, searchEmptyState] {
+            view.translatesAutoresizingMaskIntoConstraints = false
+            listPane.addSubview(view)
+        }
+        NSLayoutConstraint.activate([
+            scroll.topAnchor.constraint(equalTo: listPane.topAnchor),
+            scroll.leadingAnchor.constraint(equalTo: listPane.leadingAnchor),
+            scroll.trailingAnchor.constraint(equalTo: listPane.trailingAnchor),
+            scroll.bottomAnchor.constraint(equalTo: listPane.bottomAnchor),
+            searchEmptyState.centerXAnchor.constraint(equalTo: scroll.contentView.centerXAnchor),
+            searchEmptyState.centerYAnchor.constraint(equalTo: scroll.contentView.centerYAnchor),
+            searchEmptyState.widthAnchor.constraint(lessThanOrEqualTo: scroll.contentView.widthAnchor, constant: -16),
+        ])
 
         // Detail pane.
         infoGrid.onCopy = { [weak self] value in self?.showToast(String(localized: "Copied: \(value)")) }
@@ -488,6 +523,7 @@ final class MainWindowController: NSWindowController {
         ])
         detailScroll.documentView = detailContainer
         detailScroll.hasVerticalScroller = true
+        detailScroll.drawsBackground = false
         detailContainer.translatesAutoresizingMaskIntoConstraints = false
         NSLayoutConstraint.activate([
             detailContainer.leadingAnchor.constraint(equalTo: detailScroll.contentView.leadingAnchor),
@@ -499,6 +535,8 @@ final class MainWindowController: NSWindowController {
         // (per-tracker table) + Peers (per-peer table) + Properties (editable settings).
         // Delegate is wired AFTER setup so that addTabViewItem / selectTabViewItem
         // during init cannot overwrite the user's saved tab preference.
+        detailTabView.tabViewType = .noTabsNoBorder
+        detailTabView.drawsBackground = false
         let filesScroll = buildFilesOutline()
         let trackersView = buildTrackersTab()
         let peersScroll = buildPeersTable()
@@ -527,15 +565,16 @@ final class MainWindowController: NSWindowController {
             detailTabView.selectTabViewItem(item)
         }
         detailTabView.delegate = self
+        buildDetailPane()
 
-        // Vertical split between table and detail.
-        let split = NSSplitView()
-        split.isVertical = false
-        split.dividerStyle = .thin
-        split.addArrangedSubview(scroll)
-        split.addArrangedSubview(detailTabView)
-        split.translatesAutoresizingMaskIntoConstraints = false
-        split.autosaveName = "DetailSplit"
+        // One horizontal divider between the table and the detail pane.
+        detailSplit.isVertical = false
+        detailSplit.dividerStyle = .thin
+        detailSplit.delegate = self
+        detailSplit.addArrangedSubview(listPane)
+        detailSplit.addArrangedSubview(detailPane)
+        detailSplit.translatesAutoresizingMaskIntoConstraints = false
+        detailSplit.autosaveName = "DetailSplit"
 
         // Sidebar filter groups, then the table/detail split, side by side.
         sidebar.onFilterChange = { [weak self] filter in self?.applyFilter(filter) }
@@ -553,7 +592,7 @@ final class MainWindowController: NSWindowController {
         mainSplit.isVertical = true
         mainSplit.dividerStyle = .thin
         mainSplit.addArrangedSubview(sidebar.scrollView)
-        mainSplit.addArrangedSubview(split)
+        mainSplit.addArrangedSubview(detailSplit)
         mainSplit.setHoldingPriority(.defaultLow, forSubviewAt: 0)
         mainSplit.translatesAutoresizingMaskIntoConstraints = false
         mainSplit.autosaveName = "MainSplit"
@@ -624,17 +663,79 @@ final class MainWindowController: NSWindowController {
 
         // Give the detail pane and sidebar sensible starting sizes once laid out —
         // but only when there's no autosaved divider position to restore.
-        DispatchQueue.main.async {
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
             let defaults = UserDefaults.standard
-            if defaults.object(forKey: "NSSplitView Subview Frames DetailSplit") == nil {
-                let h = split.bounds.height
-                if h > 200 { split.setPosition(h - 170, ofDividerAt: 0) }
+            let height = detailSplit.bounds.height
+            if height > 200 {
+                if defaults.object(forKey: "NSSplitView Subview Frames DetailSplit") == nil {
+                    detailSplit.setPosition(height - 170, ofDividerAt: 0)
+                } else if detailPane.frame.height < Self.minimumDetailHeight {
+                    detailSplit.setPosition(height - Self.minimumDetailHeight - detailSplit.dividerThickness,
+                                            ofDividerAt: 0)
+                }
             }
             if defaults.object(forKey: "NSSplitView Subview Frames MainSplit") == nil {
                 mainSplit.setPosition(190, ofDividerAt: 0)
             }
         }
         applyFieldGroups()
+    }
+
+    private func buildDetailPane() {
+        detailTabPicker.segmentCount = detailTabView.numberOfTabViewItems
+        detailTabPicker.trackingMode = .selectOne
+        detailTabPicker.segmentDistribution = .fillProportionally
+        detailTabPicker.target = self
+        detailTabPicker.action = #selector(pickDetailTab(_:))
+        detailTabPicker.cell?.setAccessibilityLabel(String(localized: "Torrent details"))
+        detailTabPicker.setAccessibilityIdentifier("torrent-detail-picker")
+        for (index, tab) in detailTabView.tabViewItems.enumerated() {
+            detailTabPicker.setLabel(tab.label, forSegment: index)
+        }
+        synchronizeDetailTabPicker()
+
+        detailPane.boxType = .custom
+        detailPane.borderWidth = 0
+        detailPane.titlePosition = .noTitle
+        detailPane.contentViewMargins = .zero
+        detailPane.fillColor = .controlBackgroundColor
+        let body = NSView()
+        detailPane.contentView = body
+        for view in [detailTabPicker, detailTabView] {
+            view.translatesAutoresizingMaskIntoConstraints = false
+            body.addSubview(view)
+        }
+        NSLayoutConstraint.activate([
+            detailTabPicker.topAnchor.constraint(equalTo: body.topAnchor, constant: 11),
+            detailTabPicker.centerXAnchor.constraint(equalTo: body.centerXAnchor),
+            detailTabPicker.leadingAnchor.constraint(greaterThanOrEqualTo: body.leadingAnchor, constant: 8),
+            detailTabPicker.trailingAnchor.constraint(lessThanOrEqualTo: body.trailingAnchor, constant: -8),
+            detailTabView.topAnchor.constraint(equalTo: detailTabPicker.bottomAnchor, constant: 8),
+            detailTabView.leadingAnchor.constraint(equalTo: body.leadingAnchor),
+            detailTabView.trailingAnchor.constraint(equalTo: body.trailingAnchor),
+            detailTabView.bottomAnchor.constraint(equalTo: body.bottomAnchor),
+        ])
+    }
+
+    @objc private func pickDetailTab(_ picker: NSSegmentedControl) {
+        let index = picker.selectedSegment
+        guard detailTabView.tabViewItems.indices.contains(index) else { return }
+        detailTabView.selectTabViewItem(at: index)
+    }
+
+    func synchronizeDetailTabPicker() {
+        detailTabPicker.selectedSegment = detailTabView.selectedTabViewItem.map(detailTabView.indexOfTabViewItem) ?? -1
+    }
+
+    func setDetailTabLabel(_ label: String, identifier: String) {
+        guard let index = detailTabView.tabViewItems.firstIndex(where: { ($0.identifier as? String) == identifier })
+        else { return }
+        let item = detailTabView.tabViewItem(at: index)
+        guard item.label != label else { return }
+        item.label = label
+        detailTabPicker.setLabel(label, forSegment: index)
+        detailTabPicker.invalidateIntrinsicContentSize()
     }
 
     private func configureColumns() {
@@ -689,6 +790,11 @@ final class MainWindowController: NSWindowController {
         guard let key = sender.representedObject as? String,
               let col = tableView.tableColumns.first(where: { $0.identifier.rawValue == key }) else { return }
         col.isHidden.toggle()
+        if key == Column.status.rawValue,
+           let nameIndex = tableView.tableColumns.firstIndex(where: { $0.identifier == Column.name.identifier }),
+           !displayed.isEmpty {
+            tableView.reloadData(forRowIndexes: IndexSet(0..<displayed.count), columnIndexes: IndexSet(integer: nameIndex))
+        }
         applyFieldGroups()
     }
 
@@ -712,7 +818,8 @@ final class MainWindowController: NSWindowController {
             var maxWidth = (col.title as NSString).size(withAttributes: attrs).width + 16
             for t in displayed {
                 let text = cellText(for: column, torrent: t)
-                let w = (text as NSString).size(withAttributes: attrs).width + 16
+                let decoration = column == .name && t.hasError ? TorrentNameCellView.warningWidth : 0
+                let w = (text as NSString).size(withAttributes: attrs).width + 16 + decoration
                 if w > maxWidth { maxWidth = w }
             }
             col.width = min(max(maxWidth, col.minWidth), 600)
@@ -728,6 +835,7 @@ final class MainWindowController: NSWindowController {
         refresh.onState = { [weak self] state in
             self?.resetPropertiesForInactiveServer()
             self?.invalidateTrackerSelectionIfNeeded()
+            self?.updateSearchEmptyState()
             self?.updateStatusBar(state: state)
             self?.drainPendingAdds()
             self?.onConnectionStateChanged?()
@@ -807,6 +915,7 @@ final class MainWindowController: NSWindowController {
     /// subsequence matching (see `FuzzyMatch`), ranked by match quality so the
     /// closest matches float to the top (e.g. `ppgrl` finds "papergirls").
     private func rebuildDisplayed() {
+        defer { updateSearchEmptyState() }
         // Sidebar filter first, then the search box.
         let base = activeFilter == .all ? torrents : torrents.filter { activeFilter.matches($0) }
         guard !filterText.isEmpty else {
@@ -828,6 +937,20 @@ final class MainWindowController: NSWindowController {
                 }
                 .map(\.0)
         }
+    }
+
+    private func updateSearchEmptyState() {
+        searchEmptyState.isHidden = filterText.isEmpty || !displayed.isEmpty || activeTorrentListClient == nil
+    }
+
+    @objc private func clearSearchFromList(_ sender: NSButton) {
+        setSearchText("")
+        guard let window else { return }
+        if let searchField, searchField.window === window, !searchField.isHiddenOrHasHiddenAncestor,
+           window.makeFirstResponder(searchField) {
+            return
+        }
+        window.makeFirstResponder(tableView)
     }
 
     private func restoreSelection(_ ids: Set<Int>) {
@@ -982,7 +1105,11 @@ final class MainWindowController: NSWindowController {
         case .name: return { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
         case .size: return { $0.totalSize < $1.totalSize }
         case .remaining: return { $0.leftUntilDone < $1.leftUntilDone }
-        case .status: return { $0.statusSortRank < $1.statusSortRank }
+        case .status:
+            return {
+                if $0.hasError != $1.hasError { return !$0.hasError }
+                return !$0.hasError && $0.statusSortRank < $1.statusSortRank
+            }
         case .progress: return { $0.displayProgress < $1.displayProgress }
         case .down: return { $0.rateDownload < $1.rateDownload }
         case .up: return { $0.rateUpload < $1.rateUpload }
@@ -1145,15 +1272,19 @@ final class MainWindowController: NSWindowController {
         updatePieceMap()
     }
 
+    private var isStatusColumnHidden: Bool {
+        tableView.tableColumn(withIdentifier: Column.status.identifier)?.isHidden != false
+    }
+
     /// Text shown for a torrent in a given column (shared by the cell view and the
     /// auto-size routine). Progress renders as a bar, so it returns "".
     private func cellText(for column: Column, torrent t: Torrent) -> String {
         switch column {
         case .queue: return "\(t.queuePosition + 1)"
-        case .name: return t.name
+        case .name: return TorrentNameCellView.displayName(t.name, showError: t.hasError && isStatusColumnHidden)
         case .size: return Formatters.size(t.totalSize)
         case .remaining: return Formatters.size(t.leftUntilDone)
-        case .status: return t.localizedStatusName
+        case .status: return t.hasError ? String(localized: "Error") : t.localizedStatusName
         case .progress: return ""
         case .down: return Formatters.speed(t.rateDownload)
         case .up: return Formatters.speed(t.rateUpload)
@@ -1225,6 +1356,29 @@ final class MainWindowController: NSWindowController {
     @objc private func appBecameActive() { checkClipboardForLink() }
 }
 
+extension MainWindowController: NSSplitViewDelegate {
+    func splitView(_ splitView: NSSplitView, resizeSubviewsWithOldSize oldSize: NSSize) {
+        splitView.adjustSubviews()
+        guard splitView.arrangedSubviews.count == 2, let listPane = splitView.arrangedSubviews.first else { return }
+        let availableHeight = splitView.bounds.height - splitView.dividerThickness
+        guard availableHeight >= Self.minimumTorrentListHeight + Self.minimumDetailHeight else { return }
+        if listPane.frame.height < Self.minimumTorrentListHeight {
+            splitView.setPosition(Self.minimumTorrentListHeight, ofDividerAt: 0)
+        } else if detailPane.frame.height < Self.minimumDetailHeight {
+            splitView.setPosition(availableHeight - Self.minimumDetailHeight, ofDividerAt: 0)
+        }
+    }
+
+    func splitView(_ splitView: NSSplitView, shouldAdjustSizeOfSubview subview: NSView) -> Bool {
+        subview !== detailPane
+    }
+
+    func splitView(_ splitView: NSSplitView, constrainMaxCoordinate proposedMaximumPosition: CGFloat,
+                   ofSubviewAt dividerIndex: Int) -> CGFloat {
+        max(0, proposedMaximumPosition - Self.minimumDetailHeight)
+    }
+}
+
 // MARK: - Header menu
 
 extension MainWindowController: NSMenuDelegate {}
@@ -1293,6 +1447,13 @@ extension MainWindowController: NSTableViewDataSource, NSTableViewDelegate {
         guard let column = Column(rawValue: tableColumn.identifier.rawValue),
               displayed.indices.contains(row) else { return nil }
         let t = displayed[row]
+
+        if column == .name {
+            let cell = (tableView.makeView(withIdentifier: TorrentNameCellView.reuseIdentifier, owner: self) as? TorrentNameCellView)
+                ?? TorrentNameCellView()
+            cell.configure(name: t.name, hasError: t.hasError, showErrorText: isStatusColumnHidden)
+            return cell
+        }
 
         if column == .progress {
             let cell = (tableView.makeView(withIdentifier: ProgressCellView.reuseIdentifier, owner: self) as? ProgressCellView)
@@ -1447,6 +1608,60 @@ extension MainWindowController: NSTableViewDataSource, NSTableViewDelegate {
         guard !rowIndexes.contains(where: { rowResolvesForDrag(tableView, row: $0) }),
               let row = rowIndexes.first, let message = unresolvedDragMessage(tableView, row: row) else { return }
         showToast(message)
+    }
+}
+
+/// The Name column always gives errored torrents a warning shape. If the Status
+/// column is hidden, it also shows and announces the error status beside the name.
+final class TorrentNameCellView: NSTableCellView {
+    static let reuseIdentifier = NSUserInterfaceItemIdentifier("TorrentNameCell")
+    private static let warningSize: CGFloat = 13
+    private static let spacing: CGFloat = 5
+    static let warningWidth = warningSize + spacing
+    private let warning = NSImageView()
+    private let label = NSTextField(labelWithString: "")
+
+    static func displayName(_ name: String, showError: Bool) -> String {
+        guard showError else { return name }
+        let status = String(localized: "Error")
+        return String(localized: "\(status): \(name)")
+    }
+
+    override init(frame frameRect: NSRect) {
+        super.init(frame: frameRect)
+        identifier = Self.reuseIdentifier
+        warning.image = NSImage(systemSymbolName: "exclamationmark.triangle.fill", accessibilityDescription: nil)
+        warning.contentTintColor = .systemOrange
+        warning.imageScaling = .scaleProportionallyDown
+        warning.setAccessibilityElement(false)
+        imageView = warning
+        label.font = .systemFont(ofSize: NSFont.systemFontSize)
+        label.lineBreakMode = .byTruncatingTail
+        label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        textField = label
+
+        let contents = NSStackView(views: [warning, label])
+        contents.orientation = .horizontal
+        contents.alignment = .centerY
+        contents.spacing = Self.spacing
+        contents.detachesHiddenViews = true
+        contents.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(contents)
+        NSLayoutConstraint.activate([
+            warning.widthAnchor.constraint(equalToConstant: Self.warningSize),
+            warning.heightAnchor.constraint(equalToConstant: Self.warningSize),
+            contents.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 4),
+            contents.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -4),
+            contents.centerYAnchor.constraint(equalTo: centerYAnchor),
+        ])
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    func configure(name: String, hasError: Bool, showErrorText: Bool) {
+        warning.isHidden = !hasError
+        label.stringValue = Self.displayName(name, showError: hasError && showErrorText)
     }
 }
 

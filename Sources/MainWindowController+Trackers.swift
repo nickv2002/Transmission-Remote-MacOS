@@ -358,8 +358,8 @@ extension MainWindowController {
 
     /// "Trackers (N)" while a torrent's trackers are loaded, plain "Trackers" otherwise.
     private func updateTrackersTabLabel() {
-        guard let item = detailTabView.tabViewItems.first(where: { ($0.identifier as? String) == "trackers" }) else { return }
-        item.label = !trackers.isEmpty ? String(localized: "Trackers (\(trackers.count))") : String(localized: "Trackers")
+        let label = trackers.isEmpty ? String(localized: "Trackers") : String(localized: "Trackers (\(trackers.count))")
+        setDetailTabLabel(label, identifier: "trackers")
     }
 
     /// Re-derive the sorted display, preserving the selected announce URLs and focus.

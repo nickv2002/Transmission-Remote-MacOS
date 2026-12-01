@@ -661,6 +661,7 @@ extension MainWindowController: NSOutlineViewDelegate {
 
 extension MainWindowController: NSTabViewDelegate {
     func tabView(_ tabView: NSTabView, didSelect tabViewItem: NSTabViewItem?) {
+        synchronizeDetailTabPicker()
         if let id = tabViewItem?.identifier as? String {
             UserDefaults.standard.set(id, forKey: "DetailTabIdentifier")
         }

@@ -245,6 +245,7 @@ extension MainWindowController: NSToolbarDelegate, NSToolbarItemValidation, NSMe
 
     func rowContextMenu() -> NSMenu {
         let menu = NSMenu()
+        menu.delegate = self
         menu.addItem(withTitle: String(localized: "Start"), action: #selector(startSelected(_:)), keyEquivalent: "s")
             .keyEquivalentModifierMask = [.command]
         menu.addItem(withTitle: String(localized: "Stop"), action: #selector(stopSelected(_:)), keyEquivalent: ".")
@@ -304,16 +305,19 @@ extension MainWindowController: NSToolbarDelegate, NSToolbarItemValidation, NSMe
         let removeItem = menu.addItem(withTitle: String(localized: "Remove Torrent"), action: #selector(removeTorrentDirectly(_:)), keyEquivalent: "")
         removeItem.target = self
 
-        // "Remove + Data" — confirmation by default; Option skips it.
+        // Deleting data always requires confirmation.
         let removeDataItem = menu.addItem(withTitle: String(localized: "Remove Torrent + Data…"), action: #selector(removeTorrentWithDataConfirm(_:)), keyEquivalent: "")
         removeDataItem.target = self
-        let removeDataAlt = menu.addItem(withTitle: String(localized: "Remove + Data Without Confirmation"), action: #selector(removeTorrentWithDataDirectly(_:)), keyEquivalent: "")
-        removeDataAlt.target = self
-        removeDataAlt.isAlternate = true
-        removeDataAlt.keyEquivalentModifierMask = .option
 
         for item in menu.items where item.action != nil && item.target == nil { item.target = self }
         return menu
+    }
+
+    func menuWillOpen(_ menu: NSMenu) {
+        guard menu === tableView.menu,
+              let removeData = menu.items.first(where: { $0.action == #selector(removeTorrentWithDataConfirm(_:)) }) else { return }
+        // Polls can reorder rows while the menu is up.
+        removeData.representedObject = try? captureTorrentRemoval(selectionForAction())
     }
 
     /// Tags used to carry the queue direction through a single menu selector.
@@ -382,11 +386,9 @@ extension MainWindowController: NSToolbarDelegate, NSToolbarItemValidation, NSMe
             return true
         case #selector(renameSelected(_:)):
             return selection.count == 1
-        case #selector(verifySelected(_:)), #selector(reannounceSelected(_:)),
-             #selector(removeSelected(_:)),
-             #selector(removeTorrentDirectly(_:)),
-             #selector(removeTorrentWithDataConfirm(_:)),
-             #selector(removeTorrentWithDataDirectly(_:)),
+        case #selector(removeSelected(_:)), #selector(removeTorrentWithDataConfirm(_:)):
+            return activeTorrentListClient != nil && removalHost != nil && window?.attachedSheet == nil
+        case #selector(verifySelected(_:)), #selector(reannounceSelected(_:)), #selector(removeTorrentDirectly(_:)),
              #selector(queueMoveSelected(_:)), #selector(setPrioritySelected(_:)):
             return true
         default:
@@ -545,33 +547,7 @@ extension MainWindowController: NSToolbarDelegate, NSToolbarItemValidation, NSMe
     }
 
     @objc func removeSelected(_ sender: Any?) {
-        let targets = selectionForAction()
-        guard !targets.isEmpty, let window else { return }
-        let ids = targets.map(\.id)
-
-        let alert = NSAlert()
-        alert.alertStyle = .warning
-        alert.messageText = targets.count == 1
-            ? String(localized: "Remove “\(targets[0].name)”?")
-            : String(localized: "Remove \(targets.count) torrents?")
-        alert.informativeText = String(localized: "This removes the torrent from Transmission. Choose “Remove + Data” to also delete the downloaded files from the server — this cannot be undone.")
-        // Cancel is added first (rightmost, and the default/Return-key button) so a
-        // stray Return on this sheet doesn't remove anything.
-        alert.addButton(withTitle: String(localized: "Cancel"))
-        alert.addButton(withTitle: String(localized: "Remove"))
-        let deleteButton = alert.addButton(withTitle: String(localized: "Remove + Data"))
-        if #available(macOS 11.0, *) { deleteButton.hasDestructiveAction = true }
-
-        alert.beginSheetModal(for: window) { [weak self] response in
-            switch response {
-            case .alertSecondButtonReturn:
-                self?.runRPC { try await $0.remove(ids: ids, deleteLocalData: false) }
-            case .alertThirdButtonReturn:
-                self?.confirmDeleteWithData(ids: ids, count: targets.count)
-            default:
-                break   // Cancel
-            }
-        }
+        runConfirmedRemoval(allowKeepingFiles: true)
     }
 
     /// Context-menu "Remove Torrent" — no confirmation (removing from the daemon is reversible via re-add).
@@ -583,34 +559,142 @@ extension MainWindowController: NSToolbarDelegate, NSToolbarItemValidation, NSMe
 
     /// Context-menu "Remove Torrent + Data…" — one destructive-action confirmation, then deletes files.
     @objc func removeTorrentWithDataConfirm(_ sender: Any?) {
-        let targets = selectionForAction()
-        guard !targets.isEmpty else { return }
-        confirmDeleteWithData(ids: targets.map(\.id), count: targets.count)
-    }
-
-    /// Context-menu Option-held "Remove + Data Without Confirmation" — skips confirmation entirely.
-    @objc func removeTorrentWithDataDirectly(_ sender: Any?) {
-        let ids = selectionForAction().map(\.id)
-        guard !ids.isEmpty else { return }
-        runRPC { try await $0.remove(ids: ids, deleteLocalData: true) }
-    }
-
-    /// Second confirmation before the irreversible "delete files too" path.
-    private func confirmDeleteWithData(ids: [Int], count: Int) {
-        guard let window else { return }
-        let alert = NSAlert()
-        alert.alertStyle = .critical
-        alert.messageText = count == 1
-            ? String(localized: "Delete the downloaded files too?")
-            : String(localized: "Delete the downloaded files for \(count) torrents too?")
-        alert.informativeText = String(localized: "The data will be permanently deleted from the server.")
-        alert.addButton(withTitle: String(localized: "Cancel"))
-        let confirm = alert.addButton(withTitle: String(localized: "Delete Files"))
-        if #available(macOS 11.0, *) { confirm.hasDestructiveAction = true }
-        alert.beginSheetModal(for: window) { [weak self] response in
-            guard response == .alertSecondButtonReturn else { return }
-            self?.runRPC { try await $0.remove(ids: ids, deleteLocalData: true) }
+        if let item = sender as? NSMenuItem, let menu = item.menu, menu === tableView.menu {
+            guard let target = item.representedObject as? TorrentRemovalTarget else { return }
+            runConfirmedRemoval(allowKeepingFiles: false, target: target)
+        } else {
+            runConfirmedRemoval(allowKeepingFiles: false)
         }
+    }
+
+    struct TorrentRemovalTarget: Sendable {
+        fileprivate struct Identity: Hashable, Sendable {
+            let id: Int
+            let hash: String
+
+            init(_ torrent: Torrent) {
+                id = torrent.id
+                hash = torrent.hashString
+            }
+        }
+
+        fileprivate let client: TransmissionClient
+        fileprivate let profileID: UUID
+        fileprivate let windowRevision: UUID
+        fileprivate let torrents: [Identity]
+        fileprivate let firstName: String
+    }
+
+    private enum TorrentRemovalError: LocalizedError {
+        case confirmationUnavailable, serverUnavailable, serverChanged, torrentsChanged
+
+        var errorDescription: String? {
+            switch self {
+            case .confirmationUnavailable: String(localized: "Open the main window and close any sheet before removing torrent files.")
+            case .serverUnavailable: String(localized: "Not connected to a Transmission server.")
+            case .serverChanged: String(localized: "The active server changed. Choose the intended server and try again.")
+            case .torrentsChanged: String(localized: "The torrents to remove changed. Select the torrents and try again.")
+            }
+        }
+    }
+
+    private var removalHost: NSWindow? {
+        guard let window, window.isVisible, !window.isMiniaturized, !NSApp.isHidden, NSApp.modalWindow == nil else { return nil }
+        return window
+    }
+
+    func captureTorrentRemoval(_ selection: [Torrent]) throws -> TorrentRemovalTarget {
+        guard let window = removalHost, window.attachedSheet == nil else { throw TorrentRemovalError.confirmationUnavailable }
+        guard let client = activeTorrentListClient else { throw TorrentRemovalError.serverUnavailable }
+        let hashes = selection.map(\.hashString)
+        guard let first = selection.first, hashes.allSatisfy(TransmissionClient.isValidRemovalHash),
+              Set(hashes).count == hashes.count else {
+            throw TorrentRemovalError.torrentsChanged
+        }
+        return .init(client: client, profileID: refresh.activeServerConfig.id, windowRevision: mainWindowRevision,
+                     torrents: selection.map(TorrentRemovalTarget.Identity.init), firstName: first.name)
+    }
+
+    private func checkRemovalTarget(_ target: TorrentRemovalTarget) throws {
+        guard removalHost != nil, mainWindowRevision == target.windowRevision else {
+            throw TorrentRemovalError.confirmationUnavailable
+        }
+        guard activeTorrentListClient === target.client, refresh.activeServerConfig.id == target.profileID else {
+            throw TorrentRemovalError.serverChanged
+        }
+        guard Set(target.torrents).isSubset(of: Set(torrents.map(TorrentRemovalTarget.Identity.init))) else {
+            throw TorrentRemovalError.torrentsChanged
+        }
+    }
+
+    private func runConfirmedRemoval(allowKeepingFiles: Bool, target: TorrentRemovalTarget? = nil) {
+        guard target != nil || !selectedTorrents.isEmpty else { return }
+        let captured: TorrentRemovalTarget
+        do {
+            captured = try target ?? captureTorrentRemoval(selectedTorrents)
+        } catch {
+            showToast(error.localizedDescription)
+            return
+        }
+        Task { [weak self] in
+            guard let self else { return }
+            do {
+                try await confirmRemovingTorrents(captured, allowKeepingFiles: allowKeepingFiles)
+            } catch is CancellationError {
+                return
+            } catch let error as TorrentRemovalError {
+                showToast(error.localizedDescription)
+            } catch {
+                if activeTorrentListClient === captured.client, mainWindowRevision == captured.windowRevision {
+                    showError(error)
+                }
+            }
+        }
+    }
+
+    func confirmRemovingTorrents(_ target: TorrentRemovalTarget, allowKeepingFiles: Bool = false) async throws {
+        try checkRemovalTarget(target)
+        guard let window = removalHost, window.attachedSheet == nil else { throw TorrentRemovalError.confirmationUnavailable }
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        let name = target.firstName
+        let count = target.torrents.count
+        if allowKeepingFiles {
+            alert.messageText = count == 1 ? String(localized: "Remove “\(name)”?") : String(localized: "Remove \(count) torrents?")
+            alert.informativeText = String(localized: "This removes the torrent from Transmission. Choose “Remove + Data” to also delete the downloaded files from the server — this cannot be undone.")
+            let keep = alert.addButton(withTitle: String(localized: "Remove"))
+            keep.keyEquivalent = ""
+            keep.setAccessibilityIdentifier("torrent-remove-keep-data")
+        } else {
+            alert.messageText = count == 1
+                ? String(localized: "Remove “\(name)” and delete its files?")
+                : String(localized: "Remove \(count) torrents and delete their files?")
+            alert.informativeText = String(localized: "Downloaded files will be permanently deleted from the server.")
+        }
+        let delete = alert.addButton(withTitle: allowKeepingFiles ? String(localized: "Remove + Data") : String(localized: "Delete Files"))
+        delete.hasDestructiveAction = true
+        delete.keyEquivalent = ""
+        delete.setAccessibilityIdentifier("torrent-remove-delete-files")
+        let cancel = alert.addButton(withTitle: String(localized: "Cancel"))
+        cancel.keyEquivalent = "\u{1b}"
+        cancel.setAccessibilityIdentifier("torrent-remove-cancel")
+        alert.window.defaultButtonCell = nil
+        alert.window.initialFirstResponder = cancel
+        if !TestIsolation.isActive, !window.isKeyWindow {
+            window.makeKeyAndOrderFront(nil)
+            NSApp.activate()
+        }
+        let response = await withCheckedContinuation { continuation in
+            alert.beginSheetModal(for: window) { continuation.resume(returning: $0) }
+        }
+        let deleteData = response == (allowKeepingFiles ? .alertSecondButtonReturn : .alertFirstButtonReturn)
+        guard deleteData || (allowKeepingFiles && response == .alertFirstButtonReturn) else { throw CancellationError() }
+        try Task.checkCancellation()
+        try await target.client.remove(hashes: target.torrents.map(\.hash), deleteLocalData: deleteData) { [weak self] in
+            guard let self else { throw TorrentRemovalError.confirmationUnavailable }
+            try checkRemovalTarget(target)
+        }
+        if activeTorrentListClient === target.client { refresh.refreshNow() }
     }
 
     // MARK: - Reveal / Open (remote→local path mapping)

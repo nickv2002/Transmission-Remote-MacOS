@@ -963,6 +963,16 @@
         }
       }
     },
+    "Adjust refresh interval in seconds": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Изменить интервал обновления в секундах"
+          }
+        }
+      }
+    },
     "Advanced": {
       "localizations": {
         "ru": {
@@ -1719,6 +1729,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Выберите локальную папку, соответствующую папке торрента на сервере."
+          }
+        }
+      }
+    },
+    "Clear Search": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сбросить поиск"
           }
         }
       }
@@ -2497,6 +2517,16 @@
         }
       }
     },
+    "Current transfer speeds": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Текущие скорости передачи"
+          }
+        }
+      }
+    },
     "Custom Headers:": {
       "localizations": {
         "ru": {
@@ -2637,50 +2667,6 @@
         }
       }
     },
-    "Delete the downloaded files for %lld torrents too?": {
-      "localizations": {
-        "ru": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Удалить также загруженные файлы для %lld торрента?"
-                }
-              },
-              "few": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Удалить также загруженные файлы для %lld торрентов?"
-                }
-              },
-              "many": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Удалить также загруженные файлы для %lld торрентов?"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Удалить также загруженные файлы для %lld торрента?"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "Delete the downloaded files too?": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Удалить также загруженные файлы?"
-          }
-        }
-      }
-    },
     "Deselect All": {
       "localizations": {
         "ru": {
@@ -2817,6 +2803,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Скачивать «%@»"
+          }
+        }
+      }
+    },
+    "Download %@, upload %@": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Загрузка %1$@, отдача %2$@"
           }
         }
       }
@@ -3009,6 +3005,16 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "Downloaded files will be permanently deleted from the server.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Загруженные файлы будут безвозвратно удалены с сервера."
           }
         }
       }
@@ -4399,6 +4405,26 @@
         }
       }
     },
+    "Make Default for .torrent Files": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сделать приложением по умолчанию для файлов .torrent"
+          }
+        }
+      }
+    },
+    "Make Default for Magnet Links": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сделать приложением по умолчанию для магнет-ссылок"
+          }
+        }
+      }
+    },
     "Make this the default server": {
       "localizations": {
         "ru": {
@@ -4723,6 +4749,16 @@
         }
       }
     },
+    "No matching torrents": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ничего не найдено"
+          }
+        }
+      }
+    },
     "No new server profiles to import.": {
       "localizations": {
         "ru": {
@@ -4819,6 +4855,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Нет подключения к «%@». Торрент не добавлен."
+          }
+        }
+      }
+    },
+    "Not connected to a Transmission server.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нет подключения к серверу Transmission."
           }
         }
       }
@@ -5009,6 +5055,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Открывать магнет-ссылки в приложении:"
+          }
+        }
+      }
+    },
+    "Open the main window and close any sheet before removing torrent files.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Чтобы удалить файлы торрента, откройте главное окно и закройте открытые диалоги."
           }
         }
       }
@@ -5509,6 +5565,16 @@
         }
       }
     },
+    "Refresh interval in seconds": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Интервал обновления в секундах"
+          }
+        }
+      }
+    },
     "Reload": {
       "localizations": {
         "ru": {
@@ -5559,6 +5625,58 @@
         }
       }
     },
+    "Remove %lld torrents and delete their files?": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Remove %lld torrent and delete its files?"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Remove %lld torrents and delete their files?"
+                }
+              }
+            }
+          }
+        },
+        "ru": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Удалить %lld торрент вместе с файлами?"
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Удалить %lld торрента вместе с файлами?"
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Удалить %lld торрентов вместе с файлами?"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Удалить %lld торрента вместе с файлами?"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "Remove %lld torrents?": {
       "localizations": {
         "ru": {
@@ -5599,16 +5717,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Удалить с данными"
-          }
-        }
-      }
-    },
-    "Remove + Data Without Confirmation": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Удалить торрент и данные без подтверждения"
           }
         }
       }
@@ -5745,6 +5853,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Удалить этот трекер?"
+          }
+        }
+      }
+    },
+    "Remove “%@” and delete its files?": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить торрент «%@» вместе с файлами?"
           }
         }
       }
@@ -7091,16 +7209,6 @@
         }
       }
     },
-    "The data will be permanently deleted from the server.": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Данные будут окончательно удалены с сервера."
-          }
-        }
-      }
-    },
     "The downloaded file wasn't a valid database.": {
       "localizations": {
         "ru": {
@@ -7465,6 +7573,16 @@
         }
       }
     },
+    "The torrents to remove changed. Select the torrents and try again.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Список торрентов для удаления изменился. Выберите торренты и повторите попытку."
+          }
+        }
+      }
+    },
     "The value of “%@” can’t contain control characters.": {
       "localizations": {
         "ru": {
@@ -7741,6 +7859,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Торрент добавлен, но удалить файл не удалось"
+          }
+        }
+      }
+    },
+    "Torrent details": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сведения о торренте"
           }
         }
       }

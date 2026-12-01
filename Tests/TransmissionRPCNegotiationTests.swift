@@ -118,12 +118,12 @@ struct TransmissionRPCNegotiationTests {
     @Test func noWriteReplayAfterAnUncertainResponse() async throws {
         let (client, host) = try client([Self.modernSession, .init(failure: .timedOut), Self.legacyRejection])
         await #expect(throws: TransmissionError.self) {
-            try await client.remove(ids: [6], deleteLocalData: true)
+            try await client.remove(hashes: [String(repeating: "a", count: 40)], deleteLocalData: true) {}
         }
         let sent = try payloads(host)
         #expect(sent.compactMap { $0["method"] as? String } == ["session_get", "torrent_remove"])
         let arguments = try #require(sent.last?["params"] as? [String: Any])
-        #expect(arguments["ids"] as? [Int] == [6])
+        #expect(arguments["ids"] as? [String] == [String(repeating: "a", count: 40)])
         #expect(arguments["delete_local_data"] as? Bool == true)
     }
 
@@ -156,21 +156,26 @@ struct TransmissionRPCNegotiationTests {
         #expect(throws: DecodingError.self) { try properties("1") }
     }
 
-    @Test func aModernWrite409RetainsItsIDAndParameters() async throws {
+    @Test func aModernWrite409RetainsItsIDAndRechecksTargetScope() async throws {
         let versionHint = StubURLProtocol.Reply(status: 409, headers: [
             "X-Transmission-Session-Id": "new-id", "X-Transmission-Rpc-Version": "6.0.1",
         ])
-        let (client, host) = try client([Self.modernSession, versionHint, Self.modern()])
-        try await client.remove(ids: [6], deleteLocalData: true)
+        let rotation = StubURLProtocol.Reply(status: 409, headers: ["X-Transmission-Session-Id": "newer-id"])
+        let (client, host) = try client([Self.modernSession, versionHint, Self.modern(), rotation])
+        let hash = String(repeating: "c", count: 40)
+        try await client.remove(hashes: [hash], deleteLocalData: true) {}
+        await #expect(throws: CancellationError.self) {
+            try await client.remove(hashes: [hash], deleteLocalData: true) {
+                if StubURLProtocol.requests(for: host).count > 3 { throw CancellationError() }
+            }
+        }
         let sent = try payloads(host)
-        try #require(sent.count == 3)
+        try #require(sent.count == 4)
         #expect(sent.compactMap { $0["method"] as? String } == [
-            "session_get", "torrent_remove", "torrent_remove",
+            "session_get", "torrent_remove", "torrent_remove", "torrent_remove",
         ])
         #expect(sent[1]["id"] as? Int == sent[2]["id"] as? Int)
-        let params = try #require(sent[2]["params"] as? [String: Any])
-        #expect(params["ids"] as? [Int] == [6])
-        #expect(params["delete_local_data"] as? Bool == true)
+        #expect((sent[2]["params"] as? [String: Any])?["ids"] as? [String] == [hash])
     }
 
     @Test func readAndWriteMappingsPreserveNestedValuesAndUserText() async throws {
