@@ -708,6 +708,7 @@ struct TransmissionRPCCapabilities: Sendable {
     }
 
     var isKnown: Bool { semantic != nil || legacy != nil }
+    var supportsBlocklistUpdate: Bool { allows(2, 0, legacy: 5) }
     var supportsSeedIdle: Bool { allows(3, 4, legacy: 10) }
     var supportsLabels: Bool { allows(5, 2, legacy: 16) }
     var supportsTrackerList: Bool { allows(5, 3, legacy: 17) }
@@ -832,6 +833,25 @@ struct SessionInfo: Codable, Sendable {
 
     /// The limits actually in force right now.
     var effectiveLimits: SpeedLimits { isTurtleOn ? turtleLimits : normalLimits }
+}
+
+/// Server-wide counters returned by `session-stats`. Older or partial responses
+/// can omit individual counters or either period.
+struct ServerStatistics: Decodable, Equatable, Sendable {
+    struct Totals: Decodable, Equatable, Sendable {
+        let downloadedBytes: Int64?
+        let uploadedBytes: Int64?
+        let filesAdded: Int?
+        let secondsActive: Int?
+    }
+
+    let current: Totals?
+    let cumulative: Totals?
+
+    private enum CodingKeys: String, CodingKey {
+        case current = "current-stats"
+        case cumulative = "cumulative-stats"
+    }
 }
 
 /// Rolling window of whole-server (down, up) byte/s samples for the status-bar

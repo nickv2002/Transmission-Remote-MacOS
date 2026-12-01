@@ -73,6 +73,48 @@ struct ServerOptionsRPCTests {
         #expect(request.value(forHTTPHeaderField: "Authorization") == "Basic dGVzdDp0ZXN0")
     }
 
+    @Test func blocklistUpdateSendsNoArgumentsAndAllowsZeroRules() async throws {
+        let c = try client([.init(body: #"{"result":"success","arguments":{"blocklist-size":0}}"#)])
+        #expect(try await c.updateBlocklist() == 0)
+        let request = try #require(OptionsURLProtocol.requests.first)
+        let payload = try body(request)
+        #expect(payload["method"] as? String == "blocklist-update")
+        #expect((payload["arguments"] as? [String: Any])?.isEmpty == true)
+        #expect(request.timeoutInterval == 180)
+    }
+
+    @Test func blocklistUpdatePreservesDaemonRejectionAndRejectsInvalidAcknowledgments() async throws {
+        let c = try client([.init(body: #"{"result":"got response code 404","arguments":{}}"#),
+                            .init(),
+                            .init(body: #"{"result":"success","arguments":{"blocklist-size":-1}}"#),
+                            .init(body: #"{"result":"success","arguments":{"blocklist-size":"broken"}}"#)])
+        do {
+            _ = try await c.updateBlocklist()
+            Issue.record("The RPC rejection must be reported")
+        } catch TransmissionError.rpcError(let message) {
+            #expect(message == "got response code 404")
+        }
+        for _ in 0..<3 {
+            await #expect(throws: TransmissionError.self) { try await c.updateBlocklist() }
+        }
+    }
+
+    @Test func quickCommandsSendExplicitHashesAndNeverSendAnEmptyScope() async throws {
+        let c = try client([.init(), .init()])
+        let hashes = [String(repeating: "a", count: 40), String(repeating: "b", count: 40)]
+        try await c.changeTorrentRunState(.start, hashes: hashes)
+        try await c.changeTorrentRunState(.stop, hashes: hashes)
+        try await c.changeTorrentRunState(.start, hashes: [])
+        try await c.changeTorrentRunState(.stop, hashes: [hashes[0], ""])
+
+        let requests = try OptionsURLProtocol.requests.map(body)
+        #expect(requests.compactMap { $0["method"] as? String } == ["torrent-start", "torrent-stop"])
+        for request in requests {
+            let arguments = try #require(request["arguments"] as? [String: Any])
+            #expect(arguments["ids"] as? [String] == hashes)
+        }
+    }
+
     @Test func filesByHashRejectsReusedNumericIDAfterSessionRetry() async throws {
         let requestedHash = String(repeating: "a", count: 40)
         let otherHash = String(repeating: "b", count: 40)
@@ -123,6 +165,49 @@ struct ServerOptionsRPCTests {
         #expect(arguments["files-wanted"] == nil)
         #expect(arguments["files-unwanted"] == nil)
         #expect(arguments["paused"] as? Bool == false)
+    }
+
+    @Test func statisticsUsesSessionStatsAndKeepsBothPeriodsDistinct() async throws {
+        let c = try client([.init(body: """
+            {"result":"success","arguments":{
+                "current-stats":{"downloadedBytes":0,"uploadedBytes":30,"filesAdded":4,"secondsActive":90},
+                "cumulative-stats":{"downloadedBytes":7700000000,"uploadedBytes":9400000000,"filesAdded":8,"secondsActive":90000}
+            }}
+            """)])
+        let statistics = try await c.fetchServerStatistics()
+        #expect(statistics.current?.downloadedBytes == 0)
+        #expect(statistics.current?.uploadedBytes == 30)
+        #expect(statistics.current?.filesAdded == 4)
+        #expect(statistics.current?.secondsActive == 90)
+        #expect(statistics.cumulative?.downloadedBytes == 7_700_000_000)
+        #expect(statistics.cumulative?.uploadedBytes == 9_400_000_000)
+        #expect(statistics.cumulative?.filesAdded == 8)
+        #expect(statistics.cumulative?.secondsActive == 90_000)
+        let request = try body(#require(OptionsURLProtocol.requests.first))
+        #expect(request["method"] as? String == "session-stats")
+        #expect((request["arguments"] as? [String: Any])?.isEmpty == true)
+    }
+
+    @Test func statisticsKeepsMissingCountersAndPeriodsUnavailable() async throws {
+        let c = try client([.init(body: """
+            {"result":"success","arguments":{"current-stats":{"filesAdded":0}}}
+            """)])
+        let statistics = try await c.fetchServerStatistics()
+        #expect(statistics.current?.filesAdded == 0)
+        #expect(statistics.current?.downloadedBytes == nil)
+        #expect(statistics.current?.uploadedBytes == nil)
+        #expect(statistics.current?.secondsActive == nil)
+        #expect(statistics.cumulative == nil)
+    }
+
+    @Test func statisticsSurfacesAnRPCError() async throws {
+        let c = try client([.init(body: #"{"result":"method name not recognized"}"#)])
+        do {
+            _ = try await c.fetchServerStatistics()
+            Issue.record("Expected the server's RPC failure")
+        } catch TransmissionError.rpcError(let message) {
+            #expect(message == "method name not recognized")
+        }
     }
 
     @Test func saveSendsOnlyTypedEditsAndDoesNotToggleTurtleMode() async throws {

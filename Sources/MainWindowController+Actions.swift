@@ -423,6 +423,67 @@ extension MainWindowController: NSToolbarDelegate, NSToolbarItemValidation, NSMe
         performOnSelection { try await $0.stop(ids: $1) }
     }
 
+    var canChangeAllTorrents: Bool {
+        !isChangingAllTorrents && !isEditingLabels && activeTorrentListClient != nil
+            && window?.isVisible == true && window?.isMiniaturized == false && window?.attachedSheet == nil
+            && allTorrentHashes != nil
+    }
+
+    /// The confirmed scope uses the unfiltered list and stable daemon hashes.
+    private var allTorrentHashes: [String]? {
+        let hashes = torrents.map(\.hashString)
+        guard !hashes.isEmpty, hashes.allSatisfy({ !$0.isEmpty }), Set(hashes).count == hashes.count else { return nil }
+        return hashes
+    }
+
+    func confirmChangingAllTorrents(_ command: TransmissionClient.TorrentRunCommand) {
+        guard canChangeAllTorrents, let client = activeTorrentListClient,
+              let window, let hashes = allTorrentHashes else { return }
+        let profileID = refresh.activeServerConfig.id
+        let serverName = refresh.currentServerName
+        let windowRevision = mainWindowRevision
+        let starting = command == .start
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText = starting ? String(localized: "Start all torrents?") : String(localized: "Stop all torrents?")
+        alert.informativeText = hashes.count == 1
+            ? String(localized: "This applies to the only torrent on “\(serverName)”, even if a filter hides it.")
+            : String(localized: "This applies to all \(hashes.count) torrents on “\(serverName)”, including any hidden by filters.")
+        let confirm = alert.addButton(withTitle: starting ? String(localized: "Start All") : String(localized: "Stop All"))
+        confirm.setAccessibilityIdentifier("server-bulk-confirm")
+        confirm.keyEquivalent = ""
+        let cancel = alert.addButton(withTitle: String(localized: "Cancel"))
+        cancel.setAccessibilityIdentifier("server-bulk-cancel")
+        cancel.keyEquivalent = "\u{1b}"
+        alert.window.defaultButtonCell = nil
+        alert.window.initialFirstResponder = cancel
+
+        isChangingAllTorrents = true
+        alert.beginSheetModal(for: window) { [weak self] response in
+            guard let self else { return }
+            guard response == .alertFirstButtonReturn else {
+                isChangingAllTorrents = false
+                return
+            }
+            Task { @MainActor in
+                defer { self.isChangingAllTorrents = false }
+                guard self.mainWindowRevision == windowRevision else { return }
+                guard self.activeTorrentListClient === client, self.refresh.activeServerConfig.id == profileID else {
+                    self.showToast(String(localized: "The active server changed. Choose the intended server and try again."))
+                    return
+                }
+                do {
+                    try await client.changeTorrentRunState(command, hashes: hashes)
+                    if self.activeTorrentListClient === client { self.refresh.refreshNow() }
+                } catch {
+                    if self.activeTorrentListClient === client, self.mainWindowRevision == windowRevision {
+                        self.showError(error)
+                    }
+                }
+            }
+        }
+    }
+
     @objc func forceStartSelected(_ sender: Any?) {
         performOnSelection { try await $0.startNow(ids: $1) }
     }

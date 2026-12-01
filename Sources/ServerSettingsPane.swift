@@ -21,6 +21,7 @@ final class ServerSettingsFormController: NSObject, NSTextFieldDelegate {
     /// Called after any draft edit (to refresh dirty state, Apply, the row dot).
     var onEdit: (() -> Void)?
     var onTestPort: ((PeerPortProtocol) -> Void)?
+    var onUpdateBlocklist: (() -> Void)?
     var onManageGroups: (() -> Void)?
     var onRetry: (() -> Void)?
     var onTestConnection: (() -> Void)?
@@ -36,9 +37,17 @@ final class ServerSettingsFormController: NSObject, NSTextFieldDelegate {
     private var blockers: [ServerOption.Pane: SettingsBlockerView] = [:]
     let portButton = NSButton(title: String(localized: "Test Incoming Port"), target: nil, action: nil)
     let portProtocol = NSPopUpButton()
+    let blocklistButton = NSButton(title: String(localized: "Update Blocklist"), target: nil, action: nil)
+    let blocklistCount = NSTextField(labelWithString: "")
+    let blocklistNotice = NSTextField(wrappingLabelWithString: "")
     let groupsButton = NSButton(title: String(localized: "Manage Groups…"), target: nil, action: nil)
     private var working = false
     private(set) var availability: ServerSettingsScope.Availability = .connecting
+
+    var canUpdateBlocklist: Bool {
+        guard availability == .ready, !working, let session, !session.isBusy, !session.needsReload else { return false }
+        return session.editor?.canUpdateBlocklist == true
+    }
 
     /// `presets` is the Mac-side Menu presets content, shown on the Speed tab.
     /// `expansion` is the remembered open/closed state of collapsible groups.
@@ -107,6 +116,19 @@ final class ServerSettingsFormController: NSObject, NSTextFieldDelegate {
                 tests.spacing = 12
                 view.addRow(tests, fullWidth: false)
             }
+            if group.name == "Blocklist" {
+                configureAction(blocklistButton, #selector(updateBlocklist(_:)), "server-options-update-blocklist")
+                blocklistCount.textColor = .secondaryLabelColor
+                blocklistCount.setAccessibilityIdentifier("server-options-blocklist-count")
+                let update = NSStackView(views: [blocklistButton, blocklistCount])
+                update.alignment = .firstBaseline
+                update.spacing = 12
+                view.addRow(update, fullWidth: false)
+                blocklistNotice.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
+                blocklistNotice.textColor = .secondaryLabelColor
+                blocklistNotice.setAccessibilityIdentifier("server-options-blocklist-notice")
+                view.addRow(blocklistNotice)
+            }
             groupViews[group.name] = view
             add(view)
             // The Mac-side presets sit right after the limits they feed.
@@ -143,6 +165,8 @@ final class ServerSettingsFormController: NSObject, NSTextFieldDelegate {
         case "Downloads":
             String(localized: "Folder paths are on the server; changing the default folder doesn’t move existing downloads. The Start choice when adding a torrent overrides this default — see also “Show options when adding torrents” in General.")
         case "Queue": String(localized: "Limits how many torrents run at once.")
+        case "Blocklist":
+            String(localized: "Enter an HTTP or HTTPS URL, then click Apply. Update Blocklist asks the server to download the list from its saved URL. You can save the URL while the blocklist is disabled.")
         case "Turtle mode": String(localized: "The alternative limits used while turtle mode is on, from the speed menus or the schedule below.")
         case "Schedule": String(localized: "Uses the server’s local time zone and can run overnight.")
         case "Added .torrent files":
@@ -256,7 +280,7 @@ final class ServerSettingsFormController: NSObject, NSTextFieldDelegate {
             row.heightAnchor.constraint(greaterThanOrEqualToConstant: 24),
         ])
         switch field.kind {
-        case .directory, .scriptPath, .trackers:
+        case .directory, .scriptPath, .trackers, .blocklistURL:
             input.trailingAnchor.constraint(equalTo: row.trailingAnchor).isActive = true
         case .encryption, .transports:
             input.widthAnchor.constraint(equalToConstant: 220).isActive = true
@@ -368,6 +392,23 @@ final class ServerSettingsFormController: NSObject, NSTextFieldDelegate {
         }
         portButton.isEnabled = !working && editor?.supports(.peerPort) == true
         portProtocol.isEnabled = !working && editor?.baseline.supportsPortProtocol == true
+        blocklistButton.isEnabled = canUpdateBlocklist
+        if let size = editor?.baseline.blocklistSize {
+            blocklistCount.stringValue = String(localized: "\(size) rules loaded")
+        } else {
+            blocklistCount.stringValue = ""
+        }
+        blocklistCount.isHidden = blocklistCount.stringValue.isEmpty
+        if let editor, !editor.baseline.supportsBlocklistUpdate {
+            blocklistNotice.stringValue = String(localized: "Blocklist updates are unavailable on this server.")
+        } else if session?.needsReload == true {
+            blocklistNotice.stringValue = String(localized: "Click Revert to load the server’s current values before updating the blocklist.")
+        } else if editor?.hasPendingBlocklistChanges == true {
+            blocklistNotice.stringValue = String(localized: "Click Apply before updating the blocklist.")
+        } else {
+            blocklistNotice.stringValue = ""
+        }
+        blocklistNotice.isHidden = blocklistNotice.stringValue.isEmpty
         groupsButton.isEnabled = !working && editor?.baseline.supportsGroups == true
     }
 
@@ -405,6 +446,7 @@ final class ServerSettingsFormController: NSObject, NSTextFieldDelegate {
         onTestPort?(portProtocol.selectedCase(default: PeerPortProtocol.automatic))
     }
 
+    @objc private func updateBlocklist(_ sender: Any?) { onUpdateBlocklist?() }
     @objc private func manageGroups(_ sender: Any?) { onManageGroups?() }
     @objc private func retry(_ sender: Any?) { onRetry?() }
     @objc private func testConnection(_ sender: Any?) { onTestConnection?() }

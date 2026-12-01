@@ -182,6 +182,14 @@ actor TransmissionClient: ServerOptionsService, TorrentPropertiesService, Torren
         return info
     }
 
+    func fetchServerStatistics() async throws -> ServerStatistics {
+        let response: RPCResponse<ServerStatistics> = try await send(method: "session-stats", arguments: [:])
+        guard let statistics = response.arguments else {
+            throw TransmissionError.decodingFailed(String(localized: "missing server statistics"))
+        }
+        return statistics
+    }
+
     func fetchServerOptions() async throws -> ServerOptionsSnapshot {
         let response: RPCResponse<ServerOptionsSnapshot> = try await send(method: "session-get", arguments: [:])
         guard let options = response.arguments else {
@@ -194,6 +202,18 @@ actor TransmissionClient: ServerOptionsService, TorrentPropertiesService, Torren
         guard !changes.isEmpty else { return }
         let arguments = Dictionary(uniqueKeysWithValues: changes.map { ($0.key.rawValue, $0.value.jsonValue) })
         try await sendIgnoringResult(method: "session-set", arguments: arguments)
+    }
+
+    func updateBlocklist() async throws -> Int {
+        struct Result: Decodable {
+            let size: Int
+            enum CodingKeys: String, CodingKey { case size = "blocklist-size" }
+        }
+        let response: RPCResponse<Result> = try await send(method: "blocklist-update", arguments: [:], timeout: 180)
+        guard let count = response.arguments?.size, count >= 0 else {
+            throw TransmissionError.decodingFailed(String(localized: "missing or invalid blocklist size"))
+        }
+        return count
     }
 
     func testPeerPort() async throws -> Bool {
@@ -335,6 +355,17 @@ actor TransmissionClient: ServerOptionsService, TorrentPropertiesService, Torren
 
     func stop(ids: [Int]) async throws {
         try await idsAction("torrent-stop", ids: ids)
+    }
+
+    enum TorrentRunCommand: String, Sendable {
+        case start = "torrent-start"
+        case stop = "torrent-stop"
+    }
+
+    /// Matches the explicit snapshot shown when the user confirmed the command.
+    func changeTorrentRunState(_ command: TorrentRunCommand, hashes: [String]) async throws {
+        guard !hashes.isEmpty, hashes.allSatisfy({ !$0.isEmpty }) else { return }
+        try await sendIgnoringResult(method: command.rawValue, arguments: ["ids": hashes])
     }
 
     func startNow(ids: [Int]) async throws {

@@ -11,6 +11,7 @@ enum ServerOptionsFixtures {
             case .decimal: values[field.key] = .decimal(2)
             case .directory, .scriptPath: values[field.key] = .string("/downloads")
             case .trackers: values[field.key] = .string("https://tracker.invalid/announce")
+            case .blocklistURL: values[field.key] = .string("https://blocklist.invalid/list")
             case .transports: values[field.key] = .strings(["utp", "tcp"])
             case .encryption: values[field.key] = .string("preferred")
             case .time: values[field.key] = .int(540)
@@ -18,7 +19,7 @@ enum ServerOptionsFixtures {
             }
         }
         values[.randomPort] = .bool(false)
-        return ServerOptionsSnapshot(version: "4.1.4", values: values, rpcVersion: 19, rpcSemver: "6.0.1")
+        return ServerOptionsSnapshot(version: "4.1.4", values: values, rpcVersion: 19, rpcSemver: "6.0.1", blocklistSize: 23)
     }
 
     static func json(_ snapshot: ServerOptionsSnapshot) throws -> Data {
@@ -26,6 +27,7 @@ enum ServerOptionsFixtures {
         object["version"] = snapshot.version
         object["rpc-version"] = snapshot.rpcVersion
         object["rpc-version-semver"] = snapshot.rpcSemver
+        object["blocklist-size"] = snapshot.blocklistSize
         object["future-setting"] = ["arbitrary": true]
         return try JSONSerialization.data(withJSONObject: object)
     }
@@ -37,6 +39,7 @@ enum ServerOptionsFixtures {
         case .decimal: return "3.5"
         case .directory, .scriptPath: return "/downloads/Films with spaces/é"
         case .trackers: return "udp://tracker.invalid:80/announce\n\nhttps://tracker2.invalid/announce"
+        case .blocklistURL: return "https://new.blocklist.invalid/list?format=plain"
         case .transports: return "tcp,utp"
         case .encryption: return "required"
         case .time: return "23:45"
@@ -48,8 +51,8 @@ enum ServerOptionsFixtures {
 @Suite("Server Options model")
 struct ServerOptionsModelTests {
     @Test func schemaHasCurrentRPCParity() {
-        #expect(ServerOption.allCases.count == 50)
-        #expect(ServerOption.definitions.count == 50)
+        #expect(ServerOption.allCases.count == 52)
+        #expect(ServerOption.definitions.count == 52)
         #expect(Set(ServerOption.definitions.map(\.key)) == Set(ServerOption.allCases))
         #expect(ServerOption.Pane.allCases.map(\.rawValue) == ["Transfers", "Speed", "Network", "Advanced"])
     }
@@ -58,6 +61,62 @@ struct ServerOptionsModelTests {
         let snapshot = ServerOptionsFixtures.snapshot
         let decoded = try JSONDecoder().decode(ServerOptionsSnapshot.self, from: ServerOptionsFixtures.json(snapshot))
         #expect(decoded == snapshot)
+    }
+
+    @Test func blocklistFieldsAreIndependentlyEditableAndCountIsOptionalReadOnly() throws {
+        let decoder = JSONDecoder()
+        let partial = try decoder.decode(ServerOptionsSnapshot.self,
+                                         from: Data(#"{"version":"old","blocklist-enabled":false,"blocklist-size":"broken"}"#.utf8))
+        var editor = ServerOptionsEditor(partial)
+        #expect(editor.isEditable(.blocklistEnabled))
+        #expect(!editor.supports(.blocklistURL))
+        #expect(!editor.canUpdateBlocklist && partial.blocklistSize == nil)
+        editor.set(.blocklistEnabled, text: "true")
+        #expect(try editor.patch() == [.blocklistEnabled: .bool(true)])
+        let urlOnly = try decoder.decode(ServerOptionsSnapshot.self,
+                                         from: Data(#"{"version":"partial","blocklist-url":"https://example.test/list","blocklist-size":0}"#.utf8))
+        #expect(ServerOptionsEditor(urlOnly).canUpdateBlocklist && urlOnly.blocklistSize == 0)
+        var tooOld = urlOnly
+        tooOld.rpcVersion = 4
+        #expect(!ServerOptionsEditor(tooOld).canUpdateBlocklist)
+        let negative = try decoder.decode(ServerOptionsSnapshot.self,
+                                          from: Data(#"{"version":"test","blocklist-size":-5,"peer-port":1234}"#.utf8))
+        #expect(negative.blocklistSize == nil)
+        #expect(negative.values[.peerPort] == .int(1234))
+    }
+
+    @Test func blocklistURLTrimsOnlyEditsAndRejectsNonHTTPOrRelativeURLs() throws {
+        var snapshot = ServerOptionsFixtures.snapshot
+        snapshot.values[.blocklistEnabled] = .bool(false)
+        var editor = ServerOptionsEditor(snapshot)
+        let value = "HTTPS://Example.TEST/a%2Fz?q=One+Two#fragment"
+        editor.set(.blocklistURL, text: "  \(value) \n")
+        #expect(editor.isEditable(.blocklistURL))
+        #expect(try editor.patch() == [.blocklistURL: .string(value)])
+        for invalid in ["", "relative.txt", "file:///var/list", "ftp://example.test/file", "https:/missing", "https://", "https://x.test/a b"] {
+            editor.set(.blocklistURL, text: invalid)
+            do {
+                _ = try editor.patch()
+                Issue.record("Accepted an invalid blocklist URL")
+            } catch let error as ServerOptionsError {
+                #expect(error.fields == [.blocklistURL])
+                #expect(error.message == "Enter an HTTP or HTTPS URL.")
+            }
+        }
+        editor.set(.blocklistURL, text: "  https://blocklist.invalid/list ")
+        #expect(!editor.hasPendingBlocklistChanges && editor.canUpdateBlocklist)
+        #expect(try editor.patch().isEmpty)
+    }
+
+    @Test func untouchedEmptyOrLegacyBlocklistURLNeverBlocksOtherEdits() throws {
+        for raw in ["", "ftp://legacy.invalid/list"] {
+            var snapshot = ServerOptionsFixtures.snapshot
+            snapshot.values[.blocklistURL] = .string(raw)
+            var editor = ServerOptionsEditor(snapshot)
+            #expect(!editor.canUpdateBlocklist)
+            editor.set(.blocklistEnabled, text: "false")
+            #expect(try editor.patch() == [.blocklistEnabled: .bool(false)])
+        }
     }
 
     @Test(arguments: ServerOption.allCases)
@@ -288,6 +347,10 @@ actor OptionsStub: ServerOptionsService {
     var writes: [[ServerOption: ServerOptionValue]] = []
     var reads = 0
     var portTests = 0
+    private(set) var blocklistUpdates = 0
+    private var blocklistUpdateCount = 0
+    private var blocklistAggregateAfterUpdate: Int? = 23
+    private var rejectBlocklistUpdate = false
     var rejectWrite = false
     var ignoreWrite = false
     var failAfterWrite = false
@@ -323,6 +386,19 @@ actor OptionsStub: ServerOptionsService {
         if failAfterWrite { throw ServerOptionsError(message: "Response lost after write") }
     }
     func testPeerPort() async throws -> Bool { portTests += 1; return true }
+
+    func configureBlocklistUpdate(count: Int, aggregate: Int?, reject: Bool = false) {
+        blocklistUpdateCount = count
+        blocklistAggregateAfterUpdate = aggregate
+        rejectBlocklistUpdate = reject
+    }
+
+    func updateBlocklist() async throws -> Int {
+        blocklistUpdates += 1
+        if rejectBlocklistUpdate { throw TransmissionError.rpcError("Blocklist download failed") }
+        snapshot.blocklistSize = blocklistAggregateAfterUpdate
+        return blocklistUpdateCount
+    }
 
     static func singlePrecision(_ value: ServerOptionValue) -> ServerOptionValue {
         if case .decimal(let number) = value { return .decimal(Double(Float(number))) }
@@ -433,6 +509,78 @@ struct ServerOptionsDecimalReadbackTests {
 @Suite("Server Options save lifecycle")
 @MainActor
 struct ServerOptionsSessionTests {
+    @Test func blocklistUpdatePreservesUnrelatedDraftAndRefreshesAggregateSeparately() async throws {
+        let service = OptionsStub()
+        var baseline = ServerOptionsFixtures.snapshot
+        baseline.values[.blocklistEnabled] = .bool(false)
+        await service.replace(baseline)
+        await service.configureBlocklistUpdate(count: 0, aggregate: 34)
+        let session = ServerOptionsSession(service: service)
+        try await session.load()
+        session.set(.down, text: "200")
+
+        #expect(try await session.updateBlocklist() == 0)
+        #expect(session.editor?.baseline.blocklistSize == 34)
+        #expect(session.editor?.text(.down) == "200")
+        #expect(session.editor?.isDirty == true)
+        #expect(!session.needsReload)
+        #expect(await service.blocklistUpdates == 1)
+        #expect(await service.reads == 3)
+        #expect(await service.writes.isEmpty)
+    }
+
+    @Test func blocklistUpdateWaitsForApplyAndEnablesReloadOnAnExternalChange() async throws {
+        let service = OptionsStub()
+        let session = ServerOptionsSession(service: service)
+        try await session.load()
+        let changedURL = "https://example.test/list"
+        session.set(.blocklistURL, text: changedURL)
+        await #expect(throws: ServerOptionsError.self) { try await session.updateBlocklist() }
+        #expect(await service.reads == 1)
+        #expect(!session.needsReload)
+
+        try await session.apply()
+        var changed = await service.snapshot
+        changed.values[.blocklistEnabled] = .bool(false)
+        await service.replace(changed)
+        await #expect(throws: ServerOptionsError.self) { try await session.updateBlocklist() }
+        #expect(session.needsReload)
+        #expect(await service.blocklistUpdates == 0)
+        #expect(await service.writes == [[.blocklistURL: .string(changedURL)]])
+        try await session.load()
+        #expect(!session.needsReload)
+        #expect(session.editor?.baseline.values[.blocklistEnabled] == .bool(false))
+    }
+
+    @Test func blocklistRejectionAllowsRetryAndInvalidAcknowledgmentRequiresReload() async throws {
+        let service = OptionsStub()
+        let session = ServerOptionsSession(service: service)
+        try await session.load()
+        session.set(.down, text: "200")
+        await service.configureBlocklistUpdate(count: 0, aggregate: nil, reject: true)
+        await #expect(throws: TransmissionError.self) { try await session.updateBlocklist() }
+        #expect(!session.needsReload)
+        #expect(session.editor?.text(.down) == "200")
+
+        await service.configureBlocklistUpdate(count: -1, aggregate: nil)
+        await #expect(throws: BlocklistUpdateError.unverified) { try await session.updateBlocklist() }
+        #expect(session.needsReload)
+        #expect(session.editor?.text(.down) == "200")
+        await #expect(throws: ServerOptionsError.self) { try await session.updateBlocklist() }
+        #expect(await service.blocklistUpdates == 2)
+    }
+
+    @Test func blocklistUpdateKeepsAcknowledgmentIfAggregateReadFails() async throws {
+        let service = OptionsStub()
+        let session = ServerOptionsSession(service: service)
+        try await session.load()
+        await service.configure(failReadAt: 3)
+        await service.configureBlocklistUpdate(count: 12, aggregate: 34)
+        #expect(try await session.updateBlocklist() == 12)
+        #expect(session.editor?.baseline.blocklistSize == nil)
+        #expect(!session.needsReload)
+    }
+
     @Test func loadAndDraftDoNotWrite() async throws {
         let service = OptionsStub()
         let session = ServerOptionsSession(service: service)

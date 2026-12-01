@@ -31,16 +31,18 @@ struct TransmissionRPCNegotiationTests {
     }
 
     @Test func modernWorksWithAProxyStrippingTheVersionHeader() async throws {
-        let freeSpace = Self.modern(#"{"path":"/tmp","size_bytes":9000000000}"#)
-        let (client, host) = try client([Self.challenge, Self.modernSession, freeSpace, Self.modern()])
+        let stats = Self.modern(#"{"current_stats":{"downloaded_bytes":9000000000,"files_added":2}}"#)
+        let (client, host) = try client([Self.challenge, Self.modernSession, stats, Self.modern()])
         #expect(try await client.fetchSession().version == "4.1.4")
-        #expect(try await client.freeSpace(path: "/tmp") == 9_000_000_000)
+        let statistics = try await client.fetchServerStatistics()
+        #expect(statistics.current?.downloadedBytes == 9_000_000_000)
+        #expect(statistics.current?.filesAdded == 2)
         try await client.setAltSpeedEnabled(true)
 
         let sent = try payloads(host)
         try #require(sent.count == 4)
         #expect(sent.compactMap { $0["method"] as? String } == [
-            "session_get", "session_get", "free_space", "session_set",
+            "session_get", "session_get", "session_stats", "session_set",
         ])
         #expect(sent.allSatisfy { $0["jsonrpc"] as? String == "2.0" && $0["arguments"] == nil })
         #expect(sent[0]["id"] as? Int == sent[1]["id"] as? Int)
@@ -96,20 +98,20 @@ struct TransmissionRPCNegotiationTests {
     }
 
     @Test func concurrentCallsShareOneSessionProbeAndOtherEndpointsStayIndependent() async throws {
-        let modernSpace = Self.modern(#"{"path":"/tmp","size_bytes":2}"#)
-        let (modern, modernHost) = try client([Self.modernSession, modernSpace, modernSpace])
-        let legacySpace = StubURLProtocol.Reply(body: #"{"result":"success","arguments":{"path":"/tmp","size-bytes":1}}"#)
-        let (legacy, legacyHost) = try client([Self.legacyRejection, Self.legacySession, legacySpace])
-        async let first = modern.freeSpace(path: "/tmp")
-        async let second = modern.freeSpace(path: "/tmp")
-        async let old = legacy.freeSpace(path: "/tmp")
-        let sizes = try await [first, second, old]
-        #expect(sizes == [2, 2, 1])
+        let modernStats = Self.modern(#"{"current_stats":{"files_added":2}}"#)
+        let (modern, modernHost) = try client([Self.modernSession, modernStats, modernStats])
+        let legacyStats = StubURLProtocol.Reply(body: #"{"result":"success","arguments":{"current-stats":{"filesAdded":1}}}"#)
+        let (legacy, legacyHost) = try client([Self.legacyRejection, Self.legacySession, legacyStats])
+        async let first = modern.fetchServerStatistics()
+        async let second = modern.fetchServerStatistics()
+        async let old = legacy.fetchServerStatistics()
+        let counts = try await [first.current?.filesAdded, second.current?.filesAdded, old.current?.filesAdded]
+        #expect(counts == [2, 2, 1])
         #expect(try payloads(modernHost).compactMap { $0["method"] as? String } == [
-            "session_get", "free_space", "free_space",
+            "session_get", "session_stats", "session_stats",
         ])
         #expect(try payloads(legacyHost).compactMap { $0["method"] as? String } == [
-            "session_get", "session-get", "free-space",
+            "session_get", "session-get", "session-stats",
         ])
     }
 

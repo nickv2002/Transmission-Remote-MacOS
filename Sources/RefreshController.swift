@@ -268,8 +268,8 @@ final class RefreshController {
         hasFetchedTorrentsOnce = false
         session = nil
         rateHistory.removeAll()
-        onSessionChanged?()
         state = .connecting
+        onSessionChanged?()
         loopTask = Task { [weak self] in
             await self?.runLoop()
         }
@@ -335,6 +335,7 @@ final class RefreshController {
             await Self.probe(candidate, probeTimeout: probeTimeout, operationalTimeout: operationalTimeout,
                              accessFailures: accessFailures)
         }
+        guard !Task.isCancelled else { return }
         if let raced {
             adopt(raced)
             perfLog("resolved in \(ms(since: started)) via \(endpoint(raced.server)) (raced \(candidates.count))")
@@ -451,6 +452,8 @@ final class RefreshController {
             onTorrents?(torrents)
             return true
         } catch {
+            // A poll from the old profile may finish after the connection was
+            // replaced. Only the current client may publish a failure.
             guard !Task.isCancelled, self.client === client else { return true }
             state = hasConnectedOnce
                 ? .failed((error as? LocalizedError)?.errorDescription ?? error.localizedDescription)

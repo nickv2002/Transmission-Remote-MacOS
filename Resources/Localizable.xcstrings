@@ -99,6 +99,22 @@
         }
       }
     },
+    "%@, %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$@, %2$@"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@, %2$@"
+          }
+        }
+      }
+    },
     "%@/s": {
       "localizations": {
         "ru": {
@@ -277,6 +293,58 @@
           "stringUnit": {
             "state": "translated",
             "value": "Показано %1$lld из %2$lld"
+          }
+        }
+      }
+    },
+    "%lld rules loaded": {
+      "localizations": {
+        "ru": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Загружено %lld правило"
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Загружено %lld правила"
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Загружено %lld правил"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Загружено %lld правила"
+                }
+              }
+            }
+          }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld rule loaded"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld rules loaded"
+                }
+              }
+            }
           }
         }
       }
@@ -569,6 +637,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Активные"
+          }
+        }
+      }
+    },
+    "Active Time": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Время работы"
           }
         }
       }
@@ -901,6 +979,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Все"
+          }
+        }
+      }
+    },
+    "All Time": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "За всё время"
           }
         }
       }
@@ -1277,6 +1365,98 @@
         }
       }
     },
+    "Blocklist": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Список блокировки"
+          }
+        }
+      }
+    },
+    "Blocklist URL": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "URL списка блокировки"
+          }
+        }
+      }
+    },
+    "Blocklist settings changed on the server. Click Revert to load the current values before updating.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Настройки списка блокировки изменились на сервере. Перед обновлением нажмите «Вернуть», чтобы загрузить текущие значения."
+          }
+        }
+      }
+    },
+    "Blocklist updated on “%@”. Downloaded %lld rules.": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Blocklist updated on “%@”. Downloaded %lld rule."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Blocklist updated on “%@”. Downloaded %lld rules."
+                }
+              }
+            }
+          }
+        },
+        "ru": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Список блокировки на сервере «%@» обновлён. Загружено %lld правило."
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Список блокировки на сервере «%@» обновлён. Загружено %lld правила."
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Список блокировки на сервере «%@» обновлён. Загружено %lld правил."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Список блокировки на сервере «%@» обновлён. Загружено %lld правила."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Blocklist updates are unavailable on this server.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "На этом сервере обновление списка блокировки недоступно."
+          }
+        }
+      }
+    },
     "Browse…": {
       "localizations": {
         "ru": {
@@ -1543,6 +1723,16 @@
         }
       }
     },
+    "Click Apply before updating the blocklist.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Перед обновлением списка блокировки нажмите «Применить»."
+          }
+        }
+      }
+    },
     "Click Apply to turn on Cloudflare Access sign-in for this server.": {
       "localizations": {
         "ru": {
@@ -1569,6 +1759,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Нажмите «Вернуть», чтобы загрузить текущие настройки сервера, затем повторите попытку."
+          }
+        }
+      }
+    },
+    "Click Revert to load the server’s current values before updating the blocklist.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Перед обновлением списка блокировки нажмите «Вернуть», чтобы загрузить текущие настройки сервера."
           }
         }
       }
@@ -1709,6 +1909,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Настроить отслеживаемую папку…"
+          }
+        }
+      }
+    },
+    "Connect to the server to see its statistics.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Подключитесь к серверу, чтобы посмотреть статистику."
           }
         }
       }
@@ -2113,6 +2323,16 @@
         }
       }
     },
+    "Couldn’t load statistics.\n%@": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось загрузить статистику.\n%@"
+          }
+        }
+      }
+    },
     "Couldn’t reach %@ over %@. Check the host, port, and the Use HTTPS setting (and that the daemon is running).\n\n%@": {
       "localizations": {
         "en": {
@@ -2175,6 +2395,22 @@
         }
       }
     },
+    "Couldn’t update the blocklist on “%@”. %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Couldn’t update the blocklist on “%1$@”. %2$@"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось обновить список блокировки на сервере «%@». %@"
+          }
+        }
+      }
+    },
     "Couldn’t update trackers": {
       "localizations": {
         "ru": {
@@ -2215,6 +2451,16 @@
         }
       }
     },
+    "Couldn’t verify whether the blocklist on “%@” was updated. Click Revert to load the server’s current values.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось проверить обновление списка блокировки на сервере «%@». Нажмите «Вернуть», чтобы загрузить текущие настройки сервера."
+          }
+        }
+      }
+    },
     "Country": {
       "localizations": {
         "ru": {
@@ -2237,6 +2483,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Данные о странах: %@ от %@, лицензия %@. База скачивается только после включения настройки."
+          }
+        }
+      }
+    },
+    "Current Session": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Текущий сеанс"
           }
         }
       }
@@ -2937,6 +3193,16 @@
         }
       }
     },
+    "Enable blocklist": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Включить список блокировки"
+          }
+        }
+      }
+    },
     "Enable distributed hash table (DHT)": {
       "localizations": {
         "ru": {
@@ -3073,6 +3339,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Введите одно расширение файла без подстановочных знаков."
+          }
+        }
+      }
+    },
+    "Enter an HTTP or HTTPS URL, then click Apply. Update Blocklist asks the server to download the list from its saved URL. You can save the URL while the blocklist is disabled.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Введите URL с HTTP или HTTPS и нажмите «Применить». Кнопка «Обновить список блокировки» предлагает серверу загрузить список по сохранённому URL. Сохранить URL можно и при выключенном списке."
+          }
+        }
+      }
+    },
+    "Enter an HTTP or HTTPS URL.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Введите URL с HTTP или HTTPS."
           }
         }
       }
@@ -3273,6 +3559,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Файлы"
+          }
+        }
+      }
+    },
+    "Files Added": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Добавлено файлов"
           }
         }
       }
@@ -4029,6 +4325,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Загрузка свойств…"
+          }
+        }
+      }
+    },
+    "Loading statistics…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Загрузка статистики…"
           }
         }
       }
@@ -6405,6 +6711,36 @@
         }
       }
     },
+    "Start All": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Запустить все"
+          }
+        }
+      }
+    },
+    "Start All Torrents…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Запустить все торренты…"
+          }
+        }
+      }
+    },
+    "Start all torrents?": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Запустить все торренты?"
+          }
+        }
+      }
+    },
     "Start new torrents automatically": {
       "localizations": {
         "ru": {
@@ -6425,6 +6761,46 @@
         }
       }
     },
+    "Statistic": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Показатель"
+          }
+        }
+      }
+    },
+    "Statistics": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Статистика"
+          }
+        }
+      }
+    },
+    "Statistics — %@": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Статистика — %@"
+          }
+        }
+      }
+    },
+    "Statistics…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Статистика…"
+          }
+        }
+      }
+    },
     "Status": {
       "localizations": {
         "ru": {
@@ -6441,6 +6817,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "Остановить"
+          }
+        }
+      }
+    },
+    "Stop All": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Остановить все"
+          }
+        }
+      }
+    },
+    "Stop All Torrents…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Остановить все торренты…"
+          }
+        }
+      }
+    },
+    "Stop all torrents?": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Остановить все торренты?"
           }
         }
       }
@@ -6645,12 +7051,32 @@
         }
       }
     },
+    "The active server changed. Choose the intended server and try again.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Активный сервер изменился. Выберите нужный сервер и повторите попытку."
+          }
+        }
+      }
+    },
     "The alternative limits used while turtle mode is on, from the speed menus or the schedule below.": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Альтернативные лимиты скорости действуют, когда режим черепахи включён в меню скорости или по расписанию ниже."
+          }
+        }
+      }
+    },
+    "The blocklist update could not be verified. Click Revert to check the current rule count.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось подтвердить обновление списка блокировки. Нажмите «Вернуть», чтобы проверить число правил."
           }
         }
       }
@@ -6865,6 +7291,16 @@
         }
       }
     },
+    "The server couldn’t download or read its saved blocklist.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сервер не смог скачать или прочитать список блокировки по сохранённому URL."
+          }
+        }
+      }
+    },
     "The server did not keep: %@.": {
       "localizations": {
         "ru": {
@@ -6999,6 +7435,26 @@
         }
       }
     },
+    "The server returned an RPC error.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сервер вернул ошибку RPC."
+          }
+        }
+      }
+    },
+    "The server returned an unreadable response.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сервер вернул ответ, который не удалось прочитать."
+          }
+        }
+      }
+    },
     "The sign-in didn’t complete: %@": {
       "localizations": {
         "ru": {
@@ -7095,6 +7551,56 @@
           "stringUnit": {
             "state": "translated",
             "value": "Этот адрес используется для входа в Transmission Remote."
+          }
+        }
+      }
+    },
+    "This applies to all %lld torrents on “%@”, including any hidden by filters.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "This applies to all %1$lld torrents on “%2$@”, including any hidden by filters."
+          }
+        },
+        "ru": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Действие затронет %1$lld торрент на сервере «%2$@», в том числе скрытые фильтрами."
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Действие затронет %1$lld торрента на сервере «%2$@», в том числе скрытые фильтрами."
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Действие затронет %1$lld торрентов на сервере «%2$@», в том числе скрытые фильтрами."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Действие затронет %1$lld торрента на сервере «%2$@», в том числе скрытые фильтрами."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "This applies to the only torrent on “%@”, even if a filter hides it.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Действие затронет единственный торрент на сервере «%@», даже если он скрыт фильтром."
           }
         }
       }
@@ -7621,6 +8127,16 @@
         }
       }
     },
+    "Update Blocklist": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Обновить список блокировки"
+          }
+        }
+      }
+    },
     "Update In": {
       "localizations": {
         "ru": {
@@ -7647,6 +8163,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Обновляется"
+          }
+        }
+      }
+    },
+    "Updating blocklist on “%@”…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Обновление списка блокировки на сервере «%@»…"
           }
         }
       }
@@ -8465,6 +8991,16 @@
         }
       }
     },
+    "missing or invalid blocklist size": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "число правил списка блокировки отсутствует или недействительно"
+          }
+        }
+      }
+    },
     "missing or mismatched watch folder acknowledgement": {
       "localizations": {
         "ru": {
@@ -8491,6 +9027,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "отсутствуют настройки сервера"
+          }
+        }
+      }
+    },
+    "missing server statistics": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "отсутствует статистика сервера"
           }
         }
       }

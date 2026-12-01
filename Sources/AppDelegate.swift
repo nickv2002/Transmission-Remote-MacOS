@@ -6,6 +6,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private(set) var windowController: MainWindowController?
     /// The Server menu's submenu, rebuilt on demand from the configured servers.
     private let serverMenu = NSMenu(title: String(localized: "Server"))
+    private let startAllTorrentsItem = NSMenuItem(title: String(localized: "Start All Torrents…"),
+                                                  action: #selector(startAllTorrents(_:)), keyEquivalent: "")
+    private let stopAllTorrentsItem = NSMenuItem(title: String(localized: "Stop All Torrents…"),
+                                                 action: #selector(stopAllTorrents(_:)), keyEquivalent: "")
     private let titleBarItem = NSMenuItem(title: String(localized: "Show Title Bar"),
                                            action: #selector(toggleTitleBar(_:)), keyEquivalent: "")
     private let toolbarItem = NSMenuItem(title: String(localized: "Show Toolbar"),
@@ -16,6 +20,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                                                action: #selector(toggleSidebarLabels(_:)), keyEquivalent: "")
     /// The one Settings window (General + per-server settings), created lazily on first open.
     private var settingsController: SettingsWindowController?
+    private var statisticsController: ServerStatisticsWindowController?
     private var watchFolderProcessor: WatchFolderProcessor?
     private var watchFolderRevision: UInt64 = 0
     private var isStoppingWatchFolder = false
@@ -88,8 +93,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         controller.onServerSettings = { [weak self] in self?.showServerSettings(nil) }
         controller.onEditPresets = { [weak self] in self?.openSettings(.activeServer(.speed), focusPresets: true) }
         controller.onSessionObserved = { [weak self] info in
-            guard let self, let settings = settingsController, settings.window?.isVisible == true else { return }
+            guard let self else { return }
+            statisticsController?.synchronizeConnection()
+            guard let settings = settingsController, settings.window?.isVisible == true else { return }
             settings.sessionObserved(info, serverID: windowController?.refresh.activeServerConfig.id)
+        }
+        controller.onConnectionStateChanged = { [weak self] in
+            self?.statisticsController?.synchronizeConnection()
         }
         updateWatchFolder()
         controller.showWindow(nil)
@@ -184,6 +194,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// explicitly here (paired with `setFrameUsingName` restore on launch).
     func applicationWillTerminate(_ notification: Notification) {
         windowController?.window?.saveFrame(usingName: "MainWindow")
+    }
+
+    func applicationDidHide(_ notification: Notification) {
+        statisticsController?.synchronizeConnection()
+    }
+
+    func applicationDidUnhide(_ notification: Notification) {
+        statisticsController?.synchronizeConnection()
     }
 
     /// Clicked `magnet:` links, and Dock drop / "Open With" of `.torrent` files.
@@ -536,7 +554,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let viewMenuItem = NSMenuItem()
         mainMenu.addItem(viewMenuItem)
         let viewMenu = NSMenu(title: String(localized: "View"))
-        // Three checkable toggles, all "Show …": the two layout settings and the toolbar itself.
+        // Keep the window layout controls grouped together.
         titleBarItem.target = self
         viewMenu.addItem(titleBarItem)
         toolbarLabelsItem.target = self
@@ -676,6 +694,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             serverMenu.removeAllItems()
             return
         }
+        defer {
+            let enabled = controller.canChangeAllTorrents
+            startAllTorrentsItem.isEnabled = enabled
+            stopAllTorrentsItem.isEnabled = enabled
+        }
         let active = controller.refresh.currentServerName
         let available = controller.refresh.availableServerNames
 
@@ -728,6 +751,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                                               action: #selector(refreshNow(_:)), keyEquivalent: "r")
         refreshItem.target = self
         refreshItem.isEnabled = true
+        let statisticsItem = serverMenu.addItem(withTitle: String(localized: "Statistics…"),
+                                                action: #selector(showServerStatistics(_:)), keyEquivalent: "")
+        statisticsItem.target = self
+        statisticsItem.isEnabled = true
+        serverMenu.addItem(.separator())
+        startAllTorrentsItem.target = self
+        stopAllTorrentsItem.target = self
+        serverMenu.addItem(startAllTorrentsItem)
+        serverMenu.addItem(stopAllTorrentsItem)
         serverMenu.addItem(.separator())
         let speedItem = serverMenu.addItem(withTitle: String(localized: "Speed Limits"), action: nil, keyEquivalent: "")
         speedItem.tag = Self.speedMenuItemTag
@@ -752,11 +784,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         item.submenu = controller.makeSpeedLimitsMenu()
     }
 
+    /// View ▸ Show Title Bar: same setting as Settings ▸ General ▸ Title bar.
     @objc private func toggleSidebarLabels(_ sender: NSMenuItem) {
         windowController?.toggleSidebarLabels()
     }
 
-    /// View ▸ Show Title Bar: same setting as Settings ▸ General ▸ Title bar.
     @objc private func toggleTitleBar(_ sender: NSMenuItem) {
         var layout = config.toolbarLayout
         layout.titleBar = layout.showsTitle ? .hidden : .full
@@ -784,6 +816,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc private func refreshNow(_ sender: Any?) {
         windowController?.refresh.refreshNow()
+    }
+
+    @objc private func startAllTorrents(_ sender: Any?) {
+        windowController?.confirmChangingAllTorrents(.start)
+    }
+
+    @objc private func stopAllTorrents(_ sender: Any?) {
+        windowController?.confirmChangingAllTorrents(.stop)
+    }
+
+    @objc private func showServerStatistics(_ sender: Any?) {
+        guard let refresh = windowController?.refresh else { return }
+        if statisticsController == nil {
+            statisticsController = ServerStatisticsWindowController(refresh: refresh)
+        }
+        statisticsController?.showWindow(sender)
     }
 
     @objc private func selectServer(_ sender: NSMenuItem) {

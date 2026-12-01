@@ -43,6 +43,7 @@ final class MainWindowController: NSWindowController {
     private(set) var labelSelectionRevision = UUID()
     private(set) var mainWindowRevision = UUID()
     var isEditingLabels = false
+    var isChangingAllTorrents = false
     private var labelOperationStatus: String?
 
     /// Files currently shown in the Files tab, and which torrent they belong to.
@@ -110,6 +111,7 @@ final class MainWindowController: NSWindowController {
     var onServerSettings: (() -> Void)?
     /// Every new `session-get` for the active server (Settings follows speed limits).
     var onSessionObserved: ((SessionInfo?) -> Void)?
+    var onConnectionStateChanged: (() -> Void)?
 
     /// Full sorted model — every torrent from the server.
     var torrents: [Torrent] = []
@@ -728,6 +730,7 @@ final class MainWindowController: NSWindowController {
             self?.invalidateTrackerSelectionIfNeeded()
             self?.updateStatusBar(state: state)
             self?.drainPendingAdds()
+            self?.onConnectionStateChanged?()
         }
         refresh.onAccessSignInRequired = { [weak self] reason in
             self?.accessSignInRequiredChanged(reason)

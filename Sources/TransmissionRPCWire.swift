@@ -9,13 +9,13 @@ enum TransmissionRPCWire {
     }
 
     private enum Method: String {
-        case sessionGet = "session-get", sessionSet = "session-set"
+        case sessionGet = "session-get", sessionSet = "session-set", sessionStats = "session-stats"
         case torrentGet = "torrent-get", torrentSet = "torrent-set", torrentAdd = "torrent-add"
         case torrentRemove = "torrent-remove", torrentRename = "torrent-rename-path", torrentLocation = "torrent-set-location"
         case torrentStart = "torrent-start", torrentStartNow = "torrent-start-now", torrentStop = "torrent-stop"
         case torrentVerify = "torrent-verify", torrentReannounce = "torrent-reannounce"
         case queueTop = "queue-move-top", queueUp = "queue-move-up", queueDown = "queue-move-down", queueBottom = "queue-move-bottom"
-        case freeSpace = "free-space", portTest = "port-test"
+        case freeSpace = "free-space", blocklistUpdate = "blocklist-update", portTest = "port-test"
         case groupGet = "group-get", groupSet = "group-set"
 
         // Every supported method uses this spelling rule. Field names have
@@ -198,6 +198,12 @@ enum TransmissionRPCWire {
         "leecherCount": "leecher_count", "nextAnnounceTime": "next_announce_time", "seederCount": "seeder_count",
     ]
 
+    private static let statsPeriods = ["current-stats": "current_stats", "cumulative-stats": "cumulative_stats"]
+    private static let statsCounters = [
+        "downloadedBytes": "downloaded_bytes", "uploadedBytes": "uploaded_bytes",
+        "filesAdded": "files_added", "secondsActive": "seconds_active", "sessionCount": "session_count",
+    ]
+
     private static let limitFields = [
         "honorsSessionLimits": "honors_session_limits",
         "speed-limit-down": "speed_limit_down", "speed-limit-down-enabled": "speed_limit_down_enabled",
@@ -249,6 +255,12 @@ enum TransmissionRPCWire {
                 session["units"] = readFields(units, names: ["speed-bytes": "speed_bytes"])
             }
             return normalizeSpeedLimits(session)
+        case .sessionStats:
+            var stats = readFields(result, names: statsPeriods)
+            for period in statsPeriods.keys {
+                if let totals = stats[period] as? [String: Any] { stats[period] = readFields(totals, names: statsCounters) }
+            }
+            return stats
         case .torrentGet:
             var response = result
             if let torrents = result["torrents"] as? [[String: Any]] {
@@ -277,6 +289,7 @@ enum TransmissionRPCWire {
                 response["group"] = groups.map { normalizeSpeedLimits(readFields($0, names: limitFields)) }
             }
             return response
+        case .blocklistUpdate: return readFields(result, names: ["blocklist-size": "blocklist_size"])
         case .portTest: return readFields(result, names: ["port-is-open": "port_is_open"])
         case .freeSpace: return readFields(result, names: ["size-bytes": "size_bytes"])
         default: return result

@@ -46,6 +46,15 @@ final class FixtureRPCDialectTests: XCTestCase {
         }
         let options = try await client.fetchServerOptions()
         XCTAssertEqual(options.values[.downloadDir], .string(serverDownloads))
+        let statistics = try await client.fetchServerStatistics()
+        XCTAssertNotNil(statistics.current)
+        XCTAssertNotNil(statistics.cumulative)
+        let freeBytes = try await client.freeSpace(path: serverDownloads)
+        XCTAssertGreaterThan(try XCTUnwrap(freeBytes), 0)
+        try await client.setServerOptions([.up: .int(42), .encryption: .string("tolerated")])
+        let updatedOptions = try await client.fetchServerOptions()
+        XCTAssertEqual(updatedOptions.values[.up], .int(42))
+        XCTAssertEqual(updatedOptions.values[.encryption], .string("tolerated"))
 
         let data = Data(repeating: 7, count: 1024)
         let name = "stage-\(UUID().uuidString).bin"
