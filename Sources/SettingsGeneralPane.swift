@@ -26,6 +26,14 @@ final class SettingsGeneralPane: NSObject, NSTextFieldDelegate {
     private let peerCountryButton = NSButton(title: String(localized: "Update Now"), target: nil, action: nil)
     private var geoObserver: NSObjectProtocol?
     private let clipboardBox = NSButton(checkboxWithTitle: String(localized: "Add magnet links copied to the clipboard"), target: nil, action: nil)
+    private let watchFolderBox = NSButton(checkboxWithTitle: String(localized: "Watch a folder for .torrent files"), target: nil, action: nil)
+    private let configureWatchFolderButton = NSButton(title: String(localized: "Configure Watch Folder…"), target: nil, action: nil)
+    private lazy var watchFolderSummary = caption("")
+    private lazy var watchFolderReceiptStatus = caption("")
+    var watchFolderReceiptAvailable = true {
+        didSet { reloadWatchFolderReceiptStatus() }
+    }
+    var chooseWatchFolder: WatchFolderSettingsSheet.FolderChooser = WatchFolderSettingsSheet.chooseFolder
     /// "Magnet links: <app>" / ".torrent files: <app>" status + Make Default,
     /// keyed by kind. These act immediately (system-wide).
     private var handlerStatusLabels: [DefaultHandlers.Kind: NSTextField] = [:]
@@ -40,7 +48,7 @@ final class SettingsGeneralPane: NSObject, NSTextFieldDelegate {
     }
 
     private func build() -> NSView {
-        let pane = NSView()
+        let pane = SettingsFlippedView()
         refreshField.translatesAutoresizingMaskIntoConstraints = false
         refreshField.target = self
         refreshField.action = #selector(refreshChanged)
@@ -82,6 +90,18 @@ final class SettingsGeneralPane: NSObject, NSTextFieldDelegate {
         clipboardBox.target = self
         clipboardBox.action = #selector(clipboardChanged)
         clipboardBox.toolTip = String(localized: "When the app becomes active, add a magnet link, .torrent URL, or info-hash that was newly copied to the clipboard.")
+        watchFolderBox.target = self
+        watchFolderBox.action = #selector(watchFolderChanged)
+        watchFolderBox.setAccessibilityIdentifier("settings-watch-folder-enabled")
+        configureWatchFolderButton.target = self
+        configureWatchFolderButton.action = #selector(configureWatchFolder)
+        configureWatchFolderButton.controlSize = .small
+        configureWatchFolderButton.bezelStyle = .push
+        configureWatchFolderButton.setAccessibilityIdentifier("settings-watch-folder-configure")
+        watchFolderSummary.setAccessibilityIdentifier("settings-watch-folder-summary")
+        watchFolderSummary.isHidden = true
+        watchFolderReceiptStatus.setAccessibilityIdentifier("settings-watch-folder-receipt-status")
+        watchFolderReceiptStatus.isHidden = true
 
         let generalRows: [NSView] = [
             sectionHeader(String(localized: "General")),
@@ -107,6 +127,8 @@ final class SettingsGeneralPane: NSObject, NSTextFieldDelegate {
             handlerButtons[kind] = button
             incomingRows.append(stack([label(kind.title), status, button]))
         }
+        incomingRows += [sectionHeader(String(localized: "Watch Folder")), stack([watchFolderBox, configureWatchFolderButton]),
+                         watchFolderSummary, watchFolderReceiptStatus]
         let advancedRows: [NSView] = [
             sectionHeader(String(localized: "Advanced")),
             peerCountryBox,
@@ -134,14 +156,21 @@ final class SettingsGeneralPane: NSObject, NSTextFieldDelegate {
         column.setCustomSpacing(14, after: separator2)
         separator.widthAnchor.constraint(equalToConstant: 400).isActive = true
         column.translatesAutoresizingMaskIntoConstraints = false
+        let scroll = NSScrollView()
+        scroll.hasVerticalScroller = true
+        scroll.autohidesScrollers = true
+        scroll.drawsBackground = false
+        pane.translatesAutoresizingMaskIntoConstraints = false
+        scroll.documentView = pane
         pane.addSubview(column)
         NSLayoutConstraint.activate([
+            pane.widthAnchor.constraint(equalTo: scroll.contentView.widthAnchor),
             column.topAnchor.constraint(equalTo: pane.topAnchor, constant: 4),
             column.leadingAnchor.constraint(equalTo: pane.leadingAnchor, constant: 0),
             column.trailingAnchor.constraint(lessThanOrEqualTo: pane.trailingAnchor),
-            column.bottomAnchor.constraint(lessThanOrEqualTo: pane.bottomAnchor),
+            column.bottomAnchor.constraint(equalTo: pane.bottomAnchor, constant: -10),
         ])
-        return pane
+        return scroll
     }
 
     private func sectionHeader(_ text: String) -> NSTextField {
@@ -206,6 +235,56 @@ final class SettingsGeneralPane: NSObject, NSTextFieldDelegate {
         peerCountryBox.state = editor.showPeerCountry ? .on : .off
         reloadPeerCountryStatus()
         reloadHandlerStatus()
+        reloadWatchFolder()
+    }
+
+    private func reloadWatchFolder() {
+        let editor = read()
+        let settings = editor.watchFolder
+        watchFolderBox.state = settings.enabled ? .on : .off
+        watchFolderSummary.isHidden = !settings.enabled
+        let server = settings.serverID.flatMap { editor.savedConfig.server(id: $0) }
+        let target = server.map { String(localized: "Server Profile — \($0.name)") } ?? String(localized: "Choose a server profile.")
+        watchFolderSummary.stringValue = String(localized: "Folder on This Mac — \(settings.localFolder)\n\(target)\nDownload Folder on Server — \(settings.downloadDir)")
+        reloadWatchFolderReceiptStatus()
+    }
+
+    private func reloadWatchFolderReceiptStatus() {
+        watchFolderReceiptStatus.isHidden = !read().watchFolder.enabled || watchFolderReceiptAvailable
+        guard !watchFolderReceiptStatus.isHidden else { return }
+        let filename = WatchFolderProcessor.defaultReceiptURL.lastPathComponent
+        watchFolderReceiptStatus.stringValue = String(localized: "Watch Folder is paused because its import history couldn’t be read.\nUse Reveal Preferences in Finder to locate the preferences folder, then restore a readable copy of \(filename).")
+    }
+
+    @objc private func watchFolderChanged() {
+        let editor = read()
+        var settings = editor.watchFolder
+        let enabling = watchFolderBox.state == .on
+        let hasServer = settings.serverID.flatMap { editor.savedConfig.server(id: $0) } != nil
+        if enabling, !settings.hasValidPaths || !hasServer {
+            reloadWatchFolder()
+            presentWatchFolderSetup(enableOnSave: true)
+            return
+        }
+        settings.enabled = enabling
+        apply { $0.setWatchFolder(settings) }
+        reloadWatchFolder()
+    }
+
+    @objc private func configureWatchFolder() { presentWatchFolderSetup(enableOnSave: false) }
+
+    private func presentWatchFolderSetup(enableOnSave: Bool) {
+        guard let window, window.attachedSheet == nil else { return }
+        let editor = read()
+        let sheet = WatchFolderSettingsSheet(settings: editor.watchFolder, servers: editor.savedConfig.servers,
+                                            choose: chooseWatchFolder)
+        sheet.present(on: window) { [weak self] settings in
+            guard let self, let serverID = settings.serverID, read().savedConfig.server(id: serverID) != nil else { return }
+            var settings = settings
+            if enableOnSave { settings.enabled = true }
+            apply { $0.setWatchFolder(settings) }
+            reloadWatchFolder()
+        }
     }
 
     /// Refresh the "Magnet links / .torrent files: <app>" rows from Launch Services.

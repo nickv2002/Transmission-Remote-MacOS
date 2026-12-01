@@ -186,9 +186,7 @@ struct TransmissionRPCNegotiationTests {
         try await client.setServerOptions([.encryption: encryption, .cacheSize: .int(24), .downloadDir: .string(directory)])
         let decoded = try #require(try await client.fetchFiles(id: 7).first)
         #expect(decoded.name == name && decoded.bytesCompleted == 4 && !decoded.wanted)
-        let result = try await client.addTorrent(metainfoBase64: Data([1, 2, 3]).base64EncodedString(),
-                                                 filename: nil, downloadDir: directory, paused: true)
-        #expect(result.duplicate && result.name == name)
+        try await client.addWatchedTorrent(Data([1, 2, 3]), infoHash: hash, downloadDir: directory)
         let sent = try payloads(host)
         try #require(sent.count == 5)
         #expect(sent.compactMap { $0["method"] as? String } == [
@@ -201,6 +199,6 @@ struct TransmissionRPCNegotiationTests {
         let fetch = try #require(sent[3]["params"] as? [String: Any])
         #expect(fetch["fields"] as? [String] == ["id", "files", "file_stats"])
         let add = try #require(sent[4]["params"] as? [String: Any])
-        #expect(add["download_dir"] as? String == directory && add["paused"] as? Bool == true)
+        #expect(add["download_dir"] as? String == directory && add["paused"] == nil)
     }
 }

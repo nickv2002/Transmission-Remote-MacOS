@@ -1309,12 +1309,42 @@
         }
       }
     },
+    "Choose Folder…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выбрать папку…"
+          }
+        }
+      }
+    },
+    "Choose a folder on this Mac.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выберите папку на этом Mac."
+          }
+        }
+      }
+    },
     "Choose a random port on server startup": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Выбирать случайный порт при запуске сервера"
+          }
+        }
+      }
+    },
+    "Choose a server profile.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выберите профиль сервера."
           }
         }
       }
@@ -1495,6 +1525,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Завершено"
+          }
+        }
+      }
+    },
+    "Configure Watch Folder…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Настроить отслеживаемую папку…"
           }
         }
       }
@@ -2281,6 +2321,16 @@
         }
       }
     },
+    "Download Folder on Server": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Папка загрузки на сервере"
+          }
+        }
+      }
+    },
     "Download Limit": {
       "localizations": {
         "ru": {
@@ -2653,6 +2703,16 @@
         }
       }
     },
+    "Enter a download folder on the server.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Укажите папку загрузки на сервере."
+          }
+        }
+      }
+    },
     "Enter a file name pattern without path separators.": {
       "localizations": {
         "ru": {
@@ -2949,6 +3009,32 @@
           "stringUnit": {
             "state": "translated",
             "value": "Папка"
+          }
+        }
+      }
+    },
+    "Folder on This Mac": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Папка на этом Mac"
+          }
+        }
+      }
+    },
+    "Folder on This Mac — %@\n%@\nDownload Folder on Server — %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Folder on This Mac — %1$@\n%2$@\nDownload Folder on Server — %3$@"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Папка на этом Mac — %@\n%@\nПапка загрузки на сервере — %@"
           }
         }
       }
@@ -5237,6 +5323,26 @@
         }
       }
     },
+    "Server Profile": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Профиль сервера"
+          }
+        }
+      }
+    },
+    "Server Profile — %@": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Профиль сервера — %@"
+          }
+        }
+      }
+    },
     "Server Settings": {
       "localizations": {
         "ru": {
@@ -6293,6 +6399,16 @@
         }
       }
     },
+    "The watch folder server is unavailable.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сервер отслеживаемой папки недоступен."
+          }
+        }
+      }
+    },
     "These settings changed on the server: %@. Click Revert to load the current values.": {
       "localizations": {
         "ru": {
@@ -7055,6 +7171,36 @@
         }
       }
     },
+    "Watch Folder": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Отслеживаемая папка"
+          }
+        }
+      }
+    },
+    "Watch Folder is paused because its import history couldn’t be read.\nUse Reveal Preferences in Finder to locate the preferences folder, then restore a readable copy of %@.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Отслеживание папки приостановлено: не удалось прочитать историю добавлений.\nВыберите «Показать настройки в Finder», чтобы найти папку настроек, и восстановите читаемую копию файла %@."
+          }
+        }
+      }
+    },
+    "Watch a folder for .torrent files": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Отслеживать файлы .torrent в папке"
+          }
+        }
+      }
+    },
     "We unchoked this peer, but it isn't interested": {
       "localizations": {
         "ru": {
@@ -7121,6 +7267,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "При переходе в приложение добавить недавно скопированную магнет-ссылку, URL файла .torrent или хеш торрента."
+          }
+        }
+      }
+    },
+    "While Transmission Remote is running, fully copied .torrent files go to the server selected here when it’s reachable. The destination stays the same when you switch servers in the main window. Original files stay in the folder.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пока Transmission Remote работает, полностью скопированные файлы .torrent добавляются на выбранный здесь сервер, когда он доступен. Переключение сервера в главном окне не меняет папку назначения. Исходные файлы остаются в папке."
           }
         }
       }
@@ -7553,6 +7709,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "отсутствуют группы лимитов скорости"
+          }
+        }
+      }
+    },
+    "missing or mismatched watch folder acknowledgement": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "подтверждение добавления из отслеживаемой папки отсутствует или относится к другому торренту"
           }
         }
       }

@@ -150,6 +150,8 @@ targets:
       - path: Sources/DownloadFolderRule.swift
       - path: Sources/TorrentLink.swift
       - path: Sources/TorrentMetainfo.swift
+      - path: Sources/WatchFolderFiles.swift
+      - path: Sources/WatchFolderProcessor.swift
       - path: Sources/ServerMenuSync.swift
       - path: Sources/PopUpEnum.swift
       - path: Sources/ToolbarLayoutAppKit.swift
@@ -172,6 +174,7 @@ targets:
       - path: Sources/SidebarController.swift
       - path: Sources/SettingsWindowController.swift
       - path: Sources/SettingsGeneralPane.swift
+      - path: Sources/WatchFolderSettingsSheet.swift
       - path: Sources/SettingsConnectionPane.swift
       - path: Sources/DownloadFolderRulesView.swift
       - path: Sources/CustomHeadersTable.swift

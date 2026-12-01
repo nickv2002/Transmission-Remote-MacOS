@@ -106,6 +106,22 @@ struct TorrentMetainfoTests {
         #expect(DownloadFolderRule.firstMatch(in: [video, notes], filenames: inspected.payloadFilenames) == nil)
     }
 
+    @Test func automaticAddValidatesRawPathsWithoutPreviewOrderingOrTreeDepthLimits() throws {
+        let ambiguous = dictionary([
+            ("length", number(1)),
+            ("path.utf-8", list([string("Video.mkv")])),
+            ("path", list([string(Data([0xff]))])),
+        ])
+        let deep = entry(1, Array(repeating: "subfolder", count: 40) + ["Video.mkv"])
+        for file in [ambiguous, deep] {
+            let torrent = metainfo([("files", list([file])), ("name", string("Root"))])
+            #expect(try TorrentMetainfo.preview(torrent) == .unsupported)
+            #expect(try TorrentMetainfo.automaticAddInfoHash(torrent).count == 40)
+        }
+        let truncated = metainfo([("files", list([deep])), ("name", string("Root"))]).dropLast()
+        #expect(throws: TorrentMetainfo.ParseError.self) { try TorrentMetainfo.automaticAddInfoHash(Data(truncated)) }
+    }
+
     @Test func acceptsLegacyTopLevelPieceLengthAndUsesTheLastIntegerInStreamOrder() throws {
         let fields = [("length", number(20_000)), ("name", string("legacy")),
                       ("pieces", string(Data(repeating: 0xff, count: 40)))]

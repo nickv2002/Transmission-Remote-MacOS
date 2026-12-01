@@ -25,17 +25,7 @@ struct SettingsEditor: Equatable {
 
     init(_ config: AppConfig) {
         // Normalize once so a freshly opened editor isn't spuriously "dirty".
-        let normalized = AppConfig(servers: config.servers,
-                                   refreshSeconds: config.refreshSeconds,
-                                   currentServer: config.currentServer,
-                                   autoCheckForUpdates: config.autoCheckForUpdates,
-                                   removeTorrentFileMethod: config.removeTorrentFileMethod,
-                                   showAddOptions: config.showAddOptions,
-                                   addLinksFromClipboard: config.addLinksFromClipboard,
-                                   filesFoldersFirst: config.filesFoldersFirst,
-                                   showPieceMap: config.showPieceMap,
-                                   showPeerCountry: config.showPeerCountry,
-                                   toolbarLayout: config.toolbarLayout)
+        let normalized = Self.normalize(config)
         self.working = normalized
         self.savedBaseline = normalized
     }
@@ -55,6 +45,7 @@ struct SettingsEditor: Equatable {
     var showPieceMap: Bool { working.showPieceMap }
     var showPeerCountry: Bool { working.showPeerCountry }
     var toolbarLayout: ToolbarLayout { working.toolbarLayout }
+    var watchFolder: WatchFolderSettings { working.watchFolder }
 
     func server(at index: Int) -> ServerConfig? {
         working.servers.indices.contains(index) ? working.servers[index] : nil
@@ -62,17 +53,7 @@ struct SettingsEditor: Equatable {
 
     /// The working copy normalized through `AppConfig.init` (clamps + fallbacks).
     func normalized() -> AppConfig {
-        AppConfig(servers: working.servers,
-                  refreshSeconds: working.refreshSeconds,
-                  currentServer: working.currentServer,
-                  autoCheckForUpdates: working.autoCheckForUpdates,
-                  removeTorrentFileMethod: working.removeTorrentFileMethod,
-                  showAddOptions: working.showAddOptions,
-                  addLinksFromClipboard: working.addLinksFromClipboard,
-                  filesFoldersFirst: working.filesFoldersFirst,
-                  showPieceMap: working.showPieceMap,
-                  showPeerCountry: working.showPeerCountry,
-                  toolbarLayout: working.toolbarLayout)
+        Self.normalize(working)
     }
 
     /// True when any server has changes not yet saved.
@@ -139,7 +120,7 @@ struct SettingsEditor: Equatable {
                   autoCheckForUpdates: c.autoCheckForUpdates, removeTorrentFileMethod: c.removeTorrentFileMethod,
                   showAddOptions: c.showAddOptions, addLinksFromClipboard: c.addLinksFromClipboard,
                   filesFoldersFirst: c.filesFoldersFirst, showPieceMap: c.showPieceMap, showPeerCountry: c.showPeerCountry,
-                  toolbarLayout: c.toolbarLayout)
+                  toolbarLayout: c.toolbarLayout, watchFolder: c.watchFolder)
     }
 
     /// Keep the baseline's order in step with the working list (reorders apply at once).
@@ -336,6 +317,11 @@ struct SettingsEditor: Equatable {
     @discardableResult
     mutating func setToolbarLayout(_ layout: ToolbarLayout) -> AppConfig {
         applyImmediately(\.toolbarLayout, layout)
+    }
+
+    @discardableResult
+    mutating func setWatchFolder(_ settings: WatchFolderSettings) -> AppConfig {
+        applyImmediately(\.watchFolder, settings)
     }
 
     // MARK: - Save / reset
