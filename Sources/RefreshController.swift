@@ -331,8 +331,9 @@ final class RefreshController {
         // dead/hanging host never blocks a reachable one behind it.
         let raced = await ConnectionResolver.firstToRespond(
             candidates, preferred: lastGoodKey, headStart: nonPreferredDelay
-        ) { [probeTimeout] candidate in
-            await Self.probe(candidate, timeout: probeTimeout, accessFailures: accessFailures)
+        ) { [probeTimeout, operationalTimeout] candidate in
+            await Self.probe(candidate, probeTimeout: probeTimeout, operationalTimeout: operationalTimeout,
+                             accessFailures: accessFailures)
         }
         if let raced {
             adopt(raced)
@@ -359,15 +360,10 @@ final class RefreshController {
 
     /// Adopt a resolved connection as the live client and publish connected state.
     ///
-    /// `resolved.client` was built with a short probe timeout purely for fast host
-    /// failover — it must not become the client polling and one-shot actions run
-    /// on for the rest of the connection's life, or a slow RPC (large delete,
-    /// verify, a laggy poll on weak hardware) trips that short timeout and looks
-    /// like a dropped connection even though the daemon is still working. Rebuild
-    /// at the operational timeout instead; the one extra 409/session-id round trip
-    /// this costs on the first request is a fine trade.
+    /// Keep the winning endpoint's verified RPC mode and session ID. Only its
+    /// probe used the shorter timeout.
     private func adopt(_ resolved: ResolvedConnection) {
-        client = (try? TransmissionClient(server: resolved.server, timeout: operationalTimeout)) ?? resolved.client
+        client = resolved.client
         resolvedServer = resolved.server
         defaultDownloadDir = resolved.info.downloadDir
         session = resolved.info
@@ -383,11 +379,11 @@ final class RefreshController {
     /// Build a client for `candidate`, run `session-get`, and return the connected
     /// client on success or nil on any failure. `nonisolated static` so it is
     /// `Sendable`-safe to call from concurrent probe tasks.
-    nonisolated private static func probe(_ candidate: ServerConfig, timeout: TimeInterval,
+    nonisolated private static func probe(_ candidate: ServerConfig, probeTimeout: TimeInterval, operationalTimeout: TimeInterval,
                                           accessFailures: AccessFailures? = nil) async -> ResolvedConnection? {
         do {
-            let client = try TransmissionClient(server: candidate, timeout: timeout)
-            let info = try await client.fetchSession()
+            let client = try TransmissionClient(server: candidate, timeout: operationalTimeout)
+            let info = try await client.fetchSession(timeout: probeTimeout)
             return ResolvedConnection(client: client, server: candidate, info: info)
         } catch {
             if let reason = error.accessSignInReason { accessFailures?.append(reason) }

@@ -80,6 +80,33 @@ struct TorrentProperties: Decodable, Sendable, Equatable {
 
     static let requestedFields = ["hashString", "name"] + TorrentProperty.allCases.map(\.readKey)
 
+    private enum CodingKeys: CodingKey {
+        case hashString, name, downloadLimit, downloadLimited, uploadLimit, uploadLimited, honorsSessionLimits
+        case seedRatioMode, seedRatioLimit, seedIdleMode, seedIdleLimit, maxConnectedPeers, trackerList
+    }
+
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        // Transmission 3.00 answers 0 for this unsupported torrent-get field.
+        let trackerList = (try? values.decode(Int.self, forKey: .trackerList)) == 0
+            ? nil : try values.decodeIfPresent(String.self, forKey: .trackerList)
+        self.init(
+            hashString: try values.decode(String.self, forKey: .hashString),
+            name: try values.decode(String.self, forKey: .name),
+            downloadLimit: try values.decodeIfPresent(Int.self, forKey: .downloadLimit),
+            downloadLimited: try values.decodeIfPresent(Bool.self, forKey: .downloadLimited),
+            uploadLimit: try values.decodeIfPresent(Int.self, forKey: .uploadLimit),
+            uploadLimited: try values.decodeIfPresent(Bool.self, forKey: .uploadLimited),
+            honorsSessionLimits: try values.decodeIfPresent(Bool.self, forKey: .honorsSessionLimits),
+            seedRatioMode: try values.decodeIfPresent(Int.self, forKey: .seedRatioMode),
+            seedRatioLimit: try values.decodeIfPresent(Double.self, forKey: .seedRatioLimit),
+            seedIdleMode: try values.decodeIfPresent(Int.self, forKey: .seedIdleMode),
+            seedIdleLimit: try values.decodeIfPresent(Int.self, forKey: .seedIdleLimit),
+            maxConnectedPeers: try values.decodeIfPresent(Int.self, forKey: .maxConnectedPeers),
+            trackerList: trackerList
+        )
+    }
+
     init(hashString: String, name: String, downloadLimit: Int? = nil, downloadLimited: Bool? = nil,
          uploadLimit: Int? = nil, uploadLimited: Bool? = nil, honorsSessionLimits: Bool? = nil,
          seedRatioMode: Int? = nil, seedRatioLimit: Double? = nil, seedIdleMode: Int? = nil,
@@ -206,9 +233,9 @@ struct ServerSeedDefaults: Sendable, Equatable {
 
 extension ServerOptionsSnapshot {
     /// Per-torrent `seedIdleMode` / `seedIdleLimit` (rpc 10, Transmission 2.10).
-    var supportsSeedIdle: Bool { (rpcVersion ?? 0) >= 10 }
+    var supportsSeedIdle: Bool { capabilities.supportsSeedIdle }
     /// Per-torrent `trackerList` (rpc 17, Transmission 4.0).
-    var supportsTrackerList: Bool { (rpcVersion ?? 0) >= 17 }
+    var supportsTrackerList: Bool { capabilities.supportsTrackerList }
 }
 
 /// Drafts for the Properties sheet over one or more torrents. A field whose
