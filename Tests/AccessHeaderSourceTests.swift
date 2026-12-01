@@ -118,7 +118,8 @@ struct AccessHeaderSourceTests {
         src.environment = { [now] in AccessStub.environment(now: now) }
         src.refresher = AccessTokenRefresher()
         _ = try await TransmissionClient(server: s, configuration: StubURLProtocol.configuration(),
-                                         headerSources: [src], accessSessions: AccessSessions(store: InMemoryAccessSessionStore()))
+                                         headerSources: [src], accessSessions: AccessSessions(store: InMemoryAccessSessionStore()),
+                                         negotiatedDialect: .legacy)
             .fetchTorrents()
         let sent = StubURLProtocol.requests(for: d.appHost)
         #expect(sent.map { $0.value(forHTTPHeaderField: "cf-access-token") } == ["oauth:access-0", "oauth:access-2"])

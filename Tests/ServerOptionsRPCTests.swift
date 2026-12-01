@@ -39,7 +39,7 @@ struct ServerOptionsRPCTests {
         config.protocolClasses = [OptionsURLProtocol.self]
         return try TransmissionClient(server: ServerConfig(name: "Protocol stub", host: "fixture.invalid", port: 19091,
                                       useHTTPS: false, rpcPath: "/transmission/rpc", username: "test", password: "test"),
-                                      configuration: config)
+                                      configuration: config, negotiatedDialect: .legacy)
     }
 
     private func body(_ request: URLRequest) throws -> [String: Any] {
