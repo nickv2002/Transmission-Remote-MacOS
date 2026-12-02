@@ -133,8 +133,7 @@ run_on_target() {
 }
 
 read_property() {
-    # Reads a single property back via a fresh `torrents whose id is ...`
-    # query, after any in-flight verb/poll has settled.
+    # Reads a single property back via a fresh `torrents whose id is ...` query.
     osascript -e "tell application id \"$BUNDLE_ID\" to $1 of first item of (torrents whose id is \"$torrent_id\")" 2>&1
 }
 
@@ -145,6 +144,7 @@ wait_property() {
     local prop="$1" op="$2" expected="$3" value="" _
     for _ in $(seq 40); do
         value="$(read_property "$prop")"
+        [[ "$value" == *"execution error"* ]] && break
         [ "$value" "$op" "$expected" ] && break
         sleep 0.25
     done
@@ -190,7 +190,7 @@ lerr="$(run_on_target "  set location to \"/downloads\"")"
 [ -z "$lerr" ] && echo "ok: set location" || { echo "FAIL: set location: $lerr" >&2; fail=1; }
 
 run_on_target "  stop" >/dev/null
-sleep 1
+wait_property "status" = "stopped" >/dev/null
 run_on_target "  remove deleting data true" >/dev/null
 remaining="$(osascript -e "tell application id \"$BUNDLE_ID\" to count of (torrents whose id is \"$torrent_id\")" 2>/dev/null)"
 assert_eq "remove deleting data" "0" "$remaining"
