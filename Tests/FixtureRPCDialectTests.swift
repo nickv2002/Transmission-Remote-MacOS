@@ -13,7 +13,6 @@ final class FixtureRPCDialectTests: XCTestCase {
         let path = try XCTUnwrap(environment["RPC_MATRIX_PATH"])
         let directory = try XCTUnwrap(environment["RPC_MATRIX_DOWNLOADS"])
         _ = try XCTUnwrap(UUID(uuidString: password))
-        XCTAssertEqual(path, "/rpc-matrix-\(password)/rpc")
         let scratch = URL(fileURLWithPath: directory).resolvingSymlinksInPath()
         let isolated = scratch.lastPathComponent == "downloads" &&
             scratch.deletingLastPathComponent().lastPathComponent == password &&

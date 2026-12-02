@@ -37,7 +37,7 @@ final class FixtureConcurrencyTests: XCTestCase {
 
     /// Fires many `TransmissionClient`s at the daemon simultaneously, each
     /// starting with no session id, so every one of them takes the 409→retry
-    /// path in `perform(body:allowRetry:)` at (as near as possible) the same
+    /// path in `perform(body:timeout:)` at (as near as possible) the same
     /// moment. Before the fix, a second 409 on the retry (e.g. from the
     /// daemon rotating the session id again while these requests are in
     /// flight together) surfaced as `TransmissionError.httpError(409)`

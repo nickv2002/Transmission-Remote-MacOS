@@ -103,15 +103,13 @@ actor TransmissionClient: ServerOptionsService, TorrentPropertiesService {
     private let session: URLSession
     private var sessionId: String?
     private var nextRequestID = 0
-    private var advertisesModernRPC = false
-    private let suppliedDialect: TransmissionRPCWire.Dialect?
-    private var initialSession: NegotiatedSession?
+    /// Set once, by the first successful probe (or up front by a test).
+    private(set) var negotiatedDialect: TransmissionRPCWire.Dialect?
     private var pendingNegotiation: PendingNegotiation?
     /// Extra headers, applied in order (a later source wins on a repeated name).
     private let headerSources: [any RequestHeaderSource]
 
     private static let sessionIdHeader = "X-Transmission-Session-Id"
-    private static let rpcVersionHeader = "X-Transmission-Rpc-Version"
 
     private struct NegotiatedSession: Sendable {
         let dialect: TransmissionRPCWire.Dialect
@@ -123,8 +121,6 @@ actor TransmissionClient: ServerOptionsService, TorrentPropertiesService {
         let task: Task<Void, Never>
         var waiters: [UUID: CheckedContinuation<NegotiatedSession, Error>]
     }
-
-    var negotiatedDialect: TransmissionRPCWire.Dialect? { initialSession?.dialect ?? suppliedDialect }
 
     /// `headerSources` are added after the server's configured custom headers and,
     /// for a server using Cloudflare Access, its app token from `accessSessions`.
@@ -143,7 +139,7 @@ actor TransmissionClient: ServerOptionsService, TorrentPropertiesService {
             throw TransmissionError.invalidURL
         }
         self.endpoint = url
-        self.suppliedDialect = negotiatedDialect
+        self.negotiatedDialect = negotiatedDialect
 
         if let user = server.username, !user.isEmpty {
             let raw = "\(user):\(server.password ?? "")"
@@ -169,11 +165,8 @@ actor TransmissionClient: ServerOptionsService, TorrentPropertiesService {
 
     // MARK: - Typed wrappers
 
-    func fetchSession() async throws -> SessionInfo {
-        try await fetchSession(timeout: nil)
-    }
-
-    func fetchSession(timeout: TimeInterval?) async throws -> SessionInfo {
+    /// `timeout` overrides the client's for this call (host failover probes).
+    func fetchSession(timeout: TimeInterval? = nil) async throws -> SessionInfo {
         guard negotiatedDialect != nil else { return try await negotiateSession(timeout: timeout).info }
         let response: RPCResponse<SessionInfo> = try await send(method: "session-get", arguments: [:], timeout: timeout)
         guard let info = response.arguments else {
@@ -466,8 +459,6 @@ actor TransmissionClient: ServerOptionsService, TorrentPropertiesService {
             try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<NegotiatedSession, Error>) in
                 if Task.isCancelled {
                     continuation.resume(throwing: CancellationError())
-                } else if let initialSession {
-                    continuation.resume(returning: initialSession)
                 } else if pendingNegotiation != nil {
                     pendingNegotiation?.waiters[waiter] = continuation
                 } else {
@@ -502,13 +493,8 @@ actor TransmissionClient: ServerOptionsService, TorrentPropertiesService {
         guard let pending = pendingNegotiation, pending.id == id else { return }
         pendingNegotiation = nil
         if case .success(let session) = result {
-            initialSession = session
-            let mode: String
-            switch session.dialect {
-            case .modern: mode = "JSON-RPC 2.0"
-            case .legacy: mode = "legacy"
-            }
-            perfLog("RPC negotiated \(mode) (modern version header: \(advertisesModernRPC))")
+            negotiatedDialect = session.dialect
+            perfLog("RPC negotiated \(session.dialect)")
         }
         for continuation in pending.waiters.values { continuation.resume(with: result) }
     }
@@ -525,7 +511,8 @@ actor TransmissionClient: ServerOptionsService, TorrentPropertiesService {
             dialect = .modern
             packet = modern
         }
-        let response = try decodeResponse(SessionInfo.self, packet: packet, method: method, dialect: dialect)
+        let response = try TransmissionRPCWire.decode(SessionInfo.self, from: packet.data, dialect: dialect,
+                                                      method: method, id: packet.id)
         guard let info = response.arguments, !info.version.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             throw TransmissionError.decodingFailed("missing session arguments")
         }
@@ -545,7 +532,8 @@ actor TransmissionClient: ServerOptionsService, TorrentPropertiesService {
         }
         let packet = try await dispatchRequest(method: method, arguments: arguments, dialect: dialect,
                                                timeout: timeout)
-        return try decodeResponse(Arguments.self, packet: packet, method: method, dialect: dialect)
+        return try TransmissionRPCWire.decode(Arguments.self, from: packet.data, dialect: dialect,
+                                              method: method, id: packet.id)
     }
 
     private func dispatchRequest(method: String, arguments: [String: Any], dialect: TransmissionRPCWire.Dialect,
@@ -575,24 +563,6 @@ actor TransmissionClient: ServerOptionsService, TorrentPropertiesService {
         }
 
         return (data, id)
-    }
-
-    private func decodeResponse<Arguments: Decodable>(_ type: Arguments.Type, packet: (data: Data, id: Int),
-                                                       method: String, dialect: TransmissionRPCWire.Dialect)
-        throws -> RPCResponse<Arguments> {
-        let decoded: RPCResponse<Arguments>
-        do {
-            decoded = try TransmissionRPCWire.decode(type, from: packet.data, dialect: dialect, method: method, id: packet.id)
-        } catch let error as TransmissionError {
-            throw error
-        } catch {
-            throw TransmissionError.decodingFailed(error.localizedDescription)
-        }
-
-        guard decoded.result == "success" else {
-            throw TransmissionError.rpcError(decoded.result)
-        }
-        return decoded
     }
 
     /// Max 409 retries. Normally one round-trip fixes it (empty/stale session id
@@ -639,7 +609,6 @@ actor TransmissionClient: ServerOptionsService, TorrentPropertiesService {
 
             let data: Data
             let response: URLResponse
-            try Task.checkCancellation()
             do {
                 (data, response) = try await session.data(for: request, delegate: RedirectRefuser.shared)
             } catch {
@@ -674,16 +643,11 @@ actor TransmissionClient: ServerOptionsService, TorrentPropertiesService {
 
             // CSRF: capture the session id from the 409 and replay, using whatever
             // id the daemon reports as current at retry time (not a stale snapshot).
-            if http.statusCode == 409 {
-                if let version = http.value(forHTTPHeaderField: Self.rpcVersionHeader),
-                   let major = version.split(separator: ".").first.flatMap({ Int($0) }), major >= 6 {
-                    advertisesModernRPC = true
-                }
-                if attempt < Self.maxSessionRetries, let newId = http.value(forHTTPHeaderField: Self.sessionIdHeader), !newId.isEmpty {
-                    sessionId = newId
-                    attempt += 1
-                    continue
-                }
+            if http.statusCode == 409, attempt < Self.maxSessionRetries,
+               let newId = http.value(forHTTPHeaderField: Self.sessionIdHeader), !newId.isEmpty {
+                sessionId = newId
+                attempt += 1
+                continue
             }
 
             return (data, http)

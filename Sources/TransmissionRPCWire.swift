@@ -131,8 +131,12 @@ enum TransmissionRPCWire {
 
     private static func integer(_ value: Any?) -> Int? {
         guard let number = value as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID(),
-              !["f", "d"].contains(String(cString: number.objCType)) else { return nil }
+              !isFloatingPoint(number) else { return nil }
         return Int(number.stringValue)
+    }
+
+    private static func isFloatingPoint(_ number: NSNumber) -> Bool {
+        ["f", "d"].contains(String(cString: number.objCType))
     }
 
     // The maps list only different spellings. Unchanged protocol fields and
@@ -302,7 +306,7 @@ enum TransmissionRPCWire {
     private static func normalizeSpeedLimits(_ fields: [String: Any]) -> [String: Any] {
         var normalized = fields
         for key in ["speed-limit-down", "speed-limit-up"] {
-            if let number = fields[key] as? NSNumber, ["f", "d"].contains(String(cString: number.objCType)),
+            if let number = fields[key] as? NSNumber, isFloatingPoint(number),
                number.doubleValue >= 0, let whole = Int(exactly: number.doubleValue.rounded(.towardZero)) {
                 normalized[key] = whole
             }

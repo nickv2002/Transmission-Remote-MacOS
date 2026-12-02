@@ -667,7 +667,6 @@ struct TransmissionRPCCapabilities: Sendable {
         }
     }
 
-    var isKnown: Bool { semantic != nil || legacy != nil }
     var supportsSeedIdle: Bool { allows(3, 4, legacy: 10) }
     var supportsTrackerList: Bool { allows(5, 3, legacy: 17) }
     var supportsGroups: Bool { allows(5, 3, legacy: 17) }
@@ -683,8 +682,6 @@ struct TransmissionRPCCapabilities: Sendable {
 /// speed-limit state. Speed fields are optional because older daemons omit them.
 struct SessionInfo: Codable, Sendable {
     let version: String
-    let rpcVersion: Int?
-    let rpcSemver: String?
     let downloadDir: String?
     let speedLimitDown: Int?
     let speedLimitDownEnabled: Bool?
@@ -701,11 +698,9 @@ struct SessionInfo: Codable, Sendable {
         speedLimitDown: Int? = nil, speedLimitDownEnabled: Bool? = nil,
         speedLimitUp: Int? = nil, speedLimitUpEnabled: Bool? = nil,
         altSpeedEnabled: Bool? = nil, altSpeedDown: Int? = nil, altSpeedUp: Int? = nil,
-        speedBytes: Int? = nil, rpcVersion: Int? = nil, rpcSemver: String? = nil
+        speedBytes: Int? = nil
     ) {
         self.version = version
-        self.rpcVersion = rpcVersion
-        self.rpcSemver = rpcSemver
         self.downloadDir = downloadDir
         self.speedLimitDown = speedLimitDown
         self.speedLimitDownEnabled = speedLimitDownEnabled
@@ -719,8 +714,6 @@ struct SessionInfo: Codable, Sendable {
 
     enum CodingKeys: String, CodingKey {
         case version
-        case rpcVersion = "rpc-version"
-        case rpcSemver = "rpc-version-semver"
         case downloadDir = "download-dir"
         case speedLimitDown = "speed-limit-down"
         case speedLimitDownEnabled = "speed-limit-down-enabled"
@@ -740,8 +733,6 @@ struct SessionInfo: Codable, Sendable {
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         version = try c.decode(String.self, forKey: .version)
-        rpcVersion = try c.decodeIfPresent(Int.self, forKey: .rpcVersion)
-        rpcSemver = try? c.decode(String.self, forKey: .rpcSemver)
         downloadDir = try c.decodeIfPresent(String.self, forKey: .downloadDir)
         speedLimitDown = try c.decodeIfPresent(Int.self, forKey: .speedLimitDown)
         speedLimitDownEnabled = try c.decodeIfPresent(Bool.self, forKey: .speedLimitDownEnabled)
@@ -756,8 +747,6 @@ struct SessionInfo: Codable, Sendable {
     func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
         try c.encode(version, forKey: .version)
-        try c.encodeIfPresent(rpcVersion, forKey: .rpcVersion)
-        try c.encodeIfPresent(rpcSemver, forKey: .rpcSemver)
         try c.encodeIfPresent(downloadDir, forKey: .downloadDir)
         try c.encodeIfPresent(speedLimitDown, forKey: .speedLimitDown)
         try c.encodeIfPresent(speedLimitDownEnabled, forKey: .speedLimitDownEnabled)
