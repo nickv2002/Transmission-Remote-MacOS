@@ -1,4 +1,4 @@
-.PHONY: help release release-quiet build notarize install test generate dev run clean fixture-up fixture-down fixture-test
+.PHONY: help release release-quiet build notarize install test generate dev run clean fixture-up fixture-down fixture-test rpc-matrix
 
 VERSION ?= $(shell scripts/next_version.sh)
 
@@ -19,6 +19,7 @@ help:
 	@echo "    fixture-up    Bring up the disposable Docker Transmission fixture (port 19091)"
 	@echo "    fixture-down  Tear down the fixture and wipe its scratch data"
 	@echo "    fixture-test  Up, run FixtureTransmissionTests, then down (always, even on failure)"
+	@echo "    rpc-matrix    Ad hoc: RPC dialect tests against pinned Transmission images (Docker)"
 	@echo ""
 	@echo "  Release pipeline"
 	@echo "    release-quiet  Same as release, logs to build/release.log, prints progress only (for agents)"
@@ -89,6 +90,10 @@ fixture-up:
 # Tear down the fixture and wipe its scratch data
 fixture-down:
 	scripts/fixture/down.sh
+
+# Ad hoc: both RPC dialects against pinned Transmission images (needs Docker)
+rpc-matrix:
+	scripts/fixture/run-tests.sh 3.00=docker 4.0.6=docker 4.1.0=docker 4.1.2=docker 4.1.3=docker
 
 # Up, run FixtureTransmissionTests, then down — unconditionally, even on failure
 fixture-test:
