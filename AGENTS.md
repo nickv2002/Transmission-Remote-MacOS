@@ -157,7 +157,7 @@ xcodebuild -project TransmissionRemote.xcodeproj -scheme TransmissionRemote -con
 - **Live tests** (`LiveConnectionTests`, `TEST_RUNNER_RUN_LIVE_TRANSMISSION_TESTS=1`) hit the real daemon, reading credentials from the legacy JSONC at runtime. Cleartext-HTTP cases `XCTSkip` in the `xctest` runner (its ATS ignores the bundle's `Info.plist`); verify those via the app + `curl`.
 - **Real-Keychain round trip** is opt-in: `TEST_RUNNER_RUN_KEYCHAIN_TESTS=1`.
 - **`ScriptingDictionaryTests`** cross-checks `Resources/TransmissionRemote.sdef` against `Sources/Scripting.swift` by source text (every `cocoa class` ⇄ `@objc(...)`).
-- **`scripts/test-applescript.sh`** (opt-in; needs a built Debug app + Docker) drives the real AppleScript dictionary against the fixture, launching the app with `-PreferencesPath scripts/fixture/preferences.json` (isolated, credential-free). `TestIsolation` (`AppConfig.swift`) also suppresses real-`UserDefaults` reads/writes, the first-run update prompt, the last-good-host cache and launch-time `NSApp.activate`. It does not cover the pending-add queue, Add-options sheet or clipboard pickup (those need `didBecomeActiveNotification`/UI flows); verify them manually.
+- **`scripts/test-applescript.sh`** (opt-in; needs a built Debug app + Docker) drives the real AppleScript dictionary against the fixture, launching the app with `-PreferencesPath` set to a temporary copy of `scripts/fixture/preferences.json` (isolated, credential-free). `TestIsolation` (`AppConfig.swift`) also suppresses real-`UserDefaults` reads/writes, the first-run update prompt, the last-good-host cache and launch-time `NSApp.activate`. It does not cover the pending-add queue, Add-options sheet or clipboard pickup (those need `didBecomeActiveNotification`/UI flows); verify them manually.
 
 ## Gotchas (don't regress)
 
@@ -167,6 +167,8 @@ xcodebuild -project TransmissionRemote.xcodeproj -scheme TransmissionRemote -con
 4. **Outward actions on a live server are real.** Start/stop/rename/move hit the owner's production daemon (1000+ torrents). Use a disposable torrent, restore state, get the owner's OK before mutating, and never use broad `pkill -f "Transmission Remote"` (it also matches the legacy "Transmission Remote GUI"); use `pkill -f "Debug/Transmission Remote.app"`.
 
 ## Verifying changes in the running app
+
+**Keep everything the app under test touches out of `~/Documents`**, including a checkout there: otherwise macOS raises a folder-access prompt on the owner's screen that stalls the run. Copy what the app opens (`-PreferencesPath`, `.torrent` files) to `mktemp -d /tmp/…`, and launch builds from DerivedData or `/tmp`, not `build/`.
 
 **Rendering:** plain `screencapture` is often blank because the window is on another Space. Capture by ID: `screencapture -x -o -l <windowID>` (ID from `CGWindowListCopyWindowInfo`, owner PID = the Debug app, layer 0). To render a setting without touching the owner's preferences, launch the Debug binary with `-PreferencesPath` pointing at a scratch copy of `scripts/fixture/preferences.json` with that key changed.
 
