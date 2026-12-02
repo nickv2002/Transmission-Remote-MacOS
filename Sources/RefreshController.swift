@@ -433,8 +433,12 @@ final class RefreshController {
             // Best-effort: a daemon that can't answer this must not fail the poll.
             async let sessionTask: SessionInfo? = try? await client.fetchSession()
             let torrents = try await torrentsTask
-            freeSpace = await freeTask
-            if let fresh = await sessionTask {
+            let free = await freeTask
+            let fresh = await sessionTask
+            // A reply that outlived a reconnect belongs to the old server.
+            guard client === self.client else { return true }
+            freeSpace = free
+            if let fresh {
                 session = fresh
                 onSessionChanged?()
             }
@@ -448,6 +452,7 @@ final class RefreshController {
             onTorrents?(torrents)
             return true
         } catch {
+            guard client === self.client else { return true }
             state = hasConnectedOnce
                 ? .failed((error as? LocalizedError)?.errorDescription ?? error.localizedDescription)
                 : .connecting

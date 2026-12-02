@@ -328,7 +328,9 @@ final class MainWindowController: NSWindowController {
 
     /// Apply a freshly reloaded config without rebuilding the window.
     func applyConfig(_ config: AppConfig) {
+        let previousServer = refresh.activeServerConfig
         refresh.updateConfig(config)
+        if refresh.activeServerConfig.requiresReconnect(from: previousServer) { dropServerContents() }
         removeTorrentFileMethod = config.removeTorrentFileMethod
         showAddOptions = config.showAddOptions
         if filesFoldersFirst != config.filesFoldersFirst {
@@ -358,14 +360,25 @@ final class MainWindowController: NSWindowController {
     func selectServer(_ name: String) {
         guard name != refresh.currentServerName else { return }
         refresh.selectServer(named: name)
-        torrents = []
-        sidebar.update(with: torrents)   // drop the old server's counts too
-        rebuildDisplayed()
-        tableView.reloadData()
-        updateDetail()
+        dropServerContents()
         updateStatusBar(state: refresh.state)
         updateServerPopup()
         updateSpeedLimitsItem()
+    }
+
+    /// Forget the old connection's torrents, so nothing can act on their ids against the new one.
+    private func dropServerContents() {
+        torrents = []
+        sidebar.update(with: torrents)   // drop the old server's counts too
+        rebuildDisplayed()
+        tableView.deselectAll(nil)
+        tableView.reloadData()
+        updateDetail()
+        loadFilesIfNeeded()
+        loadTrackersIfNeeded()
+        loadPeersIfNeeded()
+        loadPropertiesIfNeeded()
+        loadPiecesIfNeeded()
     }
 
     // MARK: - Layout
