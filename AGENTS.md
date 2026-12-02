@@ -167,7 +167,7 @@ xcodebuild -project TransmissionRemote.xcodeproj -scheme TransmissionRemote -con
 2. **`ENABLE_DEBUG_DYLIB: NO`** in `project.yml`, or Xcode 16's debug-dylib split fails to link (`_main` undefined).
 3. **Don't lay the main UI out with `NSStackView`**: it collapsed the split view (and the table) to zero height. Use explicit constraints (split pinned above a fixed-height status bar). Same for the Settings sidebar/detail split.
 4. **Outward actions on a live server are real.** Start/stop/rename/move hit the owner's production daemon (1000+ torrents). Use a disposable torrent, restore state, get the owner's OK before mutating, and never use broad `pkill -f "Transmission Remote"` (it also matches the legacy "Transmission Remote GUI"); use `pkill -f "Debug/Transmission Remote.app"`.
-5. **New strings need translations.** Every user-facing string goes through `String(localized:)` and needs Russian and Ukrainian entries in `Resources/Localizable.xcstrings`; `LocalizationCatalogTests` checks completeness, plural forms and format arguments. AppleScript values stay English (`scriptingName`).
+5. **New strings need translations.** Every user-facing string goes through `String(localized:)` and needs German, Spanish, French, Japanese, Russian and Ukrainian entries in `Resources/Localizable.xcstrings`; `LocalizationCatalogTests` checks completeness, plural forms and format arguments. AppleScript values stay English (`scriptingName`).
 
 ## Verifying changes in the running app
 

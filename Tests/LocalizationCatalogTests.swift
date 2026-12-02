@@ -35,13 +35,28 @@ struct LocalizationCatalogTests {
         return result
     }
 
-    @Test(arguments: ["ru", "uk"])
+    /// Shipped languages and the plural categories each needs.
+    private static let pluralForms: [String: Set<String>] = [
+        "de": ["one", "other"],
+        "es": ["one", "many", "other"],
+        "fr": ["one", "many", "other"],
+        "ja": ["other"],
+        "ru": ["one", "few", "many", "other"],
+        "uk": ["one", "few", "many", "other"],
+    ]
+
+    @Test func everyCatalogLanguageIsChecked() throws {
+        let languages = try Self.catalog().strings.values.reduce(into: Set<String>()) { $0.formUnion($1.localizations.keys) }
+        #expect(languages.subtracting(["en"]) == Set(Self.pluralForms.keys))
+    }
+
+    @Test(arguments: pluralForms.keys.sorted())
     func everyStringIsTranslatedWithMatchingArguments(language: String) throws {
         for (key, entry) in try Self.catalog().strings {
             let localization = entry.localizations[language]
             let plural = localization?.variations?.plural
             if let plural {
-                #expect(Set(plural.keys) == ["one", "few", "many", "other"], "\(language) plural forms: \(key)")
+                #expect(Set(plural.keys) == Self.pluralForms[language], "\(language) plural forms: \(key)")
             }
             let units = plural.map { $0.values.map(\.stringUnit) } ?? [localization?.stringUnit].compactMap { $0 }
             #expect(!units.isEmpty, "\(language) is missing: \(key)")
