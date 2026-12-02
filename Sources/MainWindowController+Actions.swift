@@ -245,7 +245,7 @@ extension MainWindowController: NSToolbarDelegate, NSToolbarItemValidation, NSMe
 
     func rowContextMenu() -> NSMenu {
         let menu = NSMenu()
-        menu.delegate = self   // pins the remove items' targets as the menu opens
+        menu.delegate = self   // pins the clicked rows as the menu opens
         menu.addItem(withTitle: String(localized: "Start"), action: #selector(startSelected(_:)), keyEquivalent: "s")
             .keyEquivalentModifierMask = [.command]
         menu.addItem(withTitle: String(localized: "Stop"), action: #selector(stopSelected(_:)), keyEquivalent: ".")
@@ -337,10 +337,10 @@ extension MainWindowController: NSToolbarDelegate, NSToolbarItemValidation, NSMe
             menuItem.state = (menuItem.tag == searchMode.rawValue) ? .on : .off
             return true
         }
-        return validate(action: menuItem.action)
+        return validate(action: menuItem.action, sender: menuItem)
     }
 
-    private func validate(action: Selector?) -> Bool {
+    private func validate(action: Selector?, sender: Any? = nil) -> Bool {
         if action == #selector(serverMenuChanged(_:)) { return true }
         // Always available: an offline server opens on Settings' "Can't reach" state.
         if action == #selector(openServerSettings(_:)) { return true }
@@ -359,7 +359,7 @@ extension MainWindowController: NSToolbarDelegate, NSToolbarItemValidation, NSMe
         if action == #selector(renameFile(_:)) {
             return targetedSingleNode() != nil
         }
-        let selection = selectionForAction()
+        let selection = selectionForAction(sender)
         guard !selection.isEmpty else { return false }
         switch action {
         case #selector(revealInFinderSelected(_:)), #selector(openSelected(_:)):
@@ -387,9 +387,30 @@ extension MainWindowController: NSToolbarDelegate, NSToolbarItemValidation, NSMe
         }
     }
 
+    /// What was targeted when the row menu opened, kept on each of its items: polls can
+    /// reorder rows under an open menu, so `clickedRow` may name another torrent by then.
+    private struct PinnedRows {
+        let hashes: Set<String>
+    }
+
+    func pinRows(in menu: NSMenu) {
+        pin(PinnedRows(hashes: Set(selectionForAction().map(\.hashString))), to: menu)
+    }
+
+    private func pin(_ rows: PinnedRows, to menu: NSMenu) {
+        for item in menu.items {
+            item.representedObject = rows
+            if let submenu = item.submenu { pin(rows, to: submenu) }
+        }
+    }
+
     /// The torrents an action targets — the right-clicked row if it isn't part of
-    /// the current selection, otherwise the full selection.
-    func selectionForAction() -> [Torrent] {
+    /// the current selection, otherwise the full selection. A row-menu `sender` names
+    /// what was targeted when its menu opened.
+    func selectionForAction(_ sender: Any? = nil) -> [Torrent] {
+        if let rows = (sender as? NSMenuItem)?.representedObject as? PinnedRows {
+            return displayed.filter { rows.hashes.contains($0.hashString) }
+        }
         let clicked = clickedTorrent()
         let selected = selectedTorrents
         if let clicked, !selected.contains(where: { $0.id == clicked.id }) {
@@ -402,26 +423,26 @@ extension MainWindowController: NSToolbarDelegate, NSToolbarItemValidation, NSMe
 
     /// Runs a simple "batch of selected torrent ids" RPC action, skipping it
     /// entirely when there's nothing selected.
-    private func performOnSelection(_ operation: @escaping (TransmissionClient, [Int]) async throws -> Void) {
-        let ids = selectionForAction().map(\.id)
+    private func performOnSelection(_ sender: Any?, _ operation: @escaping (TransmissionClient, [Int]) async throws -> Void) {
+        let ids = selectionForAction(sender).map(\.id)
         guard !ids.isEmpty else { return }
         runRPC { try await operation($0, ids) }
     }
 
     @objc func startSelected(_ sender: Any?) {
-        performOnSelection { try await $0.start(ids: $1) }
+        performOnSelection(sender) { try await $0.start(ids: $1) }
     }
 
     @objc func stopSelected(_ sender: Any?) {
-        performOnSelection { try await $0.stop(ids: $1) }
+        performOnSelection(sender) { try await $0.stop(ids: $1) }
     }
 
     @objc func forceStartSelected(_ sender: Any?) {
-        performOnSelection { try await $0.startNow(ids: $1) }
+        performOnSelection(sender) { try await $0.startNow(ids: $1) }
     }
 
     @objc func renameSelected(_ sender: Any?) {
-        guard let t = selectionForAction().first else { return }
+        guard let t = selectionForAction(sender).first else { return }
         let server = refresh.activeServerConfig
         promptText(title: String(localized: "Rename Torrent"),
                    message: String(localized: "New name for “\(t.name)”:"),
@@ -433,7 +454,7 @@ extension MainWindowController: NSToolbarDelegate, NSToolbarItemValidation, NSMe
     }
 
     @objc func moveSelected(_ sender: Any?) {
-        let targets = selectionForAction()
+        let targets = selectionForAction(sender)
         guard !targets.isEmpty else { return }
         let server = refresh.activeServerConfig
         let message = targets.count == 1
@@ -454,15 +475,15 @@ extension MainWindowController: NSToolbarDelegate, NSToolbarItemValidation, NSMe
     }
 
     @objc func verifySelected(_ sender: Any?) {
-        performOnSelection { try await $0.verify(ids: $1) }
+        performOnSelection(sender) { try await $0.verify(ids: $1) }
     }
 
     @objc func reannounceSelected(_ sender: Any?) {
-        performOnSelection { try await $0.reannounce(ids: $1) }
+        performOnSelection(sender) { try await $0.reannounce(ids: $1) }
     }
 
     @objc func queueMoveSelected(_ sender: NSMenuItem) {
-        let ids = selectionForAction().map(\.id)
+        let ids = selectionForAction(sender).map(\.id)
         guard !ids.isEmpty else { return }
         let move: TransmissionClient.QueueMove
         switch sender.tag {
@@ -475,7 +496,7 @@ extension MainWindowController: NSToolbarDelegate, NSToolbarItemValidation, NSMe
     }
 
     @objc func setPrioritySelected(_ sender: NSMenuItem) {
-        let ids = selectionForAction().map(\.id)
+        let ids = selectionForAction(sender).map(\.id)
         guard !ids.isEmpty, let priority = BandwidthPriority(rawValue: sender.tag) else { return }
         runRPC { try await $0.setBandwidthPriority(ids: ids, priority: priority) }
     }
@@ -488,21 +509,11 @@ extension MainWindowController: NSToolbarDelegate, NSToolbarItemValidation, NSMe
         let firstName: String
     }
 
-    private func removalTarget(for torrents: [Torrent]) -> RemovalTarget? {
+    private func removalTarget(from sender: Any?) -> RemovalTarget? {
+        let torrents = selectionForAction(sender)
         guard let first = torrents.first else { return nil }
         return RemovalTarget(server: refresh.activeServerConfig,
                              hashes: torrents.map(\.hashString), firstName: first.name)
-    }
-
-    /// Called as the row menu opens; only the removal actions read the pinned target.
-    func pinRemovalTarget(in menu: NSMenu) {
-        let target = removalTarget(for: selectionForAction())
-        for item in menu.items { item.representedObject = target }
-    }
-
-    /// A row-menu item carries what was clicked when the menu opened, since polls can reorder rows under it.
-    private func removalTarget(from sender: Any?) -> RemovalTarget? {
-        (sender as? NSMenuItem)?.representedObject as? RemovalTarget ?? removalTarget(for: selectionForAction())
     }
 
     private func remove(_ target: RemovalTarget, deleteLocalData: Bool) {
@@ -571,21 +582,21 @@ extension MainWindowController: NSToolbarDelegate, NSToolbarItemValidation, NSMe
     /// Standard ⌘C. Shares the `copy:` selector with `NSText.copy(_:)`, so when the
     /// torrent table is first responder this copies the selected names; when a text
     /// field is first responder the field's own `copy:` wins via the responder chain.
-    @objc func copy(_ sender: Any?) { copySelectedNames() }
+    @objc func copy(_ sender: Any?) { copySelectedNames(sender) }
 
     /// Labeled "Copy Name" menu item. A dedicated selector (not `copy:`) so it never
     /// duplicates the standard Copy's ⌘C and is auto-disabled in text-field contexts.
-    @objc func copyNameSelected(_ sender: Any?) { copySelectedNames() }
+    @objc func copyNameSelected(_ sender: Any?) { copySelectedNames(sender) }
 
     @objc func copyRemotePathSelected(_ sender: Any?) {
-        let paths = selectionForAction().map { remotePath(for: $0) }
+        let paths = selectionForAction(sender).map { remotePath(for: $0) }
         guard !paths.isEmpty else { return }
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(paths.joined(separator: "\n"), forType: .string)
     }
 
     @objc func copyMagnetLinkSelected(_ sender: Any?) {
-        let links = selectionForAction().map(\.magnetLink)
+        let links = selectionForAction(sender).map(\.magnetLink)
         guard !links.isEmpty else { return }
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(links.joined(separator: "\n"), forType: .string)
@@ -593,20 +604,20 @@ extension MainWindowController: NSToolbarDelegate, NSToolbarItemValidation, NSMe
     }
 
     /// Copy the selected torrents' names, one per line in display order.
-    private func copySelectedNames() {
-        let names = selectionForAction().map(\.name)
+    private func copySelectedNames(_ sender: Any?) {
+        let names = selectionForAction(sender).map(\.name)
         guard !names.isEmpty else { return }
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(names.joined(separator: "\n"), forType: .string)
     }
 
     @objc func revealInFinderSelected(_ sender: Any?) {
-        guard let t = selectionForAction().first else { return }
+        guard let t = selectionForAction(sender).first else { return }
         revealOrOpen(remotePath: remotePath(for: t), open: false)
     }
 
     @objc func openSelected(_ sender: Any?) {
-        guard let t = selectionForAction().first else { return }
+        guard let t = selectionForAction(sender).first else { return }
         revealOrOpen(remotePath: remotePath(for: t), open: true)
     }
 
@@ -653,7 +664,7 @@ extension MainWindowController: NSToolbarDelegate, NSToolbarItemValidation, NSMe
     }
 
     @objc func assignBandwidthGroupSelected(_ sender: Any?) {
-        let hashes = selectionForAction().map(\.hashString)
+        let hashes = selectionForAction(sender).map(\.hashString)
         guard !hashes.isEmpty, let client = refresh.activeClient, let window, window.attachedSheet == nil else { return }
         let serverName = refresh.activeServerConfig.name
         Task { @MainActor [self] in

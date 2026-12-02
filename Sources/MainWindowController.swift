@@ -130,7 +130,7 @@ final class MainWindowController: NSWindowController {
     /// What the table actually renders: `torrents` after applying `filterText`.
     /// Keeping this derived list lets the search filter the view without touching
     /// the model, the refresh loop, or the sort.
-    private var displayed: [Torrent] = []
+    private(set) var displayed: [Torrent] = []
 
     /// Current search text; empty means "show everything".
     private var filterText = ""
@@ -650,7 +650,7 @@ final class MainWindowController: NSWindowController {
     /// Refresh the header menu checkmarks to reflect current column visibility.
     func menuNeedsUpdate(_ menu: NSMenu) {
         updatePriorityMarks(in: menu)
-        if menu === tableView.menu { pinRemovalTarget(in: menu) }
+        if menu === tableView.menu { pinRows(in: menu) }
         for item in menu.items {
             guard let key = item.representedObject as? String,
                   let col = tableView.tableColumns.first(where: { $0.identifier.rawValue == key }) else { continue }
