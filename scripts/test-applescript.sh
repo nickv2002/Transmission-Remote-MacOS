@@ -16,7 +16,6 @@ FIXTURE_DIR="$DIR/fixture"
 REPO_ROOT="$(cd "$DIR/.." && pwd)"
 BUNDLE_ID="com.nickvance.transmission-remote-mac"
 APP_PATH="${TRANSGUI_DEBUG_APP:-}"
-PREFS_PATH="$FIXTURE_DIR/preferences.json"
 
 if [ -z "$APP_PATH" ]; then
     APP_PATH="$(find "$HOME/Library/Developer/Xcode/DerivedData" -maxdepth 6 \
@@ -29,15 +28,31 @@ if [ -z "$APP_PATH" ] || [ ! -d "$APP_PATH" ]; then
     exit 1
 fi
 
+case "$(cd "$APP_PATH" && pwd -P)/" in
+    "$HOME/Documents/"* | "$REPO_ROOT/"*)
+        echo "Launch a build from outside the checkout and ~/Documents, not $APP_PATH" >&2
+        exit 1 ;;
+esac
+
+# Everything the app itself opens is copied out of the checkout: a checkout under
+# ~/Documents makes macOS prompt for folder access, which stalls the run. The
+# copy of the preferences also keeps the app from rewriting the tracked file.
+WORK="$(mktemp -d /tmp/transgui-applescript.XXXXXX)"
+PREFS_PATH="$WORK/preferences.json"
+SEED_TORRENT="$WORK/fixture-delete-me.torrent"
+cp "$FIXTURE_DIR/preferences.json" "$PREFS_PATH"
+
 cleanup() {
     # Match only the Debug build under test, never the legacy "Transmission
     # Remote GUI" app or an installed /Applications copy.
     pkill -f "$APP_PATH/Contents/MacOS/Transmission Remote" 2>/dev/null
     bash "$FIXTURE_DIR/down.sh"
+    rm -rf "$WORK"
 }
 trap cleanup EXIT
 
 bash "$FIXTURE_DIR/up.sh" || exit 1
+cp "$FIXTURE_DIR/.data/config/fixture-delete-me.torrent" "$SEED_TORRENT" || exit 1
 
 echo "Launching isolated Debug build: $APP_PATH"
 # -g: launch without activating it, so it doesn't steal focus from whatever
@@ -99,7 +114,7 @@ assert_no_error() {
 # specifier"); every read-back below re-queries `torrents whose id is ...`
 # instead, which supports filtering because `torrents` is a declared element.
 added_name="$(run_osa -e "tell application id \"$BUNDLE_ID\"" \
-    -e "  add \"$FIXTURE_DIR/.data/config/fixture-delete-me.torrent\" paused true" \
+    -e "  add \"$SEED_TORRENT\" paused true" \
     -e "end tell")"
 assert_eq "add fixture torrent" "fixture-delete-me.bin" "$added_name"
 
