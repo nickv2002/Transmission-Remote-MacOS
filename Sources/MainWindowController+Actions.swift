@@ -422,17 +422,20 @@ extension MainWindowController: NSToolbarDelegate, NSToolbarItemValidation, NSMe
 
     @objc func renameSelected(_ sender: Any?) {
         guard let t = selectionForAction().first else { return }
+        let server = refresh.activeServerConfig
         promptText(title: String(localized: "Rename Torrent"),
                    message: String(localized: "New name for “\(t.name)”:"),
                    defaultValue: t.name) { [weak self] newName in
             guard let newName, newName != t.name, !newName.isEmpty else { return }
-            self?.runRPC { try await $0.rename(id: t.id, path: t.name, name: newName) }
+            guard let self, isStillActive(server, otherwise: renameOrMoveDropped) else { return }
+            runRPC { try await $0.rename(hash: t.hashString, path: t.name, name: newName) }
         }
     }
 
     @objc func moveSelected(_ sender: Any?) {
         let targets = selectionForAction()
         guard !targets.isEmpty else { return }
+        let server = refresh.activeServerConfig
         let message = targets.count == 1
             ? String(localized: "New location on the server for “\(targets[0].name)”:")
             : String(localized: "New location on the server for \(targets.count) torrents:")
@@ -443,9 +446,10 @@ extension MainWindowController: NSToolbarDelegate, NSToolbarItemValidation, NSMe
         ) { [weak self] location, moveData in
             guard let self else { return }
             guard let location, !location.isEmpty else { return }
+            guard isStillActive(server, otherwise: renameOrMoveDropped) else { return }
             recordMoveDir(location)
-            let ids = targets.map(\.id)
-            runRPC { try await $0.setLocation(ids: ids, location: location, move: moveData) }
+            let hashes = targets.map(\.hashString)
+            runRPC { try await $0.setLocation(hashes: hashes, location: location, move: moveData) }
         }
     }
 
@@ -502,11 +506,7 @@ extension MainWindowController: NSToolbarDelegate, NSToolbarItemValidation, NSMe
     }
 
     private func remove(_ target: RemovalTarget, deleteLocalData: Bool) {
-        // Not the client instance: that is also rebuilt after a failed poll.
-        guard !refresh.activeServerConfig.requiresReconnect(from: target.server) else {
-            showToast(String(localized: "The server changed, so nothing was removed."))
-            return
-        }
+        guard isStillActive(target.server, otherwise: String(localized: "The server changed, so nothing was removed.")) else { return }
         runRPC { try await $0.remove(hashes: target.hashes, deleteLocalData: deleteLocalData) }
     }
 
@@ -699,6 +699,16 @@ extension MainWindowController: NSToolbarDelegate, NSToolbarItemValidation, NSMe
                 }
             } catch { showError(error) }
         }
+    }
+
+    var renameOrMoveDropped: String { String(localized: "The server changed, so nothing was renamed or moved.") }
+
+    /// A sheet can outlive a server switch, so check before acting on what it was opened for.
+    /// Compares configs, not clients: the client is also rebuilt after a failed poll.
+    func isStillActive(_ server: ServerConfig, otherwise notice: String) -> Bool {
+        guard refresh.activeServerConfig.requiresReconnect(from: server) else { return true }
+        showToast(notice)
+        return false
     }
 
     /// Runs an RPC call against the live client, then refreshes. Errors surface

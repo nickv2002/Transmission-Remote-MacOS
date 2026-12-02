@@ -319,6 +319,14 @@ actor TransmissionClient: ServerOptionsService, TorrentPropertiesService {
     }
 
     func rename(id: Int, path: String, name: String) async throws {
+        try await sendRename(id, path: path, name: name)
+    }
+
+    func rename(hash: String, path: String, name: String) async throws {
+        try await sendRename(hash, path: path, name: name)
+    }
+
+    private func sendRename(_ id: any Sendable, path: String, name: String) async throws {
         try await sendIgnoringResult(
             method: "torrent-rename-path",
             arguments: ["ids": [id], "path": path, "name": name]
@@ -326,6 +334,16 @@ actor TransmissionClient: ServerOptionsService, TorrentPropertiesService {
     }
 
     func setLocation(ids: [Int], location: String, move: Bool) async throws {
+        try await sendSetLocation(ids, location: location, move: move)
+    }
+
+    func setLocation(hashes: [String], location: String, move: Bool) async throws {
+        try await sendSetLocation(hashes, location: location, move: move)
+    }
+
+    private func sendSetLocation(_ ids: [any Sendable], location: String, move: Bool) async throws {
+        // As in `sendRemove`: never send an empty list.
+        guard !ids.isEmpty else { return }
         try await sendIgnoringResult(
             method: "torrent-set-location",
             arguments: ["ids": ids, "location": location, "move": move]

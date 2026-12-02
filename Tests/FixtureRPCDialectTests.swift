@@ -86,9 +86,9 @@ final class FixtureRPCDialectTests: XCTestCase {
         try await client.stop(ids: [id])
         try await client.queueMove(ids: [id], to: .top)
         try await client.setBandwidthPriority(ids: [id], priority: .high)
-        try await client.setLocation(ids: [id], location: serverDownloads, move: false)
+        try await client.setLocation(hashes: [hash], location: serverDownloads, move: false)
         let renamed = "renamed-\(name)"
-        try await client.rename(id: id, path: name, name: renamed)
+        try await client.rename(hash: hash, path: name, name: renamed)
         let renamedFiles = try await client.fetchFiles(id: id)
         XCTAssertEqual(renamedFiles.map(\.name), [renamed])
         _ = try await client.fetchPeers(id: id)

@@ -29187,6 +29187,58 @@
         }
       }
     },
+    "The server changed, so nothing was renamed or moved.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Server wurde gewechselt, daher wurde nichts umbenannt oder verschoben."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El servidor ha cambiado, así que no se ha renombrado ni movido nada."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le serveur a changé : rien n’a été renommé ni déplacé."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "サーバーが切り替わったため、名前の変更も移動も行われませんでした。"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O servidor mudou, então nada foi renomeado nem movido."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сервер сменился, поэтому ничего не переименовано и не перемещено."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сервер змінився, тому нічого не перейменовано й не переміщено."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "服务器已切换，因此未重命名或移动任何内容。"
+          }
+        }
+      }
+    },
     "The server did not keep: %@.": {
       "localizations": {
         "de": {

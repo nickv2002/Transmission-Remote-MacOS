@@ -165,14 +165,16 @@ extension MainWindowController {
     /// rebuilds structurally (the in-place merge rightly refuses).
     @objc func renameFile(_ sender: Any?) {
         guard let torrent = selectedTorrents.first, let node = targetedSingleNode() else { return }
-        let torrentId = torrent.id
+        let hash = torrent.hashString
+        let server = refresh.activeServerConfig
         let oldPath = node.path
         let oldName = node.displayName
         promptText(title: node.isFolder ? String(localized: "Rename Folder") : String(localized: "Rename File"),
                    message: String(localized: "New name for \u{201C}\(oldName)\u{201D}:"),
                    defaultValue: oldName) { [weak self] newName in
             guard let newName, newName != oldName, !newName.isEmpty else { return }
-            self?.runFilesRPC { try await $0.rename(id: torrentId, path: oldPath, name: newName) }
+            guard let self, isStillActive(server, otherwise: renameOrMoveDropped) else { return }
+            runFilesRPC { try await $0.rename(hash: hash, path: oldPath, name: newName) }
         }
     }
 
