@@ -48,6 +48,14 @@ struct StaleTargetTests {
         #expect(c.displayed.count == 2)
 
         config.servers[0].port += 1
+        let pinned = try #require(c.tableView.menu)
+        c.menuNeedsUpdate(pinned)
+        c.applyConfig(config)
+        c.refresh.stop()
+        // The same hashes on the new server aren't what the menu was opened on.
+        c.refresh.onTorrents?([a, b])
+        #expect(c.selectionForAction(pinned.items.first).isEmpty)
+        config.servers[0].port += 1
         c.applyConfig(config)
         c.refresh.stop()
         #expect(c.displayed.isEmpty)

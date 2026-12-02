@@ -236,7 +236,7 @@ extension MainWindowController: NSToolbarDelegate, NSToolbarItemValidation, NSMe
     func updatePriorityMarks(in menu: NSMenu) {
         let present: Set<Int>
         switch menu.title {
-        case Self.torrentPriorityMenuTitle: present = Set(selectionForAction().map(\.bandwidthPriorityRaw))
+        case Self.torrentPriorityMenuTitle: present = Set(selectionForAction(menu.items.first).map(\.bandwidthPriorityRaw))
         case Self.filePriorityMenuTitle: present = Set(targetedFilePriorities().map(\.rawValue))
         default: return
         }
@@ -390,11 +390,13 @@ extension MainWindowController: NSToolbarDelegate, NSToolbarItemValidation, NSMe
     /// What was targeted when the row menu opened, kept on each of its items: polls can
     /// reorder rows under an open menu, so `clickedRow` may name another torrent by then.
     private struct PinnedRows {
+        let server: ServerConfig
         let hashes: Set<String>
     }
 
     func pinRows(in menu: NSMenu) {
-        pin(PinnedRows(hashes: Set(selectionForAction().map(\.hashString))), to: menu)
+        pin(PinnedRows(server: refresh.activeServerConfig,
+                       hashes: Set(selectionForAction().map(\.hashString))), to: menu)
     }
 
     private func pin(_ rows: PinnedRows, to menu: NSMenu) {
@@ -409,6 +411,7 @@ extension MainWindowController: NSToolbarDelegate, NSToolbarItemValidation, NSMe
     /// what was targeted when its menu opened.
     func selectionForAction(_ sender: Any? = nil) -> [Torrent] {
         if let rows = (sender as? NSMenuItem)?.representedObject as? PinnedRows {
+            guard !refresh.activeServerConfig.requiresReconnect(from: rows.server) else { return [] }
             return displayed.filter { rows.hashes.contains($0.hashString) }
         }
         let clicked = clickedTorrent()

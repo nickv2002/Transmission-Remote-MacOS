@@ -169,7 +169,9 @@ final class RefreshController {
     /// rename, or a preset/path-mapping edit just updates `config` in place. The
     /// connection itself is untouched; speed UI is refreshed so new presets show.
     /// If the previously selected server no longer exists, fall back to the resolved default.
-    func updateConfig(_ config: AppConfig) {
+    /// Returns whether the active connection was torn down and restarted.
+    @discardableResult
+    func updateConfig(_ config: AppConfig) -> Bool {
         let previousActiveServer = activeServer
         self.config = config
         if config.server(id: selectedServerID) == nil {
@@ -178,9 +180,12 @@ final class RefreshController {
         }
         if activeServer.requiresReconnect(from: previousActiveServer) {
             restart()
-        } else if activeServer != previousActiveServer {
+            return true
+        }
+        if activeServer != previousActiveServer {
             onSessionChanged?()
         }
+        return false
     }
 
     func start() {
@@ -219,7 +224,7 @@ final class RefreshController {
         guard let client else { return String(localized: "Not connected.") }
         do {
             try await action(client)
-            if let fresh = try? await client.fetchSession() {
+            if let fresh = try? await client.fetchSession(), client === self.client {
                 session = fresh
                 onSessionChanged?()
             }
@@ -267,6 +272,8 @@ final class RefreshController {
         resolvedServer = nil
         hasFetchedTorrentsOnce = false
         session = nil
+        defaultDownloadDir = nil
+        freeSpace = nil
         rateHistory.removeAll()
         onSessionChanged?()
         state = .connecting
@@ -335,6 +342,8 @@ final class RefreshController {
             await Self.probe(candidate, probeTimeout: probeTimeout, operationalTimeout: operationalTimeout,
                              accessFailures: accessFailures)
         }
+        // A reconnect cancels this loop; its winner belongs to the old server.
+        if Task.isCancelled { return }
         if let raced {
             adopt(raced)
             perfLog("resolved in \(ms(since: started)) via \(endpoint(raced.server)) (raced \(candidates.count))")
@@ -404,7 +413,7 @@ final class RefreshController {
         guard let client, let dir = freeSpaceDir else { return }
         Task { [weak self] in
             let free = try? await client.freeSpace(path: dir)
-            guard let self, self.freeSpaceDir == dir else { return }
+            guard let self, client === self.client, self.freeSpaceDir == dir else { return }
             self.freeSpace = free
             self.onFreeSpaceChanged?()
         }
