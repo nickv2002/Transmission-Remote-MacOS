@@ -185,6 +185,8 @@ extension MainWindowController {
     /// away if there's no window to show it on — so the queue can advance.
     private func presentAddOptions(files: [URL], link: String?, onFinish: (() -> Void)? = nil) {
         guard let window else { onFinish?(); return }
+        // The suggested folder and free space come from this server, so add only to it.
+        let server = refresh.activeServerConfig
 
         let alert = NSAlert()
         if link != nil {
@@ -292,18 +294,20 @@ extension MainWindowController {
         alert.beginSheetModal(for: window) { [weak self] response in
             defer { onFinish?(); withExtendedLifetime(freeSpaceUpdater) {} }
             destField.validateEditing()
-            guard response == .alertFirstButtonReturn else { return }
+            guard response == .alertFirstButtonReturn, let self,
+                  isStillActive(server, otherwise: String(localized: "The server changed, so nothing was added."))
+            else { return }
             let dest = destField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
             let paused = startCheck.state != .on
             if linkField != nil {
                 let text = (linkField?.stringValue ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
                 guard !text.isEmpty else { return }
-                self?.performAdd(metainfo: nil, filename: text, downloadDir: dest, paused: paused)
+                performAdd(metainfo: nil, filename: text, downloadDir: dest, paused: paused)
             } else {
                 // Snapshot the removal choice at confirm time so changing the
                 // popup mid-add can't retarget an in-flight deletion.
                 let method = removeMethodPopup?.selectedCase(default: TorrentFileRemoval.none) ?? .none
-                self?.addFromFiles(files, downloadDir: dest, paused: paused, method: method)
+                addFromFiles(files, downloadDir: dest, paused: paused, method: method)
             }
         }
     }
