@@ -413,6 +413,15 @@ actor TransmissionClient: ServerOptionsService, TorrentPropertiesService {
     }
 
     func remove(ids: [Int], deleteLocalData: Bool) async throws {
+        try await sendRemove(ids, deleteLocalData: deleteLocalData)
+    }
+
+    func remove(hashes: [String], deleteLocalData: Bool) async throws {
+        try await sendRemove(hashes, deleteLocalData: deleteLocalData)
+    }
+
+    private func sendRemove(_ ids: [any Sendable], deleteLocalData: Bool) async throws {
+        guard !ids.isEmpty else { return }
         try await sendIgnoringResult(
             method: "torrent-remove",
             arguments: ["ids": ids, "delete-local-data": deleteLocalData]

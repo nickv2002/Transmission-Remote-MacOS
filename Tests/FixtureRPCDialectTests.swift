@@ -106,7 +106,7 @@ final class FixtureRPCDialectTests: XCTestCase {
 
         let payload = downloads.appendingPathComponent(renamed)
         XCTAssertTrue(FileManager.default.fileExists(atPath: payload.path))
-        try await client.remove(ids: [id], deleteLocalData: true)
+        try await client.remove(hashes: [hash], deleteLocalData: true)
         let remaining = try await client.fetchTorrents()
         XCTAssertFalse(remaining.contains { $0.hashString == hash })
         XCTAssertFalse(FileManager.default.fileExists(atPath: payload.path))

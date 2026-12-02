@@ -125,6 +125,17 @@ struct TransmissionRPCNegotiationTests {
         #expect(arguments["delete_local_data"] as? Bool == true)
     }
 
+    @Test func removalByHashSendsHashesAndNeverAnEmptyList() async throws {
+        let (client, host) = try client([Self.modernSession, Self.modern()])
+        try await client.remove(hashes: [], deleteLocalData: true)
+        try await client.remove(hashes: ["abc"], deleteLocalData: false)
+        let sent = try payloads(host)
+        #expect(sent.compactMap { $0["method"] as? String } == ["session_get", "torrent_remove"])
+        let arguments = try #require(sent.last?["params"] as? [String: Any])
+        #expect(arguments["ids"] as? [String] == ["abc"])
+        #expect(arguments["delete_local_data"] as? Bool == false)
+    }
+
     @Test func modernRejectionKeepsAnActionableCategoryWithoutEchoingServerText() async throws {
         let error = StubURLProtocol.Reply(
             body: #"{"jsonrpc":"2.0","error":{"code":3,"message":"fixture-private-message","data":{"error_string":"fixture-private-data"}}}"#,

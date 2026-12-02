@@ -245,6 +245,7 @@ extension MainWindowController: NSToolbarDelegate, NSToolbarItemValidation, NSMe
 
     func rowContextMenu() -> NSMenu {
         let menu = NSMenu()
+        menu.delegate = self   // pins the remove items' targets as the menu opens
         menu.addItem(withTitle: String(localized: "Start"), action: #selector(startSelected(_:)), keyEquivalent: "s")
             .keyEquivalentModifierMask = [.command]
         menu.addItem(withTitle: String(localized: "Stop"), action: #selector(stopSelected(_:)), keyEquivalent: ".")
@@ -374,12 +375,13 @@ extension MainWindowController: NSToolbarDelegate, NSToolbarItemValidation, NSMe
         case #selector(renameSelected(_:)):
             return selection.count == 1
         case #selector(verifySelected(_:)), #selector(reannounceSelected(_:)),
-             #selector(removeSelected(_:)),
-             #selector(removeTorrentDirectly(_:)),
-             #selector(removeTorrentWithDataConfirm(_:)),
-             #selector(removeTorrentWithDataDirectly(_:)),
              #selector(queueMoveSelected(_:)), #selector(setPrioritySelected(_:)):
             return true
+        case #selector(removeSelected(_:)),
+             #selector(removeTorrentDirectly(_:)),
+             #selector(removeTorrentWithDataConfirm(_:)),
+             #selector(removeTorrentWithDataDirectly(_:)):
+            return window?.attachedSheet == nil
         default:
             return true
         }
@@ -474,60 +476,76 @@ extension MainWindowController: NSToolbarDelegate, NSToolbarItemValidation, NSMe
         runRPC { try await $0.setBandwidthPriority(ids: ids, priority: priority) }
     }
 
+    /// The torrents a removal was asked for. Numeric ids belong to one daemon session, so a
+    /// removal names hashes and checks the server is still the one they came from.
+    struct RemovalTarget {
+        let server: ServerConfig
+        let hashes: [String]
+        let firstName: String
+    }
+
+    private func removalTarget(for torrents: [Torrent]) -> RemovalTarget? {
+        guard let first = torrents.first else { return nil }
+        return RemovalTarget(server: refresh.activeServerConfig,
+                             hashes: torrents.map(\.hashString), firstName: first.name)
+    }
+
+    /// Called as the row menu opens; only the removal actions read the pinned target.
+    func pinRemovalTarget(in menu: NSMenu) {
+        let target = removalTarget(for: selectionForAction())
+        for item in menu.items { item.representedObject = target }
+    }
+
+    /// A row-menu item carries what was clicked when the menu opened, since polls can reorder rows under it.
+    private func removalTarget(from sender: Any?) -> RemovalTarget? {
+        (sender as? NSMenuItem)?.representedObject as? RemovalTarget ?? removalTarget(for: selectionForAction())
+    }
+
+    private func remove(_ target: RemovalTarget, deleteLocalData: Bool) {
+        // Not the client instance: that is also rebuilt after a failed poll.
+        guard !refresh.activeServerConfig.requiresReconnect(from: target.server) else {
+            showToast(String(localized: "The server changed, so nothing was removed."))
+            return
+        }
+        runRPC { try await $0.remove(hashes: target.hashes, deleteLocalData: deleteLocalData) }
+    }
+
+    /// Delete key and toolbar: one sheet offering both kinds of removal.
     @objc func removeSelected(_ sender: Any?) {
-        let targets = selectionForAction()
-        guard !targets.isEmpty, let window else { return }
-        let ids = targets.map(\.id)
+        guard let target = removalTarget(from: sender), let window, window.attachedSheet == nil else { return }
+        let count = target.hashes.count
 
         let alert = NSAlert()
         alert.alertStyle = .warning
-        alert.messageText = targets.count == 1
-            ? String(localized: "Remove “\(targets[0].name)”?")
-            : String(localized: "Remove \(targets.count) torrents?")
+        alert.messageText = count == 1
+            ? String(localized: "Remove “\(target.firstName)”?")
+            : String(localized: "Remove \(count) torrents?")
         alert.informativeText = String(localized: "This removes the torrent from Transmission. Choose “Remove + Data” to also delete the downloaded files from the server — this cannot be undone.")
         // Cancel is added first (rightmost, and the default/Return-key button) so a
         // stray Return on this sheet doesn't remove anything.
         alert.addButton(withTitle: String(localized: "Cancel"))
         alert.addButton(withTitle: String(localized: "Remove"))
-        let deleteButton = alert.addButton(withTitle: String(localized: "Remove + Data"))
-        if #available(macOS 11.0, *) { deleteButton.hasDestructiveAction = true }
+        alert.addButton(withTitle: String(localized: "Remove + Data")).hasDestructiveAction = true
 
         alert.beginSheetModal(for: window) { [weak self] response in
             switch response {
-            case .alertSecondButtonReturn:
-                self?.runRPC { try await $0.remove(ids: ids, deleteLocalData: false) }
-            case .alertThirdButtonReturn:
-                self?.confirmDeleteWithData(ids: ids, count: targets.count)
-            default:
-                break   // Cancel
+            case .alertSecondButtonReturn: self?.remove(target, deleteLocalData: false)
+            case .alertThirdButtonReturn: self?.remove(target, deleteLocalData: true)
+            default: break   // Cancel
             }
         }
     }
 
-    /// Context-menu "Remove Torrent" — no confirmation (removing from the daemon is reversible via re-add).
+    /// "Remove Torrent" — no confirmation (removing from the daemon is reversible via re-add).
     @objc func removeTorrentDirectly(_ sender: Any?) {
-        let ids = selectionForAction().map(\.id)
-        guard !ids.isEmpty else { return }
-        runRPC { try await $0.remove(ids: ids, deleteLocalData: false) }
+        guard let target = removalTarget(from: sender) else { return }
+        remove(target, deleteLocalData: false)
     }
 
-    /// Context-menu "Remove Torrent + Data…" — one destructive-action confirmation, then deletes files.
+    /// "Remove Torrent + Data…" — one destructive-action confirmation, then deletes files.
     @objc func removeTorrentWithDataConfirm(_ sender: Any?) {
-        let targets = selectionForAction()
-        guard !targets.isEmpty else { return }
-        confirmDeleteWithData(ids: targets.map(\.id), count: targets.count)
-    }
-
-    /// Context-menu Option-held "Remove + Data Without Confirmation" — skips confirmation entirely.
-    @objc func removeTorrentWithDataDirectly(_ sender: Any?) {
-        let ids = selectionForAction().map(\.id)
-        guard !ids.isEmpty else { return }
-        runRPC { try await $0.remove(ids: ids, deleteLocalData: true) }
-    }
-
-    /// Second confirmation before the irreversible "delete files too" path.
-    private func confirmDeleteWithData(ids: [Int], count: Int) {
-        guard let window else { return }
+        guard let target = removalTarget(from: sender), let window, window.attachedSheet == nil else { return }
+        let count = target.hashes.count
         let alert = NSAlert()
         alert.alertStyle = .critical
         alert.messageText = count == 1
@@ -535,12 +553,17 @@ extension MainWindowController: NSToolbarDelegate, NSToolbarItemValidation, NSMe
             : String(localized: "Delete the downloaded files for \(count) torrents too?")
         alert.informativeText = String(localized: "The data will be permanently deleted from the server.")
         alert.addButton(withTitle: String(localized: "Cancel"))
-        let confirm = alert.addButton(withTitle: String(localized: "Delete Files"))
-        if #available(macOS 11.0, *) { confirm.hasDestructiveAction = true }
+        alert.addButton(withTitle: String(localized: "Delete Files")).hasDestructiveAction = true
         alert.beginSheetModal(for: window) { [weak self] response in
             guard response == .alertSecondButtonReturn else { return }
-            self?.runRPC { try await $0.remove(ids: ids, deleteLocalData: true) }
+            self?.remove(target, deleteLocalData: true)
         }
+    }
+
+    /// Option-held "Remove + Data Without Confirmation" — skips confirmation entirely.
+    @objc func removeTorrentWithDataDirectly(_ sender: Any?) {
+        guard let target = removalTarget(from: sender) else { return }
+        remove(target, deleteLocalData: true)
     }
 
     // MARK: - Reveal / Open (remote→local path mapping)
