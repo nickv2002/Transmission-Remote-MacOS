@@ -48,25 +48,23 @@ enum AccessError: LocalizedError, Equatable {
     var errorDescription: String? {
         switch self {
         case .notProtected:
-            return "This server isn’t protected by Cloudflare Access (no Access application answered for it)."
+            return String(localized: "This server isn’t protected by Cloudflare Access (no Access application answered for it).")
         case .unreachable(let host, let detail):
-            return "Couldn’t reach \(host) to sign in: \(detail)"
+            return String(localized: "Couldn’t reach \(host) to sign in: \(detail)")
         case .discovery(let detail):
-            return "Couldn’t start signing in: \(detail)."
+            return String(localized: "Couldn’t start signing in: \(detail).")
         case .registration(let detail):
-            return "Cloudflare Access didn’t accept this app’s registration: \(detail)"
+            return String(localized: "Cloudflare Access didn’t accept this app’s registration: \(detail)")
         case .authorization(let detail):
-            return "The sign-in didn’t complete: \(detail)"
+            return String(localized: "The sign-in didn’t complete: \(detail)")
         case .token(let detail):
-            return "Cloudflare Access didn’t issue a token: \(detail)"
+            return String(localized: "Cloudflare Access didn’t issue a token: \(detail)")
         case .managedOAuthOff:
-            return "This Cloudflare Access application doesn’t have Managed OAuth turned on. Turn it on "
-                + "(Access application ▸ Additional settings ▸ Managed OAuth, allowing loopback clients), "
-                + "then sign in again."
+            return String(localized: "This Cloudflare Access application doesn’t have Managed OAuth turned on. Turn it on (Access application ▸ Additional settings ▸ Managed OAuth, allowing loopback clients), then sign in again.")
         case .timedOut:
-            return "Sign-in timed out waiting for the browser. Try again."
+            return String(localized: "Sign-in timed out waiting for the browser. Try again.")
         case .cancelled:
-            return "Sign-in was cancelled."
+            return String(localized: "Sign-in was cancelled.")
         }
     }
 }

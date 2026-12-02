@@ -73,13 +73,55 @@ enum ServerOption: String, CaseIterable, Sendable {
         case boolean, integer(ClosedRange<Int>), decimal, directory, encryption, time, days, scriptPath, trackers, transports
     }
 
+    /// A group of related settings. The raw value is stable English: it names the
+    /// view for accessibility and keys the saved expansion state.
+    enum GroupID: String, Sendable {
+        case downloads = "Downloads"
+        case seeding = "Seeding"
+        case queue = "Queue"
+        case incompleteDownloads = "Incomplete downloads"
+        case stalledTorrents = "Stalled torrents"
+        case speedLimits = "Speed limits"
+        case turtleMode = "Turtle mode"
+        case schedule = "Schedule"
+        case incomingPort = "Incoming port"
+        case peers = "Peers"
+        case peerDiscovery = "Peer discovery"
+        case addedTorrentFiles = "Added .torrent files"
+        case performance = "Performance"
+        case authentication = "Authentication"
+        case defaultTrackers = "Default trackers"
+        case serverScripts = "Server scripts"
+
+        var title: String {
+            switch self {
+            case .downloads: String(localized: "Downloads")
+            case .seeding: String(localized: "Seeding")
+            case .queue: String(localized: "Queue")
+            case .incompleteDownloads: String(localized: "Incomplete downloads")
+            case .stalledTorrents: String(localized: "Stalled torrents")
+            case .speedLimits: String(localized: "Speed limits")
+            case .turtleMode: String(localized: "Turtle mode")
+            case .schedule: String(localized: "Schedule")
+            case .incomingPort: String(localized: "Incoming port")
+            case .peers: String(localized: "Peers")
+            case .peerDiscovery: String(localized: "Peer discovery")
+            case .addedTorrentFiles: String(localized: "Added .torrent files")
+            case .performance: String(localized: "Performance")
+            case .authentication: String(localized: "Authentication")
+            case .defaultTrackers: String(localized: "Default trackers")
+            case .serverScripts: String(localized: "Server scripts")
+            }
+        }
+    }
+
     struct Definition: Sendable {
         let key: ServerOption
         let title: String
         let kind: Kind
         let pane: Pane
         let tier: Tier
-        let group: String
+        let group: GroupID
         var dependency: ServerOption? = nil
         var dependencyValue: Bool = true
     }
@@ -89,67 +131,70 @@ enum ServerOption: String, CaseIterable, Sendable {
     /// while showing its child.
     static let definitions: [Definition] = [
         // Transfers
-        .init(key: .downloadDir, title: "Default download folder", kind: .directory, pane: .transfers, tier: .essential, group: "Downloads"),
-        .init(key: .startAdded, title: "Start new torrents automatically", kind: .boolean, pane: .transfers, tier: .essential, group: "Downloads"),
-        .init(key: .ratioEnabled, title: "Stop seeding at a ratio", kind: .boolean, pane: .transfers, tier: .essential, group: "Seeding"),
-        .init(key: .ratio, title: "Seed ratio", kind: .decimal, pane: .transfers, tier: .essential, group: "Seeding", dependency: .ratioEnabled),
-        .init(key: .idleEnabled, title: "Stop seeding when inactive", kind: .boolean, pane: .transfers, tier: .essential, group: "Seeding"),
-        .init(key: .idleMinutes, title: "Inactive for (minutes)", kind: .integer(1...2_147_483_647), pane: .transfers, tier: .essential, group: "Seeding", dependency: .idleEnabled),
-        .init(key: .downloadQueueEnabled, title: "Limit active downloads", kind: .boolean, pane: .transfers, tier: .essential, group: "Queue"),
-        .init(key: .downloadQueue, title: "Download queue size", kind: .integer(0...2_147_483_647), pane: .transfers, tier: .essential, group: "Queue", dependency: .downloadQueueEnabled),
-        .init(key: .seedQueueEnabled, title: "Limit active seeds", kind: .boolean, pane: .transfers, tier: .essential, group: "Queue"),
-        .init(key: .seedQueue, title: "Seeding queue size", kind: .integer(0...2_147_483_647), pane: .transfers, tier: .essential, group: "Queue", dependency: .seedQueueEnabled),
-        .init(key: .incompleteEnabled, title: "Use a separate folder for incomplete files", kind: .boolean, pane: .transfers, tier: .common, group: "Incomplete downloads"),
-        .init(key: .incompleteDir, title: "Incomplete folder", kind: .directory, pane: .transfers, tier: .common, group: "Incomplete downloads", dependency: .incompleteEnabled),
-        .init(key: .renamePartial, title: "Add .part extension to incomplete files", kind: .boolean, pane: .transfers, tier: .common, group: "Incomplete downloads"),
-        .init(key: .sequential, title: "Download new torrents sequentially", kind: .boolean, pane: .transfers, tier: .common, group: "Incomplete downloads"),
-        .init(key: .stalledEnabled, title: "Exclude stalled torrents from queue limits", kind: .boolean, pane: .transfers, tier: .common, group: "Stalled torrents"),
-        .init(key: .stalledMinutes, title: "Stalled after (minutes)", kind: .integer(1...2_147_483_647), pane: .transfers, tier: .common, group: "Stalled torrents", dependency: .stalledEnabled),
+        .init(key: .downloadDir, title: String(localized: "Default download folder"), kind: .directory, pane: .transfers, tier: .essential, group: .downloads),
+        .init(key: .startAdded, title: String(localized: "Start new torrents automatically"), kind: .boolean, pane: .transfers, tier: .essential, group: .downloads),
+        .init(key: .ratioEnabled, title: String(localized: "Stop seeding at a ratio"), kind: .boolean, pane: .transfers, tier: .essential, group: .seeding),
+        .init(key: .ratio, title: String(localized: "Seed ratio"), kind: .decimal, pane: .transfers, tier: .essential, group: .seeding, dependency: .ratioEnabled),
+        .init(key: .idleEnabled, title: String(localized: "Stop seeding when inactive"), kind: .boolean, pane: .transfers, tier: .essential, group: .seeding),
+        .init(key: .idleMinutes, title: String(localized: "Inactive for (minutes)"), kind: .integer(1...2_147_483_647), pane: .transfers, tier: .essential, group: .seeding, dependency: .idleEnabled),
+        .init(key: .downloadQueueEnabled, title: String(localized: "Limit active downloads"), kind: .boolean, pane: .transfers, tier: .essential, group: .queue),
+        .init(key: .downloadQueue, title: String(localized: "Download queue size"), kind: .integer(0...2_147_483_647), pane: .transfers, tier: .essential, group: .queue, dependency: .downloadQueueEnabled),
+        .init(key: .seedQueueEnabled, title: String(localized: "Limit active seeds"), kind: .boolean, pane: .transfers, tier: .essential, group: .queue),
+        .init(key: .seedQueue, title: String(localized: "Seeding queue size"), kind: .integer(0...2_147_483_647), pane: .transfers, tier: .essential, group: .queue, dependency: .seedQueueEnabled),
+        .init(key: .incompleteEnabled, title: String(localized: "Use a separate folder for incomplete files"), kind: .boolean, pane: .transfers, tier: .common, group: .incompleteDownloads),
+        .init(key: .incompleteDir, title: String(localized: "Incomplete folder"), kind: .directory, pane: .transfers, tier: .common, group: .incompleteDownloads, dependency: .incompleteEnabled),
+        .init(key: .renamePartial, title: String(localized: "Add .part extension to incomplete files"), kind: .boolean, pane: .transfers, tier: .common, group: .incompleteDownloads),
+        .init(key: .sequential, title: String(localized: "Download new torrents sequentially"), kind: .boolean, pane: .transfers, tier: .common, group: .incompleteDownloads),
+        .init(key: .stalledEnabled, title: String(localized: "Exclude stalled torrents from queue limits"), kind: .boolean, pane: .transfers, tier: .common, group: .stalledTorrents),
+        .init(key: .stalledMinutes, title: String(localized: "Stalled after (minutes)"), kind: .integer(1...2_147_483_647), pane: .transfers, tier: .common, group: .stalledTorrents, dependency: .stalledEnabled),
         // Speed
-        .init(key: .downEnabled, title: "Limit download speed", kind: .boolean, pane: .speed, tier: .essential, group: "Speed limits"),
-        .init(key: .down, title: "Download (kB/s)", kind: .integer(0...2_147_483_647), pane: .speed, tier: .essential, group: "Speed limits", dependency: .downEnabled),
-        .init(key: .upEnabled, title: "Limit upload speed", kind: .boolean, pane: .speed, tier: .essential, group: "Speed limits"),
-        .init(key: .up, title: "Upload (kB/s)", kind: .integer(0...2_147_483_647), pane: .speed, tier: .essential, group: "Speed limits", dependency: .upEnabled),
-        .init(key: .altEnabled, title: "Use alternative speed limits (turtle mode)", kind: .boolean, pane: .speed, tier: .essential, group: "Turtle mode"),
-        .init(key: .altDown, title: "Alternative download (kB/s)", kind: .integer(0...2_147_483_647), pane: .speed, tier: .essential, group: "Turtle mode"),
-        .init(key: .altUp, title: "Alternative upload (kB/s)", kind: .integer(0...2_147_483_647), pane: .speed, tier: .essential, group: "Turtle mode"),
-        .init(key: .scheduleEnabled, title: "Schedule alternative limits", kind: .boolean, pane: .speed, tier: .common, group: "Schedule"),
-        .init(key: .scheduleBegin, title: "From (24-hour time)", kind: .time, pane: .speed, tier: .common, group: "Schedule", dependency: .scheduleEnabled),
-        .init(key: .scheduleEnd, title: "Until (24-hour time)", kind: .time, pane: .speed, tier: .common, group: "Schedule", dependency: .scheduleEnabled),
-        .init(key: .scheduleDays, title: "Days", kind: .days, pane: .speed, tier: .common, group: "Schedule", dependency: .scheduleEnabled),
+        .init(key: .downEnabled, title: String(localized: "Limit download speed"), kind: .boolean, pane: .speed, tier: .essential, group: .speedLimits),
+        .init(key: .down, title: String(localized: "Download (kB/s)"), kind: .integer(0...2_147_483_647), pane: .speed, tier: .essential, group: .speedLimits, dependency: .downEnabled),
+        .init(key: .upEnabled, title: String(localized: "Limit upload speed"), kind: .boolean, pane: .speed, tier: .essential, group: .speedLimits),
+        .init(key: .up, title: String(localized: "Upload (kB/s)"), kind: .integer(0...2_147_483_647), pane: .speed, tier: .essential, group: .speedLimits, dependency: .upEnabled),
+        .init(key: .altEnabled, title: String(localized: "Use alternative speed limits (turtle mode)"), kind: .boolean, pane: .speed, tier: .essential, group: .turtleMode),
+        .init(key: .altDown, title: String(localized: "Alternative download (kB/s)"), kind: .integer(0...2_147_483_647), pane: .speed, tier: .essential, group: .turtleMode),
+        .init(key: .altUp, title: String(localized: "Alternative upload (kB/s)"), kind: .integer(0...2_147_483_647), pane: .speed, tier: .essential, group: .turtleMode),
+        .init(key: .scheduleEnabled, title: String(localized: "Schedule alternative limits"), kind: .boolean, pane: .speed, tier: .common, group: .schedule),
+        .init(key: .scheduleBegin, title: String(localized: "From (24-hour time)"), kind: .time, pane: .speed, tier: .common, group: .schedule, dependency: .scheduleEnabled),
+        .init(key: .scheduleEnd, title: String(localized: "Until (24-hour time)"), kind: .time, pane: .speed, tier: .common, group: .schedule, dependency: .scheduleEnabled),
+        .init(key: .scheduleDays, title: String(localized: "Days"), kind: .days, pane: .speed, tier: .common, group: .schedule, dependency: .scheduleEnabled),
         // Network
-        .init(key: .peerPort, title: "Incoming peer port", kind: .integer(1...65535), pane: .network, tier: .essential, group: "Incoming port", dependency: .randomPort, dependencyValue: false),
-        .init(key: .randomPort, title: "Choose a random port on server startup", kind: .boolean, pane: .network, tier: .essential, group: "Incoming port"),
-        .init(key: .portForwarding, title: "Enable port forwarding (UPnP / NAT-PMP)", kind: .boolean, pane: .network, tier: .essential, group: "Incoming port"),
-        .init(key: .encryption, title: "Encryption", kind: .encryption, pane: .network, tier: .common, group: "Peers"),
-        .init(key: .globalPeers, title: "Global peer limit", kind: .integer(0...65535), pane: .network, tier: .common, group: "Peers"),
-        .init(key: .torrentPeers, title: "Per-torrent peer limit", kind: .integer(0...65535), pane: .network, tier: .common, group: "Peers"),
+        .init(key: .peerPort, title: String(localized: "Incoming peer port"), kind: .integer(1...65535), pane: .network, tier: .essential, group: .incomingPort, dependency: .randomPort, dependencyValue: false),
+        .init(key: .randomPort, title: String(localized: "Choose a random port on server startup"), kind: .boolean, pane: .network, tier: .essential, group: .incomingPort),
+        .init(key: .portForwarding, title: String(localized: "Enable port forwarding (UPnP / NAT-PMP)"), kind: .boolean, pane: .network, tier: .essential, group: .incomingPort),
+        .init(key: .encryption, title: String(localized: "Encryption"), kind: .encryption, pane: .network, tier: .common, group: .peers),
+        .init(key: .globalPeers, title: String(localized: "Global peer limit"), kind: .integer(0...65535), pane: .network, tier: .common, group: .peers),
+        .init(key: .torrentPeers, title: String(localized: "Per-torrent peer limit"), kind: .integer(0...65535), pane: .network, tier: .common, group: .peers),
         // Advanced
-        .init(key: .pex, title: "Enable Peer Exchange (PEX)", kind: .boolean, pane: .advanced, tier: .advanced, group: "Peer discovery"),
-        .init(key: .dht, title: "Enable distributed hash table (DHT)", kind: .boolean, pane: .advanced, tier: .advanced, group: "Peer discovery"),
-        .init(key: .lpd, title: "Enable local peer discovery", kind: .boolean, pane: .advanced, tier: .advanced, group: "Peer discovery"),
-        .init(key: .transports, title: "Peer transports", kind: .transports, pane: .advanced, tier: .advanced, group: "Peer discovery"),
-        .init(key: .utp, title: "Enable µTP", kind: .boolean, pane: .advanced, tier: .advanced, group: "Peer discovery"),
-        .init(key: .trashOriginal, title: "Delete .torrent files after they are added", kind: .boolean, pane: .advanced, tier: .advanced, group: "Added .torrent files"),
-        .init(key: .cacheSize, title: "Disk cache (MiB)", kind: .integer(0...2_147_483_647), pane: .advanced, tier: .advanced, group: "Performance"),
-        .init(key: .requestQueue, title: "Queued requests per peer", kind: .integer(1...2_147_483_647), pane: .advanced, tier: .advanced, group: "Performance"),
-        .init(key: .bruteForce, title: "Enable RPC brute-force protection", kind: .boolean, pane: .advanced, tier: .advanced, group: "Authentication"),
-        .init(key: .bruteForceThreshold, title: "Failed authentication threshold", kind: .integer(1...2_147_483_647), pane: .advanced, tier: .advanced, group: "Authentication", dependency: .bruteForce),
-        .init(key: .defaultTrackers, title: "Default trackers", kind: .trackers, pane: .advanced, tier: .advanced, group: "Default trackers"),
-        .init(key: .addedScriptEnabled, title: "Run a script when a torrent is added", kind: .boolean, pane: .advanced, tier: .advanced, group: "Server scripts"),
-        .init(key: .addedScript, title: "Torrent added script", kind: .scriptPath, pane: .advanced, tier: .advanced, group: "Server scripts", dependency: .addedScriptEnabled),
-        .init(key: .doneScriptEnabled, title: "Run a script when downloading finishes", kind: .boolean, pane: .advanced, tier: .advanced, group: "Server scripts"),
-        .init(key: .doneScript, title: "Download finished script", kind: .scriptPath, pane: .advanced, tier: .advanced, group: "Server scripts", dependency: .doneScriptEnabled),
-        .init(key: .seededScriptEnabled, title: "Run a script when seeding finishes", kind: .boolean, pane: .advanced, tier: .advanced, group: "Server scripts"),
-        .init(key: .seededScript, title: "Seeding finished script", kind: .scriptPath, pane: .advanced, tier: .advanced, group: "Server scripts", dependency: .seededScriptEnabled),
+        .init(key: .pex, title: String(localized: "Enable Peer Exchange (PEX)"), kind: .boolean, pane: .advanced, tier: .advanced, group: .peerDiscovery),
+        .init(key: .dht, title: String(localized: "Enable distributed hash table (DHT)"), kind: .boolean, pane: .advanced, tier: .advanced, group: .peerDiscovery),
+        .init(key: .lpd, title: String(localized: "Enable local peer discovery"), kind: .boolean, pane: .advanced, tier: .advanced, group: .peerDiscovery),
+        .init(key: .transports, title: String(localized: "Peer transports"), kind: .transports, pane: .advanced, tier: .advanced, group: .peerDiscovery),
+        .init(key: .utp, title: String(localized: "Enable µTP"), kind: .boolean, pane: .advanced, tier: .advanced, group: .peerDiscovery),
+        .init(key: .trashOriginal, title: String(localized: "Delete .torrent files after they are added"), kind: .boolean, pane: .advanced, tier: .advanced, group: .addedTorrentFiles),
+        .init(key: .cacheSize, title: String(localized: "Disk cache (MiB)"), kind: .integer(0...2_147_483_647), pane: .advanced, tier: .advanced, group: .performance),
+        .init(key: .requestQueue, title: String(localized: "Queued requests per peer"), kind: .integer(1...2_147_483_647), pane: .advanced, tier: .advanced, group: .performance),
+        .init(key: .bruteForce, title: String(localized: "Enable RPC brute-force protection"), kind: .boolean, pane: .advanced, tier: .advanced, group: .authentication),
+        .init(key: .bruteForceThreshold, title: String(localized: "Failed authentication threshold"), kind: .integer(1...2_147_483_647), pane: .advanced, tier: .advanced, group: .authentication, dependency: .bruteForce),
+        .init(key: .defaultTrackers, title: String(localized: "Default trackers"), kind: .trackers, pane: .advanced, tier: .advanced, group: .defaultTrackers),
+        .init(key: .addedScriptEnabled, title: String(localized: "Run a script when a torrent is added"), kind: .boolean, pane: .advanced, tier: .advanced, group: .serverScripts),
+        .init(key: .addedScript, title: String(localized: "Torrent added script"), kind: .scriptPath, pane: .advanced, tier: .advanced, group: .serverScripts, dependency: .addedScriptEnabled),
+        .init(key: .doneScriptEnabled, title: String(localized: "Run a script when downloading finishes"), kind: .boolean, pane: .advanced, tier: .advanced, group: .serverScripts),
+        .init(key: .doneScript, title: String(localized: "Download finished script"), kind: .scriptPath, pane: .advanced, tier: .advanced, group: .serverScripts, dependency: .doneScriptEnabled),
+        .init(key: .seededScriptEnabled, title: String(localized: "Run a script when seeding finishes"), kind: .boolean, pane: .advanced, tier: .advanced, group: .serverScripts),
+        .init(key: .seededScript, title: String(localized: "Seeding finished script"), kind: .scriptPath, pane: .advanced, tier: .advanced, group: .serverScripts, dependency: .seededScriptEnabled),
     ]
 
     /// One heading-and-fields block on a server tab.
     struct Group: Equatable, Sendable {
-        let name: String
+        let id: GroupID
         let pane: Pane
         let tier: Tier
         let keys: [ServerOption]
+
+        var name: String { id.rawValue }
+
         /// Essential groups are always open; the rest have a disclosure triangle.
         var isCollapsible: Bool { tier != .essential }
         /// Common groups start collapsed (progressive disclosure). On the
@@ -158,20 +203,20 @@ enum ServerOption: String, CaseIterable, Sendable {
             switch tier {
             case .essential: true
             case .common: false
-            case .advanced: !Self.collapsedAdvanced.contains(name)
+            case .advanced: !Self.collapsedAdvanced.contains(id)
             }
         }
-        static let collapsedAdvanced: Set<String> = ["Default trackers", "Server scripts"]
+        static let collapsedAdvanced: Set<GroupID> = [.defaultTrackers, .serverScripts]
     }
 
     /// Groups in display order, derived from `definitions`.
     static let groups: [Group] = {
         var result: [Group] = []
         for field in definitions {
-            if let last = result.last, last.name == field.group, last.pane == field.pane {
-                result[result.count - 1] = Group(name: last.name, pane: last.pane, tier: last.tier, keys: last.keys + [field.key])
+            if let last = result.last, last.id == field.group, last.pane == field.pane {
+                result[result.count - 1] = Group(id: last.id, pane: last.pane, tier: last.tier, keys: last.keys + [field.key])
             } else {
-                result.append(Group(name: field.group, pane: field.pane, tier: field.tier, keys: [field.key]))
+                result.append(Group(id: field.group, pane: field.pane, tier: field.tier, keys: [field.key]))
             }
         }
         return result
@@ -187,9 +232,9 @@ enum ServerEncryption: String, CaseIterable, Sendable {
     case tolerated, preferred, required
     var displayName: String {
         switch self {
-        case .tolerated: "Allow encryption"
-        case .preferred: "Prefer encryption"
-        case .required: "Require encryption"
+        case .tolerated: String(localized: "Allow encryption")
+        case .preferred: String(localized: "Prefer encryption")
+        case .required: String(localized: "Require encryption")
         }
     }
 }
@@ -379,48 +424,48 @@ struct ServerOptionsEditor: Sendable {
     func parsed(_ key: ServerOption) throws -> ServerOptionValue {
         let raw = text(key).trimmingCharacters(in: .whitespacesAndNewlines)
         func invalid(_ detail: String) -> ServerOptionsError {
-            ServerOptionsError(message: "\(key.definition.title): \(detail)", fields: [key])
+            ServerOptionsError(message: String(localized: "\(key.definition.title): \(detail)"), fields: [key])
         }
         switch key.definition.kind {
         case .boolean:
-            guard raw == "true" || raw == "false" else { throw invalid("choose on or off.") }
+            guard raw == "true" || raw == "false" else { throw invalid(String(localized: "choose on or off.")) }
             return .bool(raw == "true")
         case .integer(let range):
             guard let number = Int(raw), range.contains(number) else {
-                throw invalid("enter a whole number from \(range.lowerBound) to \(range.upperBound).")
+                throw invalid(String(localized: "enter a whole number from \(range.lowerBound) to \(range.upperBound)."))
             }
             return .int(number)
         case .decimal:
             guard let number = ServerDecimal.parse(raw), number <= Double(Float.greatestFiniteMagnitude) else {
-                throw invalid("enter a finite, non-negative ratio.")
+                throw invalid(String(localized: "enter a finite, non-negative ratio."))
             }
             return .decimal(number)
         case .directory, .scriptPath:
             let path = text(key)
             guard !raw.isEmpty, !path.contains("\0"), !path.contains("\n"), !path.contains("\r") else {
-                throw invalid("enter a path on the server without line breaks.")
+                throw invalid(String(localized: "enter a path on the server without line breaks."))
             }
             return .string(path)
         case .transports:
-            guard let choice = ServerTransports(rawValue: raw) else { throw invalid("choose supported peer transports.") }
+            guard let choice = ServerTransports(rawValue: raw) else { throw invalid(String(localized: "choose supported peer transports.")) }
             return .strings(choice.protocols)
         case .trackers:
             let normalized = text(key).replacingOccurrences(of: "\r\n", with: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
             guard TrackerListText.isValid(normalized) else { throw invalid(TrackerListText.invalidMessage) }
             return .string(normalized)
         case .encryption:
-            guard ServerEncryption(rawValue: raw) != nil else { throw invalid("choose a supported encryption mode.") }
+            guard ServerEncryption(rawValue: raw) != nil else { throw invalid(String(localized: "choose a supported encryption mode.")) }
             return .string(raw)
         case .time:
             let parts = raw.split(separator: ":", omittingEmptySubsequences: false)
             guard parts.count == 2, parts[0].count == 2, parts[1].count == 2,
                   parts.allSatisfy({ $0.allSatisfy(\.isASCII) && $0.allSatisfy(\.isNumber) }),
                   let hour = Int(parts[0]), let minute = Int(parts[1]), (0...23).contains(hour), (0...59).contains(minute) else {
-                throw invalid("enter a 24-hour time such as 09:30.")
+                throw invalid(String(localized: "enter a 24-hour time such as 09:30."))
             }
             return .int(hour * 60 + minute)
         case .days:
-            guard let mask = Int(raw), (1...127).contains(mask) else { throw invalid("select at least one day.") }
+            guard let mask = Int(raw), (1...127).contains(mask) else { throw invalid(String(localized: "select at least one day.")) }
             return .int(mask)
         }
     }
@@ -456,7 +501,8 @@ struct ServerOptionsEditor: Sendable {
         }
         if !conflicts.isEmpty {
             let ordered = ServerOption.allCases.filter { conflicts.contains($0) }
-            throw ServerOptionsError(message: "These settings changed on the server: " + ordered.map { $0.definition.title }.joined(separator: ", ") + ". Click Revert to load the server’s current values, then make your changes again.", fields: ordered)
+            let titles = ordered.map(\.definition.title).joined(separator: ", ")
+            throw ServerOptionsError(message: String(localized: "These settings changed on the server: \(titles). Click Revert to load the server’s current values, then make your changes again."), fields: ordered)
         }
         return changes.filter { latest.values[$0.key] != $0.value }
     }
@@ -511,7 +557,7 @@ final class ServerOptionsSession {
 
     func apply() async throws {
         guard !isBusy, let editor else { return }
-        guard !needsReload else { throw ServerOptionsError(message: "Click Revert to load the server’s current values before applying again.") }
+        guard !needsReload else { throw ServerOptionsError(message: String(localized: "Click Revert to load the server’s current values before applying again.")) }
         _ = try editor.patch()
         isBusy = true
         defer { isBusy = false }
@@ -531,27 +577,28 @@ final class ServerOptionsSession {
                 changes[key].map { !ServerOptionValue.matches(verified.values[key], $0) } ?? false
             }
             guard mismatches.isEmpty else {
-                throw ServerOptionsError(message: "The server did not retain these values: " + mismatches.map { $0.definition.title }.joined(separator: ", ") + ". Click Revert to see its current settings.", fields: mismatches)
+                let titles = mismatches.map(\.definition.title).joined(separator: ", ")
+                throw ServerOptionsError(message: String(localized: "The server did not retain these values: \(titles). Click Revert to see its current settings."), fields: mismatches)
             }
             self.editor = ServerOptionsEditor(verified)
             needsReload = false
         } catch {
-            throw ServerOptionsError(message: "The save could not be fully verified. \(error.localizedDescription) Click Revert before trying again.",
+            throw ServerOptionsError(message: String(localized: "The save could not be fully verified. \(error.localizedDescription) Click Revert before trying again."),
                                      fields: (error as? ServerOptionsError)?.fields ?? [])
         }
     }
 
     func testPort() async throws -> Bool {
-        guard !isBusy else { throw ServerOptionsError(message: "Wait for the current request to finish.") }
+        guard !isBusy else { throw ServerOptionsError(message: String(localized: "Wait for the current request to finish.")) }
         isBusy = true
         defer { isBusy = false }
         return try await service.testPeerPort()
     }
 
     func testPort(protocol choice: PeerPortProtocol) async throws -> PeerPortResult {
-        guard !isBusy else { throw ServerOptionsError(message: "Wait for the current request to finish.") }
+        guard !isBusy else { throw ServerOptionsError(message: String(localized: "Wait for the current request to finish.")) }
         guard choice == .automatic || editor?.baseline.supportsPortProtocol == true else {
-            throw ServerOptionsError(message: "This server supports automatic port testing only.")
+            throw ServerOptionsError(message: String(localized: "This server supports automatic port testing only."))
         }
         isBusy = true
         defer { isBusy = false }
@@ -587,18 +634,36 @@ enum ServerSettingsScope {
     /// The five tabs shown for a selected server.
     enum Tab: String, CaseIterable, Sendable {
         case connection = "Connection", transfers = "Transfers", speed = "Speed", network = "Network", advanced = "Advanced"
+
+        var displayName: String {
+            switch self {
+            case .connection: String(localized: "Connection")
+            case .transfers: String(localized: "Transfers")
+            case .speed: String(localized: "Speed")
+            case .network: String(localized: "Network")
+            case .advanced: String(localized: "Advanced")
+            }
+        }
+
         var pane: ServerOption.Pane? { ServerOption.Pane(rawValue: rawValue) }
         init(_ pane: ServerOption.Pane) { self = Tab(rawValue: pane.rawValue)! }
     }
 
     /// Where a group of settings is stored, shown as a tag on its heading.
-    enum Storage: String, Sendable {
-        case server = "Stored on the server"
-        case mac = "Stored on this Mac"
+    enum Storage: Sendable {
+        case server, mac
+
+        var displayName: String {
+            switch self {
+            case .server: String(localized: "Stored on the server")
+            case .mac: String(localized: "Stored on this Mac")
+            }
+        }
+
         var help: String {
             switch self {
-            case .server: "Stored by the Transmission daemon and shared by every client connected to it."
-            case .mac: "Stored in this app's preferences on this Mac only."
+            case .server: String(localized: "Stored by the Transmission daemon and shared by every client connected to it.")
+            case .mac: String(localized: "Stored in this app's preferences on this Mac only.")
             }
         }
     }
@@ -640,7 +705,7 @@ enum ServerSettingsScope {
 
     static func plan(localDirty: Bool, remoteDirty: Bool, remoteNeedsReload: Bool) -> ApplyPlan {
         if remoteNeedsReload && remoteDirty {
-            return .blocked("Click Revert to load the server’s current values before applying again.")
+            return .blocked(String(localized: "Click Revert to load the server’s current values before applying again."))
         }
         switch (remoteDirty, localDirty) {
         case (false, false): return .nothing

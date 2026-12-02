@@ -15,13 +15,13 @@ extension MainWindowController {
 
         var title: String {
             switch self {
-            case .address: return "Address"
-            case .country: return "Country"
-            case .client: return "Client"
-            case .flags: return "Flags"
-            case .progress: return "Progress"
-            case .down: return "↓ Speed"
-            case .up: return "↑ Speed"
+            case .address: return String(localized: "Address")
+            case .country: return String(localized: "Country")
+            case .client: return String(localized: "Client")
+            case .flags: return String(localized: "Flags")
+            case .progress: return String(localized: "Progress")
+            case .down: return String(localized: "↓ Speed")
+            case .up: return String(localized: "↑ Speed")
             }
         }
 
@@ -47,7 +47,7 @@ extension MainWindowController {
         for column in PeerColumn.allCases {
             let col = NSTableColumn(identifier: column.identifier)
             col.title = column.title
-            col.width = column.width
+            col.fitWidth(atLeast: column.width)
             col.sortDescriptorPrototype = NSSortDescriptor(key: column.rawValue, ascending: true)
             col.isHidden = column == .country && !showPeerCountry
             peersTable.addTableColumn(col)
@@ -175,7 +175,7 @@ extension MainWindowController {
     /// "Peers (N)" while a torrent's peers are loaded, plain "Peers" otherwise.
     private func updatePeersTabLabel() {
         guard let item = detailTabView.tabViewItems.first(where: { ($0.identifier as? String) == "peers" }) else { return }
-        item.label = peersTorrentId != nil && !peers.isEmpty ? "Peers (\(peers.count))" : "Peers"
+        item.label = peersTorrentId != nil && !peers.isEmpty ? String(localized: "Peers (\(peers.count))") : String(localized: "Peers")
     }
 
     /// Re-derive `displayedPeers` from `peers` (the daemon's order, or the

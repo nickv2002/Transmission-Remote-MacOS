@@ -18,10 +18,10 @@ extension MainWindowController {
         var title: String {
             switch self {
             case .wanted: return ""
-            case .name: return "Name"
-            case .size: return "Size"
-            case .progress: return "Progress"
-            case .priority: return "Priority"
+            case .name: return String(localized: "Name")
+            case .size: return String(localized: "Size")
+            case .progress: return String(localized: "Progress")
+            case .priority: return String(localized: "Priority")
             }
         }
 
@@ -46,7 +46,7 @@ extension MainWindowController {
         for column in FileColumn.allCases {
             let col = NSTableColumn(identifier: column.identifier)
             col.title = column.title
-            col.width = column.width
+            col.fitWidth(atLeast: column.width)
             if column != .wanted {
                 col.sortDescriptorPrototype = NSSortDescriptor(key: column.rawValue, ascending: true)
             }
@@ -116,10 +116,10 @@ extension MainWindowController {
 
     private func filesContextMenu() -> NSMenu {
         let menu = NSMenu()
-        menu.addItem(withTitle: "Download (Wanted)", action: #selector(setFilesWantedAction(_:)), keyEquivalent: "").tag = 1
-        menu.addItem(withTitle: "Skip (Unwanted)", action: #selector(setFilesWantedAction(_:)), keyEquivalent: "").tag = 0
+        menu.addItem(withTitle: String(localized: "Download (Wanted)"), action: #selector(setFilesWantedAction(_:)), keyEquivalent: "").tag = 1
+        menu.addItem(withTitle: String(localized: "Skip (Unwanted)"), action: #selector(setFilesWantedAction(_:)), keyEquivalent: "").tag = 0
         menu.addItem(.separator())
-        let priorityItem = menu.addItem(withTitle: "Priority", action: nil, keyEquivalent: "")
+        let priorityItem = menu.addItem(withTitle: String(localized: "Priority"), action: nil, keyEquivalent: "")
         let priorityMenu = NSMenu(title: Self.filePriorityMenuTitle)
         priorityMenu.delegate = self
         for priority in [FilePriority.high, .normal, .low] {
@@ -129,10 +129,10 @@ extension MainWindowController {
         }
         priorityItem.submenu = priorityMenu
         menu.addItem(.separator())
-        menu.addItem(withTitle: "Rename…", action: #selector(renameFile(_:)), keyEquivalent: "")
+        menu.addItem(withTitle: String(localized: "Rename…"), action: #selector(renameFile(_:)), keyEquivalent: "")
         menu.addItem(.separator())
-        menu.addItem(withTitle: "Reveal in Finder", action: #selector(revealFileInFinder(_:)), keyEquivalent: "")
-        menu.addItem(withTitle: "Open", action: #selector(openFile(_:)), keyEquivalent: "")
+        menu.addItem(withTitle: String(localized: "Reveal in Finder"), action: #selector(revealFileInFinder(_:)), keyEquivalent: "")
+        menu.addItem(withTitle: String(localized: "Open"), action: #selector(openFile(_:)), keyEquivalent: "")
         for item in menu.items where item.action != nil { item.target = self }
         return menu
     }
@@ -168,8 +168,8 @@ extension MainWindowController {
         let torrentId = torrent.id
         let oldPath = node.path
         let oldName = node.displayName
-        promptText(title: node.isFolder ? "Rename Folder" : "Rename File",
-                   message: "New name for \u{201C}\(oldName)\u{201D}:",
+        promptText(title: node.isFolder ? String(localized: "Rename Folder") : String(localized: "Rename File"),
+                   message: String(localized: "New name for \u{201C}\(oldName)\u{201D}:"),
                    defaultValue: oldName) { [weak self] newName in
             guard let newName, newName != oldName, !newName.isEmpty else { return }
             self?.runFilesRPC { try await $0.rename(id: torrentId, path: oldPath, name: newName) }
@@ -499,7 +499,7 @@ extension MainWindowController {
                 return c
             }()
             cell.imageView?.image = NSImage(systemSymbolName: node.isFolder ? "folder.fill" : "doc",
-                                             accessibilityDescription: node.isFolder ? "Folder" : "File")
+                                             accessibilityDescription: node.isFolder ? String(localized: "Folder") : String(localized: "File"))
             cell.textField?.stringValue = node.displayName
             cell.textField?.textColor = node.wantedState == .none ? .secondaryLabelColor : .labelColor
             return cell
@@ -589,7 +589,7 @@ extension MainWindowController: NSOutlineViewDataSource {
         let remote = torrent.remotePath(fileName: node.path)
         if let url = resolvedExistingLocalURL(forRemotePath: remote) {
             guard PathPermissions.blocksCrossProcessDrag(atPath: url.path) else { return nil }
-            return "Can't drag out — restrictive permissions on \(url.path): try Reveal in Finder instead"
+            return String(localized: "Can't drag out — restrictive permissions on \(url.path): try Reveal in Finder instead")
         }
         return unavailableToastMessage(forRemotePath: remote)
     }

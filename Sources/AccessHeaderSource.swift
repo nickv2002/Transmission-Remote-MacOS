@@ -36,7 +36,7 @@ actor AccessTokenRefresher {
                  environment: AccessSignIn.Environment) async throws -> AccessSession {
         if let running = inFlight[server] { return try await running.value }
         guard let current = sessions.session(for: server), current.isSignedIn else {
-            throw AccessError.token("not signed in")
+            throw AccessError.token(String(localized: "not signed in"))
         }
         let task = Task { try await AccessSignIn.refresh(current, environment: environment) }
         inFlight[server] = task

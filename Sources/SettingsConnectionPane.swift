@@ -13,7 +13,7 @@ final class SettingsConnectionPane: NSObject, NSTextFieldDelegate, NSTextViewDel
     var onEdit: ((ServerConfig, Bool) -> Void)?
     /// Test Connection, under the credentials: probes the fields as typed.
     var onTestConnection: (() -> Void)?
-    let testButton = NSButton(title: "Test Connection", target: nil, action: nil)
+    let testButton = NSButton(title: String(localized: "Test Connection"), target: nil, action: nil)
     private let testSpinner = NSProgressIndicator()
     private(set) var view = NSView()
     private(set) var presetsView = NSView()
@@ -21,7 +21,7 @@ final class SettingsConnectionPane: NSObject, NSTextFieldDelegate, NSTextViewDel
     let nameField = NSTextField()
     let hostField = NSTextField()
     let portField = NSTextField()
-    let httpsCheckbox = NSButton(checkboxWithTitle: "Use HTTPS", target: nil, action: nil)
+    let httpsCheckbox = NSButton(checkboxWithTitle: String(localized: "Use HTTPS"), target: nil, action: nil)
     let rpcPathField = NSTextField()
     let usernameField = NSTextField()
     let passwordField = NSSecureTextField()
@@ -36,7 +36,7 @@ final class SettingsConnectionPane: NSObject, NSTextFieldDelegate, NSTextViewDel
     private var plainHTTPRow: NSGridRow?
     /// The shown server's "send custom headers" setting, edited by `headersCheckbox`.
     private(set) var useCustomHeaders = false
-    let headersCheckbox = NSButton(checkboxWithTitle: "Send custom headers", target: nil, action: nil)
+    let headersCheckbox = NSButton(checkboxWithTitle: String(localized: "Send custom headers"), target: nil, action: nil)
     /// The form grid, and which of its rows belong to each switchable section.
     private var grid: NSGridView?
     /// Rows that appear only while the "Access Proxy" group is open.
@@ -52,13 +52,13 @@ final class SettingsConnectionPane: NSObject, NSTextFieldDelegate, NSTextViewDel
     private static let proxyExpandedKey = "ConnectionProxyExpandedServers"
     /// The shown server's Cloudflare Access setting, edited by `accessCheckbox`.
     private(set) var useCloudflareAccess = false
-    let accessCheckbox = NSButton(checkboxWithTitle: "Sign in with Cloudflare Access", target: nil, action: nil)
+    let accessCheckbox = NSButton(checkboxWithTitle: String(localized: "Sign in with Cloudflare Access"), target: nil, action: nil)
     let accessStatus = NSTextField(wrappingLabelWithString: "")
     private let accessSpinner = NSProgressIndicator()
-    let accessSignInButton = NSButton(title: "Sign In…", target: nil, action: nil)
-    let accessSignOutButton = NSButton(title: "Sign Out", target: nil, action: nil)
-    let accessCopyLinkButton = NSButton(title: "Copy Link", target: nil, action: nil)
-    let accessCancelButton = NSButton(title: "Cancel", target: nil, action: nil)
+    let accessSignInButton = NSButton(title: String(localized: "Sign In…"), target: nil, action: nil)
+    let accessSignOutButton = NSButton(title: String(localized: "Sign Out"), target: nil, action: nil)
+    let accessCopyLinkButton = NSButton(title: String(localized: "Copy Link"), target: nil, action: nil)
+    let accessCancelButton = NSButton(title: String(localized: "Cancel"), target: nil, action: nil)
     /// Sign-in actions; the window controller supplies the server.
     var onAccessSignIn: (() -> Void)?
     var onAccessSignOut: (() -> Void)?
@@ -103,11 +103,9 @@ final class SettingsConnectionPane: NSObject, NSTextFieldDelegate, NSTextViewDel
         httpsCheckbox.action = #selector(fieldEnded)
         nameField.setAccessibilityIdentifier("server-name")
         hostField.setAccessibilityIdentifier("server-host")
-        hostField.placeholderString = "e.g. 192.168.1.10, nas.local, https://example.ts.net"
-        nameField.placeholderString = "e.g. Home NAS"
-        hostField.toolTip = "One host, or a comma- or line-separated list of fallbacks tried in "
-            + "order — e.g. 10.0.1.2, n5.local, https://transmission.example.ts.net. "
-            + "Each may include a scheme/port; the app connects to the first that responds."
+        hostField.placeholderString = String(localized: "e.g. 192.168.1.10, nas.local, https://example.ts.net")
+        nameField.placeholderString = String(localized: "e.g. Home NAS")
+        hostField.toolTip = String(localized: "One host, or a comma- or line-separated list of fallbacks tried in order — e.g. 10.0.1.2, n5.local, https://transmission.example.ts.net. Each may include a scheme/port; the app connects to the first that responds.")
         // Two-line wrapping field so a multi-host fallback list is visible at once.
         hostField.usesSingleLineMode = false
         hostField.lineBreakMode = .byWordWrapping
@@ -117,11 +115,11 @@ final class SettingsConnectionPane: NSObject, NSTextFieldDelegate, NSTextViewDel
         hostField.heightAnchor.constraint(greaterThanOrEqualToConstant: 40).isActive = true
         portField.placeholderString = "9091"
         rpcPathField.placeholderString = "/transmission/rpc"
-        usernameField.placeholderString = "Optional"
-        passwordField.placeholderString = "Optional"
+        usernameField.placeholderString = String(localized: "Optional")
+        passwordField.placeholderString = String(localized: "Optional")
         detailFields = [nameField, hostField, portField, httpsCheckbox, rpcPathField, usernameField, passwordField]
 
-        let scope = label(ServerSettingsScope.Storage.mac.rawValue)
+        let scope = label(ServerSettingsScope.Storage.mac.displayName)
         scope.font = .systemFont(ofSize: NSFont.smallSystemFontSize - 1)
         scope.textColor = .secondaryLabelColor
         scope.setAccessibilityHelp(ServerSettingsScope.Storage.mac.help)
@@ -129,7 +127,7 @@ final class SettingsConnectionPane: NSObject, NSTextFieldDelegate, NSTextViewDel
         testButton.bezelStyle = .rounded
         testButton.target = self
         testButton.action = #selector(testConnection(_:))
-        testButton.toolTip = "Try every host as typed here, including unsaved changes, and report which respond."
+        testButton.toolTip = String(localized: "Try every host as typed here, including unsaved changes, and report which respond.")
         testButton.setAccessibilityIdentifier("server-settings-test-connection")
         testSpinner.style = .spinning
         testSpinner.controlSize = .small
@@ -140,13 +138,13 @@ final class SettingsConnectionPane: NSObject, NSTextFieldDelegate, NSTextViewDel
 
         let grid = NSGridView(views: [
             [NSView(), scope],
-            [label("Name:"), nameField],
-            [label("Host:"), hostField],
-            [label("Port:"), portField],
+            [label(String(localized: "Name:")), nameField],
+            [label(String(localized: "Host:")), hostField],
+            [label(String(localized: "Port:")), portField],
             [NSView(), httpsCheckbox],
-            [label("RPC Path:"), rpcPathField],
-            [label("Username:"), usernameField],
-            [label("Password:"), passwordField],
+            [label(String(localized: "RPC Path:")), rpcPathField],
+            [label(String(localized: "Username:")), usernameField],
+            [label(String(localized: "Password:")), passwordField],
         ])
         grid.translatesAutoresizingMaskIntoConstraints = false
         // Labels flush left, sized to the longest, so fields sit close to them.
@@ -174,10 +172,10 @@ final class SettingsConnectionPane: NSObject, NSTextFieldDelegate, NSTextViewDel
         divider.mergeCells(in: NSRange(location: 0, length: 2))
         divider.topPadding = 14
         divider.bottomPadding = 10
-        let mappings = grid.addRow(with: [label("Path Mappings:"), buildPathMappingsEditor()])
+        let mappings = grid.addRow(with: [label(String(localized: "Path Mappings:")), buildPathMappingsEditor()])
         mappings.yPlacement = .top
         mappings.rowAlignment = .none
-        grid.addRow(with: [NSView(), caption("Remote→local, one per line.\ne.g.  /video=/Volumes/Video\nLocal side also accepts smb://host/share/path, resolved to wherever that share is currently mounted.")])
+        grid.addRow(with: [NSView(), caption(String(localized: "Remote→local, one per line.\ne.g.  /video=/Volumes/Video\nLocal side also accepts smb://host/share/path, resolved to wherever that share is currently mounted."))])
         updateSectionVisibility()
         // Scrolls like the server tabs, so the form never forces the window taller
         // than its minimum size.
@@ -208,33 +206,33 @@ final class SettingsConnectionPane: NSObject, NSTextFieldDelegate, NSTextViewDel
         proxyDisclosure.title = ""
         proxyDisclosure.target = self
         proxyDisclosure.action = #selector(proxyDisclosureToggled)
-        proxyDisclosure.setAccessibilityLabel("Access Proxy")
+        proxyDisclosure.setAccessibilityLabel(String(localized: "Access Proxy"))
         proxyDisclosure.setAccessibilityIdentifier("server-proxy-disclosure")
-        let title = label("Access Proxy")
+        let title = label(String(localized: "Access Proxy"))
         title.font = .systemFont(ofSize: NSFont.systemFontSize, weight: .semibold)
         let click = NSClickGestureRecognizer(target: self, action: #selector(proxyDisclosureToggled))
         title.addGestureRecognizer(click)
         let header = NSStackView(views: [proxyDisclosure, title])
         header.spacing = 4
         header.alignment = .centerY
-        let hint = caption("For a server behind an access proxy such as Cloudflare Access. Most servers don’t need this.")
+        let hint = caption(String(localized: "For a server behind an access proxy such as Cloudflare Access. Most servers don’t need this."))
         grid.addRow(with: [NSView(), header])
         proxyGroupRows.append(grid.addRow(with: [NSView(), hint]))
 
         func add(_ views: [NSView]) -> NSGridRow { grid.addRow(with: views) }
-        proxyGroupRows.append(add([label("Cloudflare Access:"), accessCheckbox]))
+        proxyGroupRows.append(add([label(String(localized: "Cloudflare Access:")), accessCheckbox]))
         accessDetailRows = [
             add([NSView(), buildAccessStatusRow()]),
             add([NSView(), buildAccessButtonsRow()]),
-            add([NSView(), caption("Signs in through your browser with any login method the Access application offers. Needs Managed OAuth on for the application. The session is kept in the Keychain, renews itself, and is sent only to the HTTPS host it was issued for.")]),
+            add([NSView(), caption(String(localized: "Signs in through your browser with any login method the Access application offers. Needs Managed OAuth on for the application. The session is kept in the Keychain, renews itself, and is sent only to the HTTPS host it was issued for."))]),
         ]
-        proxyGroupRows.append(add([label("Custom Headers:"), headersCheckbox]))
+        proxyGroupRows.append(add([label(String(localized: "Custom Headers:")), headersCheckbox]))
         let table = add([NSView(), headersTable.view])
         table.yPlacement = .top
         table.rowAlignment = .none
         headerDetailRows = [
             table,
-            add([NSView(), caption("Sent with every request, e.g. the service-token headers an access proxy requires. Values are stored in the Keychain. They go only to HTTPS hosts; a plain-HTTP host never receives them.")]),
+            add([NSView(), caption(String(localized: "Sent with every request, e.g. the service-token headers an access proxy requires. Values are stored in the Keychain. They go only to HTTPS hosts; a plain-HTTP host never receives them."))]),
         ]
         headersCheckbox.target = self
         headersCheckbox.action = #selector(headersCheckboxChanged)
@@ -291,7 +289,7 @@ final class SettingsConnectionPane: NSObject, NSTextFieldDelegate, NSTextViewDel
             button.action = action
             button.setAccessibilityIdentifier(id)
         }
-        accessCopyLinkButton.toolTip = "Copy the sign-in link, to open it in another browser."
+        accessCopyLinkButton.toolTip = String(localized: "Copy the sign-in link, to open it in another browser.")
         let buttons = NSStackView(views: [accessSignInButton, accessSignOutButton, accessCopyLinkButton, accessCancelButton])
         buttons.spacing = 8
         return buttons
@@ -346,11 +344,11 @@ final class SettingsConnectionPane: NSObject, NSTextFieldDelegate, NSTextViewDel
         if case .waiting(let url) = phase { waiting = true; accessSignInURL = url } else { waiting = false; accessSignInURL = nil }
         let signedIn = session?.isSignedIn == true
         if on && !saved {
-            accessStatus.stringValue = "Click Apply to turn on Cloudflare Access sign-in for this server."
+            accessStatus.stringValue = String(localized: "Click Apply to turn on Cloudflare Access sign-in for this server.")
         } else if on {
             accessStatus.stringValue = AccessSignInController.statusText(session: session, phase: phase, now: now)
         } else {
-            accessStatus.stringValue = signedIn ? "Off. The saved session is kept until you sign out." : "Off."
+            accessStatus.stringValue = signedIn ? String(localized: "Off. The saved session is kept until you sign out.") : String(localized: "Off.")
         }
         if case .failed = phase, on, saved {
             accessStatus.textColor = .systemRed
@@ -359,7 +357,7 @@ final class SettingsConnectionPane: NSObject, NSTextFieldDelegate, NSTextViewDel
         }
         if waiting { accessSpinner.startAnimation(nil) } else { accessSpinner.stopAnimation(nil) }
         accessSignInButton.isEnabled = on && saved && !waiting
-        accessSignInButton.title = signedIn ? "Sign In Again…" : "Sign In…"
+        accessSignInButton.title = signedIn ? String(localized: "Sign In Again…") : String(localized: "Sign In…")
         accessSignOutButton.isEnabled = signedIn || waiting
         accessCopyLinkButton.isHidden = !waiting
         accessCopyLinkButton.isEnabled = accessSignInURL != nil
@@ -375,12 +373,12 @@ final class SettingsConnectionPane: NSObject, NSTextFieldDelegate, NSTextViewDel
         }
         downPresetsField.setAccessibilityIdentifier("server-down-presets")
         upPresetsField.setAccessibilityIdentifier("server-up-presets")
-        downPresetsField.setAccessibilityLabel("Download presets")
-        upPresetsField.setAccessibilityLabel("Upload presets")
+        downPresetsField.setAccessibilityLabel(String(localized: "Download presets"))
+        upPresetsField.setAccessibilityLabel(String(localized: "Upload presets"))
         let grid = NSGridView(views: [
-            [label("Download presets:"), downPresetsField],
-            [label("Upload presets:"), upPresetsField],
-            [NSView(), caption("Speed-menu choices in KB/s, comma-separated. Editable while the server is offline.")],
+            [label(String(localized: "Download presets:")), downPresetsField],
+            [label(String(localized: "Upload presets:")), upPresetsField],
+            [NSView(), caption(String(localized: "Speed-menu choices in KB/s, comma-separated. Editable while the server is offline."))],
         ])
         // Line the fields up with the server-side fields above (label column 220 − 20 indent).
         grid.translatesAutoresizingMaskIntoConstraints = false
@@ -467,7 +465,7 @@ final class SettingsConnectionPane: NSObject, NSTextFieldDelegate, NSTextViewDel
         if let problem = validate() {
             let alert = NSAlert()
             alert.alertStyle = .warning
-            alert.messageText = portValidationError != nil ? "Invalid port" : "Invalid custom header"
+            alert.messageText = portValidationError != nil ? String(localized: "Invalid port") : String(localized: "Invalid custom header")
             alert.informativeText = problem
             let focus = firstInvalidControl
             if let window = view.window { alert.beginSheetModal(for: window) } else { alert.runModal() }
@@ -530,9 +528,9 @@ final class SettingsConnectionPane: NSObject, NSTextFieldDelegate, NSTextViewDel
         guard !hosts.isEmpty else { return "" }
         let one = hosts.count == 1
         let list = ListFormatter.localizedString(byJoining: hosts)
-        return "⚠︎ Plain HTTP to \(list) crosses a network unencrypted, so anyone on that network could "
-            + "read your Transmission username, password and traffic. Turn on Use HTTPS, or give "
-            + "\(one ? "that host" : "those hosts") an https:// address."
+        return one
+            ? String(localized: "⚠︎ Plain HTTP to \(list) crosses a network unencrypted, so anyone on that network could read your Transmission username, password and traffic. Turn on Use HTTPS, or give that host an https:// address.")
+            : String(localized: "⚠︎ Plain HTTP to \(list) crosses a network unencrypted, so anyone on that network could read your Transmission username, password and traffic. Turn on Use HTTPS, or give those hosts an https:// address.")
     }
 
     /// The port for the editor: the typed port when valid, otherwise the last valid
@@ -605,8 +603,8 @@ final class SettingsConnectionPane: NSObject, NSTextFieldDelegate, NSTextViewDel
         guard !candidates.isEmpty else {
             let alert = NSAlert()
             alert.alertStyle = .warning
-            alert.messageText = "Enter a host to test"
-            alert.informativeText = "Type a host name or IP address first, then try again."
+            alert.messageText = String(localized: "Enter a host to test")
+            alert.informativeText = String(localized: "Type a host name or IP address first, then try again.")
             if let window { alert.beginSheetModal(for: window) } else { alert.runModal() }
             done()
             return
@@ -649,22 +647,22 @@ final class SettingsConnectionPane: NSObject, NSTextFieldDelegate, NSTextViewDel
             let r = results[0]
             if let version = r.version {
                 alert.alertStyle = .informational
-                alert.messageText = "Connection succeeded"
-                alert.informativeText = "Connected to \(endpointLabel(r.server)).\nTransmission \(version)."
+                alert.messageText = String(localized: "Connection succeeded")
+                alert.informativeText = String(localized: "Connected to \(endpointLabel(r.server)).\nTransmission \(version).")
             } else {
                 alert.alertStyle = .warning
-                alert.messageText = "Connection failed"
+                alert.messageText = String(localized: "Connection failed")
                 alert.informativeText = r.error.map { ConnectionDiagnostics.message(for: $0, server: r.server) }
-                    ?? "Could not reach the server."
+                    ?? String(localized: "Could not reach the server.")
             }
         } else {
             alert.alertStyle = okCount > 0 ? .informational : .warning
-            alert.messageText = okCount > 0 ? "\(okCount) of \(results.count) hosts responded" : "No hosts responded"
+            alert.messageText = okCount > 0 ? String(localized: "\(okCount) of \(results.count) hosts responded") : String(localized: "No hosts responded")
             alert.informativeText = results.map { r in
                 if let version = r.version {
-                    return "✓  \(endpointLabel(r.server)) — Transmission \(version)"
+                    return String(localized: "✓  \(endpointLabel(r.server)) — Transmission \(version)")
                 } else {
-                    return "✗  \(endpointLabel(r.server)) — \(shortError(r.error, server: r.server))"
+                    return String(localized: "✗  \(endpointLabel(r.server)) — \(shortError(r.error, server: r.server))")
                 }
             }.joined(separator: "\n")
         }
@@ -673,16 +671,16 @@ final class SettingsConnectionPane: NSObject, NSTextFieldDelegate, NSTextViewDel
 
     /// A terse failure reason for the per-host list.
     static func shortError(_ error: Error?, server: ServerConfig? = nil) -> String {
-        guard let error else { return "no response" }
+        guard let error else { return String(localized: "no response") }
         if let reason = error.accessSignInReason { return ConnectionDiagnostics.shortAccess(reason) }
         switch error as? TransmissionError {
-        case .authenticationFailed: return "auth failed (check username/password)"
-        case .httpError(404): return "no RPC at that path (404)"
-        case .httpError(let code): return "HTTP \(code)"
-        case .connectionFailed: return "could not connect"
-        case .invalidURL: return "invalid URL"
+        case .authenticationFailed: return String(localized: "auth failed (check username/password)")
+        case .httpError(404): return String(localized: "no RPC at that path (404)")
+        case .httpError(let code): return String(localized: "HTTP \(code)")
+        case .connectionFailed: return String(localized: "could not connect")
+        case .invalidURL: return String(localized: "invalid URL")
         case .rpcError(let m): return m
-        case .decodingFailed: return "not a Transmission RPC endpoint"
+        case .decodingFailed: return String(localized: "not a Transmission RPC endpoint")
         case .redirected(let status, let location):
             return ConnectionDiagnostics.shortRedirect(status: status, location: location, server: server)
         case .accessSignInRequired(let reason): return ConnectionDiagnostics.shortAccess(reason)

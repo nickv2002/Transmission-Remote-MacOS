@@ -287,7 +287,7 @@ final class InfoGridView: NSView {
     func update(with torrents: [Torrent]) {
         switch torrents.count {
         case 0:
-            showPlaceholder("No torrent selected.")
+            showPlaceholder(String(localized: "No torrent selected."))
         case 1:
             let t = torrents[0]
             let fields = Self.fields(for: t)
@@ -469,36 +469,36 @@ final class InfoGridView: NSView {
 
         // Top row: name and location share it, two columns each. Name truncates to
         // one line (copyable in full); location wraps so the deep folder stays visible.
-        short("Name", t.name, truncate: true, span: 2)
-        short("Location", t.downloadDir, span: 2)
-        if t.hasError { wide("Error", "[\(t.errorCode)] \(t.errorString)") }
+        short(String(localized: "Name"), t.name, truncate: true, span: 2)
+        short(String(localized: "Location"), t.downloadDir, span: 2)
+        if t.hasError { wide(String(localized: "Error"), "[\(t.errorCode)] \(t.errorString)") }
 
-        short("Status", t.statusDisplayName)
-        short("Progress", Formatters.percent(t.displayProgress))
-        short("Ratio", Formatters.ratio(t.uploadRatio))
+        short(String(localized: "Status"), t.statusDisplayName)
+        short(String(localized: "Progress"), Formatters.percent(t.displayProgress))
+        short(String(localized: "Ratio"), Formatters.ratio(t.uploadRatio))
         // "want" only differs when some files are unwanted; omit the noise otherwise.
         let size = t.sizeWhenDone == t.totalSize
             ? Formatters.size(t.totalSize)
-            : "\(Formatters.size(t.totalSize)) (want \(Formatters.size(t.sizeWhenDone)))"
-        short("Size", size)
-        short("Downloaded", Formatters.size(t.downloadedEver))
-        short("Uploaded", Formatters.size(t.uploadedEver))
-        short("Priority", t.bandwidthPriority.displayName)
-        short("Queue", "\(t.queuePosition + 1)")
-        short("Download ↓", dash(Formatters.speed(t.rateDownload)))
-        short("Upload ↑", dash(Formatters.speed(t.rateUpload)))
-        short("ETA", dash(t.etaDisplay))
-        short("Peers", "\(t.peersConnected) connected (↓\(t.peersSendingToUs) ↑\(t.peersGettingFromUs))")
-        if let host = t.trackerHost { short("Tracker", host) }
-        short("Added", Formatters.dateTime(t.addedDate))
-        if t.doneDate > 0 { short("Completed", Formatters.dateTime(t.doneDate)) }
-        short("Last activity", Formatters.dateTime(t.activityDate))
+            : String(localized: "\(Formatters.size(t.totalSize)) (want \(Formatters.size(t.sizeWhenDone)))")
+        short(String(localized: "Size"), size)
+        short(String(localized: "Downloaded"), Formatters.size(t.downloadedEver))
+        short(String(localized: "Uploaded"), Formatters.size(t.uploadedEver))
+        short(String(localized: "Priority"), t.bandwidthPriority.displayName)
+        short(String(localized: "Queue"), "\(t.queuePosition + 1)")
+        short(String(localized: "Download ↓"), dash(Formatters.speed(t.rateDownload)))
+        short(String(localized: "Upload ↑"), dash(Formatters.speed(t.rateUpload)))
+        short(String(localized: "ETA"), dash(t.etaDisplay))
+        short(String(localized: "Peers"), String(localized: "\(t.peersConnected) connected (↓\(t.peersSendingToUs) ↑\(t.peersGettingFromUs))"))
+        if let host = t.trackerHost { short(String(localized: "Tracker"), host) }
+        short(String(localized: "Added"), Formatters.dateTime(t.addedDate))
+        if t.doneDate > 0 { short(String(localized: "Completed"), Formatters.dateTime(t.doneDate)) }
+        short(String(localized: "Last activity"), Formatters.dateTime(t.activityDate))
         // Bottom row: comment + hash share it, two columns each (mirrors name/location).
         if !t.comment.isEmpty {
-            short("Comment", t.comment, span: 2, breakBefore: true)
-            short("Hash", t.hashString, span: 2)
+            short(String(localized: "Comment"), t.comment, span: 2, breakBefore: true)
+            short(String(localized: "Hash"), t.hashString, span: 2)
         } else {
-            short("Hash", t.hashString, span: 2, breakBefore: true)
+            short(String(localized: "Hash"), t.hashString, span: 2, breakBefore: true)
         }
         return fields
     }
@@ -520,7 +520,7 @@ final class InfoGridView: NSView {
         let grouped = Dictionary(grouping: torrents) { $0.status }
         let statusSummary = statusOrder.compactMap { status -> String? in
             guard let count = grouped[status]?.count, count > 0 else { return nil }
-            return "\(count) \(status.displayName.lowercased())"
+            return String(localized: "\(count) \(status.displayName.lowercased())")
         }.joined(separator: " · ")
 
         let errorCount = torrents.filter { $0.hasError }.count
@@ -543,19 +543,19 @@ final class InfoGridView: NSView {
         let earliestAdded = torrents.map(\.addedDate).min() ?? 0
         let latestActivity = torrents.map(\.activityDate).max() ?? 0
 
-        short("Torrents", "\(torrents.count) selected", span: 2)
-        short("Status", statusSummary.isEmpty ? "—" : statusSummary, span: 2)
-        if errorCount > 0 { wide("Errors", "\(errorCount) with errors") }
+        short(String(localized: "Torrents"), String(localized: "\(torrents.count) selected"), span: 2)
+        short(String(localized: "Status"), statusSummary.isEmpty ? "—" : statusSummary, span: 2)
+        if errorCount > 0 { wide(String(localized: "Errors"), String(localized: "\(errorCount) with errors")) }
 
-        short("Total Size", Formatters.size(totalSize))
-        short("Progress", Formatters.percent(overallProgress))
-        short("Total Downloaded", Formatters.size(totalDown))
-        short("Total Uploaded", Formatters.size(totalUp))
-        short("Download ↓", rateDown > 0 ? Formatters.speed(rateDown) : "—")
-        short("Upload ↑", rateUp > 0 ? Formatters.speed(rateUp) : "—")
-        short("Peers", "\(totalPeers) connected (↓\(totalSending) ↑\(totalGetting))")
-        short("Earliest Added", Formatters.dateTime(earliestAdded))
-        short("Latest Activity", Formatters.dateTime(latestActivity))
+        short(String(localized: "Total Size"), Formatters.size(totalSize))
+        short(String(localized: "Progress"), Formatters.percent(overallProgress))
+        short(String(localized: "Total Downloaded"), Formatters.size(totalDown))
+        short(String(localized: "Total Uploaded"), Formatters.size(totalUp))
+        short(String(localized: "Download ↓"), rateDown > 0 ? Formatters.speed(rateDown) : "—")
+        short(String(localized: "Upload ↑"), rateUp > 0 ? Formatters.speed(rateUp) : "—")
+        short(String(localized: "Peers"), String(localized: "\(totalPeers) connected (↓\(totalSending) ↑\(totalGetting))"))
+        short(String(localized: "Earliest Added"), Formatters.dateTime(earliestAdded))
+        short(String(localized: "Latest Activity"), Formatters.dateTime(latestActivity))
 
         return fields
     }

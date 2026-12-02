@@ -134,7 +134,7 @@ struct TransmissionRPCNegotiationTests {
             try await client.setLocation(ids: [6], location: "relative", move: false)
             Issue.record("Expected the daemon to reject the path")
         } catch TransmissionError.rpcError(let detail) {
-            #expect(detail == "an absolute path on the server is required")
+            #expect(detail == String(localized: "an absolute path on the server is required"))
             #expect(!detail.contains("fixture-private"))
         }
         #expect(try payloads(host).compactMap { $0["method"] as? String } == [

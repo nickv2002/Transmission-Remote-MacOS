@@ -44,8 +44,8 @@ extension MainWindowController {
         panel.allowsMultipleSelection = true
         panel.canChooseDirectories = false
         panel.canChooseFiles = true
-        panel.prompt = "Add"
-        panel.message = "Choose .torrent files to add."
+        panel.prompt = String(localized: "Add")
+        panel.message = String(localized: "Choose .torrent files to add.")
         if let type = UTType(filenameExtension: "torrent") {
             panel.allowedContentTypes = [type]
         }
@@ -124,7 +124,7 @@ extension MainWindowController {
         }
         pendingAdds.append(request)
         if !canDrainAdds {
-            showToast("Will add once connected to \(refresh.currentServerName)…")
+            showToast(String(localized: "Will add once connected to \(refresh.currentServerName)…"))
         }
         drainPendingAdds()
     }
@@ -188,9 +188,9 @@ extension MainWindowController {
 
         let alert = NSAlert()
         if link != nil {
-            alert.messageText = "Add Torrent Link"
+            alert.messageText = String(localized: "Add Torrent Link")
         } else {
-            alert.messageText = files.count == 1 ? "Add Torrent" : "Add \(files.count) Torrents"
+            alert.messageText = files.count == 1 ? String(localized: "Add Torrent") : String(localized: "Add \(files.count) Torrents")
         }
 
         // Accessory: vertical stack of labelled rows.
@@ -202,9 +202,9 @@ extension MainWindowController {
 
         var linkField: NSTextField?
         if let link {
-            stack.addArrangedSubview(makeLabel("Magnet link or URL of a .torrent file:"))
+            stack.addArrangedSubview(makeLabel(String(localized: "Magnet link or URL of a .torrent file:")))
             let field = NSTextField(string: link)
-            field.placeholderString = "magnet:?xt=… or https://…/file.torrent"
+            field.placeholderString = String(localized: "magnet:?xt=… or https://…/file.torrent")
             field.widthAnchor.constraint(equalToConstant: 460).isActive = true
             stack.addArrangedSubview(field)
             linkField = field
@@ -216,7 +216,7 @@ extension MainWindowController {
             stack.addArrangedSubview(label)
         }
 
-        stack.addArrangedSubview(makeLabel("Destination folder on the server:"))
+        stack.addArrangedSubview(makeLabel(String(localized: "Destination folder on the server:")))
         // Same folder history the Move dialog reads/writes (`RecentFolders`),
         // plus every folder a current torrent already lives in — so the list is
         // useful the first time, not just after using Add once.
@@ -229,7 +229,7 @@ extension MainWindowController {
         destField.stringValue = RecentFolders.mostRecent(
             among: serverDirs + [refresh.defaultDownloadDir].compactMap { $0 })
             ?? refresh.defaultDownloadDir ?? candidates.first ?? ""
-        destField.placeholderString = "Server download directory"
+        destField.placeholderString = String(localized: "Server download directory")
         destField.lineBreakMode = .byTruncatingHead
         destField.addItems(withObjectValues: candidates)
         destField.completes = true
@@ -244,7 +244,7 @@ extension MainWindowController {
         let defaultFreeText: String? = {
             guard let free = refresh.freeSpace, free >= 0, refresh.freeSpaceDir == destField.stringValue
             else { return nil }
-            return "Free space on server: \(Formatters.size(free))"
+            return String(localized: "Free space on server: \(Formatters.size(free))")
         }()
         freeLabel.stringValue = defaultFreeText ?? ""
         freeLabel.isHidden = defaultFreeText == nil
@@ -253,7 +253,7 @@ extension MainWindowController {
                                                      client: refresh.activeClient)
         freeSpaceUpdater.refresh()
 
-        let startCheck = NSButton(checkboxWithTitle: "Start when added", target: nil, action: nil)
+        let startCheck = NSButton(checkboxWithTitle: String(localized: "Start when added"), target: nil, action: nil)
         startCheck.state = .on
         stack.addArrangedSubview(startCheck)
 
@@ -262,7 +262,7 @@ extension MainWindowController {
         // the current Settings default.
         var removeMethodPopup: NSPopUpButton?
         if link == nil {
-            stack.addArrangedSubview(makeLabel("Torrent file after adding:"))
+            stack.addArrangedSubview(makeLabel(String(localized: "Torrent file after adding:")))
             let popup = NSPopUpButton()
             popup.configure(for: TorrentFileRemoval.self)
             popup.select(removeTorrentFileMethod)
@@ -285,8 +285,8 @@ extension MainWindowController {
         container.frame = NSRect(x: 0, y: 0, width: 460, height: stack.fittingSize.height)
         alert.accessoryView = container
 
-        alert.addButton(withTitle: "Add")
-        alert.addButton(withTitle: "Cancel")
+        alert.addButton(withTitle: String(localized: "Add"))
+        alert.addButton(withTitle: String(localized: "Cancel"))
         alert.window.initialFirstResponder = linkField ?? destField
 
         alert.beginSheetModal(for: window) { [weak self] response in
@@ -328,7 +328,7 @@ extension MainWindowController {
                     performAdd(metainfo: base64, filename: nil, downloadDir: downloadDir, paused: paused,
                                sourceFileURL: url, method: method, confirm: confirm)
                 } catch {
-                    showError(TransmissionError.connectionFailed("Could not read \(url.lastPathComponent)."))
+                    showError(TransmissionError.connectionFailed(String(localized: "Couldn’t read “\(url.lastPathComponent)”.")))
                 }
             }
         }
@@ -341,7 +341,7 @@ extension MainWindowController {
                             confirm: Bool = false) {
         guard let client = refresh.activeClient else {
             showError(TransmissionError.connectionFailed(
-                "Not connected to \(refresh.currentServerName), so the torrent wasn't added."))
+                String(localized: "Not connected to \(refresh.currentServerName), so the torrent wasn't added.")))
             return
         }
         Task { @MainActor in
@@ -354,7 +354,7 @@ extension MainWindowController {
                 if outcome.duplicate {
                     self.showDuplicate(name: outcome.name)
                 } else if confirm {
-                    self.showToast("Added “\(outcome.name)”")
+                    self.showToast(String(localized: "Added “\(outcome.name)”"))
                 }
                 // The daemon accepted it (a duplicate counts as success) — honor
                 // the removal choice captured when the dialog was confirmed.
@@ -367,7 +367,7 @@ extension MainWindowController {
                         // The torrent was already added — this is a distinct
                         // failure from an add failure, so don't imply retrying
                         // the add would help.
-                        self.showError(error, title: "Torrent added, but couldn't remove file")
+                        self.showError(error, title: String(localized: "Torrent added, but couldn't remove file"))
                     }
                 }
             } catch {
@@ -380,9 +380,9 @@ extension MainWindowController {
         guard let window else { return }
         let alert = NSAlert()
         alert.alertStyle = .informational
-        alert.messageText = "Already Added"
-        alert.informativeText = "“\(name)” is already in Transmission."
-        alert.addButton(withTitle: "OK")
+        alert.messageText = String(localized: "Already Added")
+        alert.informativeText = String(localized: "“\(name)” is already in Transmission.")
+        alert.addButton(withTitle: String(localized: "OK"))
         alert.beginSheetModal(for: window)
     }
 }
@@ -478,7 +478,7 @@ private final class FreeSpaceLabelUpdater: NSObject {
             let free = try? await client.freeSpace(path: path)
             guard !Task.isCancelled, let self else { return }
             if let free, free >= 0 {
-                self.label.stringValue = "Free space on server: \(Formatters.size(free))"
+                self.label.stringValue = String(localized: "Free space on server: \(Formatters.size(free))")
                 self.label.isHidden = false
             } else {
                 self.label.isHidden = true

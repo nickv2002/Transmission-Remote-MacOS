@@ -43,14 +43,14 @@ final class ScriptableTorrent: NSObject, NSCopying {
 
     @objc var id: String { torrent.hashString }
     @objc var name: String { torrent.name }
-    @objc var status: String { torrent.status.displayName.lowercased() }
+    @objc var status: String { torrent.status.scriptingName.lowercased() }
     @objc var progress: Double { torrent.displayProgress }
     @objc var downloadRate: Int { Int(torrent.rateDownload) }
     @objc var uploadRate: Int { Int(torrent.rateUpload) }
     @objc var eta: Int { torrent.eta }
     @objc var size: Int { Int(torrent.totalSize) }
     @objc var downloadDir: String { torrent.downloadDir }
-    @objc var priority: String { torrent.bandwidthPriority.displayName.lowercased() }
+    @objc var priority: String { torrent.bandwidthPriority.scriptingName.lowercased() }
     @objc var errorMessage: String { torrent.errorString }
 }
 

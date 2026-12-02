@@ -34,9 +34,9 @@ final class ServerSettingsFormController: NSObject, NSTextFieldDelegate {
     private var fieldRows: [ServerOption: NSView] = [:]
     private var labels: [ServerOption: NSTextField] = [:]
     private var blockers: [ServerOption.Pane: SettingsBlockerView] = [:]
-    let portButton = NSButton(title: "Test Incoming Port", target: nil, action: nil)
+    let portButton = NSButton(title: String(localized: "Test Incoming Port"), target: nil, action: nil)
     let portProtocol = NSPopUpButton()
-    let groupsButton = NSButton(title: "Manage Groups…", target: nil, action: nil)
+    let groupsButton = NSButton(title: String(localized: "Manage Groups…"), target: nil, action: nil)
     private var working = false
     private(set) var availability: ServerSettingsScope.Availability = .connecting
 
@@ -88,21 +88,21 @@ final class ServerSettingsFormController: NSObject, NSTextFieldDelegate {
         add(blocker)
 
         for group in ServerOption.groups(in: pane) {
-            let view = SettingsGroupView(title: group.name, storage: .server, collapsible: group.isCollapsible,
+            let view = SettingsGroupView(title: group.id.title, identifier: group.name, storage: .server, collapsible: group.isCollapsible,
                                          expanded: expansion[group.name] ?? group.isExpandedByDefault)
             view.onToggle = { [weak self] expanded in self?.setExpanded(group.name, expanded) }
-            if let caption = Self.caption(for: group.name) { view.addCaption(caption) }
+            if let caption = Self.caption(for: group.id) { view.addCaption(caption) }
             for key in group.keys {
                 let row = buildField(key.definition)
                 fieldRows[key] = row
                 view.addRow(row)
             }
-            if group.name == "Incoming port" {
+            if group.id == .incomingPort {
                 portProtocol.configure(for: PeerPortProtocol.self)
-                portProtocol.setAccessibilityLabel("Port test IP protocol")
+                portProtocol.setAccessibilityLabel(String(localized: "Port test IP protocol"))
                 portProtocol.setAccessibilityIdentifier("server-options-port-protocol")
                 configureAction(portButton, #selector(testPort(_:)), "server-options-test-port")
-                portButton.toolTip = "Tests the server’s currently applied port, not an unsaved port number."
+                portButton.toolTip = String(localized: "Tests the server’s currently applied port, not an unsaved port number.")
                 let tests = NSStackView(views: [portProtocol, portButton])
                 tests.spacing = 12
                 view.addRow(tests, fullWidth: false)
@@ -110,8 +110,8 @@ final class ServerSettingsFormController: NSObject, NSTextFieldDelegate {
             groupViews[group.name] = view
             add(view)
             // The Mac-side presets sit right after the limits they feed.
-            if group.name == "Turtle mode", let presets {
-                let local = SettingsGroupView(title: "Menu presets", storage: .mac, collapsible: true,
+            if group.id == .turtleMode, let presets {
+                let local = SettingsGroupView(title: String(localized: "Menu presets"), identifier: "Menu presets", storage: .mac, collapsible: true,
                                               expanded: expansion["Menu presets"] ?? true)
                 local.onToggle = { [weak self] expanded in self?.setExpanded("Menu presets", expanded) }
                 local.addRow(presets, fullWidth: false)
@@ -120,10 +120,10 @@ final class ServerSettingsFormController: NSObject, NSTextFieldDelegate {
             }
         }
         if pane == .speed {
-            let groups = SettingsGroupView(title: "Bandwidth groups", storage: .server, collapsible: true,
+            let groups = SettingsGroupView(title: String(localized: "Bandwidth groups"), identifier: "Bandwidth groups", storage: .server, collapsible: true,
                                            expanded: expansion["Bandwidth groups"] ?? false)
             groups.onToggle = { [weak self] expanded in self?.setExpanded("Bandwidth groups", expanded) }
-            groups.addCaption("Groups share limits among the torrents assigned to them. Assign a torrent with Bandwidth Group… in its context menu.")
+            groups.addCaption(String(localized: "Groups share limits among the torrents assigned to them. Assign a torrent with Bandwidth Group… in its context menu."))
             configureAction(groupsButton, #selector(manageGroups(_:)), "server-options-groups")
             groups.addRow(groupsButton, fullWidth: false)
             groupViews["Bandwidth groups"] = groups
@@ -138,30 +138,26 @@ final class ServerSettingsFormController: NSObject, NSTextFieldDelegate {
         return scroll
     }
 
-    private static func caption(for group: String) -> String? {
+    private static func caption(for group: ServerOption.GroupID) -> String? {
         switch group {
-        case "Downloads":
-            "Folder paths are on the server; changing the default folder doesn’t move existing downloads. "
-                + "The Start choice when adding a torrent overrides this default — see also “Show options when adding torrents” in General."
-        case "Queue": "Limits how many torrents run at once."
-        case "Turtle mode": "The alternative limits used while turtle mode is on, from the speed menus or the schedule below."
-        case "Schedule": "Uses the server’s local time zone and can run overnight."
-        case "Added .torrent files":
-            "When on, the server deletes a torrent’s .torrent file once it has added it — including files it picks up from its own "
-                + "watch folder. Stored on the server; it doesn’t touch .torrent files on this Mac (see General ▸ Default when adding torrents). "
-                + "The watch folder itself isn’t available over RPC in Transmission 4.1, so it can’t be shown or changed here; "
-                + "set watch-dir / watch-dir-enabled in the server’s settings.json."
-        case "Authentication": "Failures from all clients count together. Exceeding the threshold locks out RPC authentication until the server restarts."
-        case "Default trackers": "One tracker URL per line; blank lines separate tiers."
-        case "Server scripts": "Paths to existing executable files on the server. This app neither uploads nor runs scripts."
-        default: nil
+        case .downloads:
+            String(localized: "Folder paths are on the server; changing the default folder doesn’t move existing downloads. The Start choice when adding a torrent overrides this default — see also “Show options when adding torrents” in General.")
+        case .queue: String(localized: "Limits how many torrents run at once.")
+        case .turtleMode: String(localized: "The alternative limits used while turtle mode is on, from the speed menus or the schedule below.")
+        case .schedule: String(localized: "Uses the server’s local time zone and can run overnight.")
+        case .addedTorrentFiles:
+            String(localized: "When on, the server deletes a torrent’s .torrent file once it has added it — including files it picks up from its own watch folder. Stored on the server; it doesn’t touch .torrent files on this Mac (see General ▸ Default when adding torrents). The watch folder itself isn’t available over RPC in Transmission 4.1, so it can’t be shown or changed here; set watch-dir / watch-dir-enabled in the server’s settings.json.")
+        case .authentication: String(localized: "Failures from all clients count together. Exceeding the threshold locks out RPC authentication until the server restarts.")
+        case .defaultTrackers: String(localized: "One tracker URL per line; blank lines separate tiers.")
+        case .serverScripts: String(localized: "Paths to existing executable files on the server. This app neither uploads nor runs scripts.")
+        case .seeding, .incompleteDownloads, .stalledTorrents, .speedLimits, .incomingPort, .peers, .peerDiscovery, .performance: nil
         }
     }
 
     private static func footnote(for pane: ServerOption.Pane) -> String? {
         switch pane {
-        case .speed: "1 kB/s = 1,000 bytes per second."
-        case .network: "These settings control the server’s peer connections, not this app’s connection to the server."
+        case .speed: String(localized: "1 kB/s = 1,000 bytes per second.")
+        case .network: String(localized: "These settings control the server’s peer connections, not this app’s connection to the server.")
         default: nil
         }
     }
@@ -173,7 +169,7 @@ final class ServerSettingsFormController: NSObject, NSTextFieldDelegate {
         let widest = ServerOption.definitions.filter { def in
             if case .boolean = def.kind { return false }
             return def.pane == pane && def.key != .scheduleDays
-        }.map { ($0.title + ":").size(withAttributes: [.font: font]).width }.max() ?? 120
+        }.map { String(localized: "\($0.title):").size(withAttributes: [.font: font]).width }.max() ?? 120
         return ceil(widest) + 2
     }
 
@@ -194,7 +190,7 @@ final class ServerSettingsFormController: NSObject, NSTextFieldDelegate {
             return area
         }
         let row = NSView()
-        let label = NSTextField(labelWithString: field.title + ":")
+        let label = NSTextField(labelWithString: String(localized: "\(field.title):"))
         label.translatesAutoresizingMaskIntoConstraints = false
         labels[key] = label
         row.addSubview(label)
@@ -214,7 +210,14 @@ final class ServerSettingsFormController: NSObject, NSTextFieldDelegate {
             days.orientation = .horizontal
             days.spacing = 7
             // RPC bit 0 = Sunday. Display Monday first without changing the mask.
-            let names = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
+            let names = [
+                String(localized: "Sun"), String(localized: "Mon"), String(localized: "Tue"), String(localized: "Wed"),
+                String(localized: "Thu"), String(localized: "Fri"), String(localized: "Sat"),
+            ]
+            let fullNames = [
+                String(localized: "Sunday"), String(localized: "Monday"), String(localized: "Tuesday"),
+                String(localized: "Wednesday"), String(localized: "Thursday"), String(localized: "Friday"), String(localized: "Saturday"),
+            ]
             var buttons: [NSControl] = []
             for day in [1, 2, 3, 4, 5, 6, 0] {
                 let button = NSButton(checkboxWithTitle: names[day], target: self, action: #selector(valueChanged(_:)))
@@ -222,7 +225,7 @@ final class ServerSettingsFormController: NSObject, NSTextFieldDelegate {
                 button.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
                 button.tag = day
                 identify(button, key: key)
-                button.setAccessibilityLabel(["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][day])
+                button.setAccessibilityLabel(fullNames[day])
                 button.setAccessibilityIdentifier("\(key.rawValue)-\(day)")
                 days.addArrangedSubview(button)
                 buttons.append(button)
@@ -294,9 +297,9 @@ final class ServerSettingsFormController: NSObject, NSTextFieldDelegate {
 
     /// Open the group holding `key` (e.g. before focusing it for a validation error).
     func reveal(_ key: ServerOption) {
-        guard let view = groupViews[key.definition.group], !view.isExpanded else { return }
+        guard let view = groupViews[key.definition.group.rawValue], !view.isExpanded else { return }
         view.setExpanded(true)
-        setExpanded(key.definition.group, true)
+        setExpanded(key.definition.group.rawValue, true)
     }
 
     // MARK: - State
@@ -331,7 +334,7 @@ final class ServerSettingsFormController: NSObject, NSTextFieldDelegate {
                         else { known = false }
                     }
                     if !known {
-                        popup.addItem(withTitle: editor.supports(key) ? "Unknown: \(editor.text(key))" : "Unavailable")
+                        popup.addItem(withTitle: editor.supports(key) ? String(localized: "Unknown: \(editor.text(key))") : String(localized: "Unavailable"))
                         popup.selectItem(at: popup.numberOfItems - 1)
                     }
                 } else if let button = control as? NSButton {
@@ -342,7 +345,7 @@ final class ServerSettingsFormController: NSObject, NSTextFieldDelegate {
                     area.stringValue = editor.text(key)
                 } else if let text = control as? NSTextField {
                     text.stringValue = editor.supports(key) ? editor.text(key) : ""
-                    text.placeholderString = editor.supports(key) ? Self.placeholder(for: key) : "Unavailable"
+                    text.placeholderString = editor.supports(key) ? Self.placeholder(for: key) : String(localized: "Unavailable")
                 }
             }
         }
@@ -359,7 +362,7 @@ final class ServerSettingsFormController: NSObject, NSTextFieldDelegate {
             let enabled = !working && editor?.isEditable(key) == true
             for input in inputs {
                 input.isEnabled = enabled
-                input.toolTip = supported || editor == nil ? nil : "Not supported by this server."
+                input.toolTip = supported || editor == nil ? nil : String(localized: "Not supported by this server.")
             }
             labels[key]?.textColor = enabled ? .labelColor : .secondaryLabelColor
         }
@@ -422,9 +425,9 @@ final class SettingsGroupView: NSView {
     private(set) var isExpanded: Bool
 
     /// `storage` nil = no scope tag (e.g. the torrent Properties sheet).
-    init(title: String, storage: ServerSettingsScope.Storage?, collapsible: Bool, expanded: Bool) {
+    init(title: String, identifier: String, storage: ServerSettingsScope.Storage?, collapsible: Bool, expanded: Bool) {
         titleLabel = NSTextField(labelWithString: title)
-        scopeLabel = NSTextField(labelWithString: storage?.rawValue ?? "")
+        scopeLabel = NSTextField(labelWithString: storage?.displayName ?? "")
         self.collapsible = collapsible
         isExpanded = collapsible ? expanded : true
         super.init(frame: .zero)
@@ -445,7 +448,7 @@ final class SettingsGroupView: NSView {
         disclosure.target = self
         disclosure.action = #selector(toggle(_:))
         disclosure.setAccessibilityLabel(title)
-        disclosure.setAccessibilityIdentifier("settings-group-\(title)")
+        disclosure.setAccessibilityIdentifier("settings-group-\(identifier)")
         disclosure.isHidden = !collapsible
         let header = NSStackView(views: [disclosure, titleLabel, scopeLabel])
         header.spacing = 6
@@ -512,8 +515,8 @@ final class SettingsGroupView: NSView {
 final class SettingsBlockerView: NSView {
     let message = NSTextField(wrappingLabelWithString: "")
     let spinner = NSProgressIndicator()
-    let retryButton = NSButton(title: "Retry", target: nil, action: nil)
-    let testButton = NSButton(title: "Test Connection", target: nil, action: nil)
+    let retryButton = NSButton(title: String(localized: "Retry"), target: nil, action: nil)
+    let testButton = NSButton(title: String(localized: "Test Connection"), target: nil, action: nil)
 
     override init(frame: NSRect) {
         super.init(frame: frame)
@@ -554,13 +557,13 @@ final class SettingsBlockerView: NSView {
             message.stringValue = ""
             offline = false
         case .unsavedNewServer:
-            message.stringValue = "Apply the connection first. Server settings appear once this server is saved and reachable."
+            message.stringValue = String(localized: "Apply the connection first. Server settings appear once this server is saved and reachable.")
             offline = false
         case .connecting:
-            message.stringValue = "Connecting to \(serverName)…"
+            message.stringValue = String(localized: "Connecting to \(serverName)…")
             offline = false
         case .offline(let detail):
-            message.stringValue = "Can’t reach \(serverName). \(detail)"
+            message.stringValue = String(localized: "Can’t reach \(serverName). \(detail)")
             offline = true
         }
         // Hidden (and so detached from the stack) unless connecting, so the message
@@ -627,7 +630,7 @@ final class ServerOptionsTextArea: NSControl, NSTextViewDelegate {
         didSet { textView.isEditable = isEnabled; textView.textColor = isEnabled ? .textColor : .disabledControlTextColor }
     }
     override convenience init(frame: NSRect) {
-        self.init(frame: frame, accessibilityLabel: "Default trackers, one URL per line", identifier: "default-trackers-text")
+        self.init(frame: frame, accessibilityLabel: String(localized: "Default trackers, one URL per line"), identifier: "default-trackers-text")
     }
     init(frame: NSRect = .zero, accessibilityLabel: String, identifier: String, height: CGFloat = 110) {
         super.init(frame: frame)

@@ -135,20 +135,20 @@ enum TransmissionRPCWire {
     /// Use only the error code, never the daemon's message or data.
     private static func errorDetail(code: Int) -> String {
         switch code {
-        case -32700: "invalid JSON in the request"
-        case -32600: "invalid RPC request"
-        case -32601: "unsupported RPC method"
-        case -32602: "invalid request parameters"
-        case -32603: "internal server error"
-        case 1: "tracker changes were rejected"
-        case 2: "invalid tracker list"
-        case 3: "an absolute path on the server is required"
-        case 4: "unrecognized torrent data or magnet link"
-        case 5: "system error on the server"
-        case 6: "file index out of range"
-        case 7: "piece index out of range"
-        case 8: "the server’s HTTP request failed"
-        case 9: "invalid .torrent data"
+        case -32700: String(localized: "invalid JSON in the request")
+        case -32600: String(localized: "invalid RPC request")
+        case -32601: String(localized: "unsupported RPC method")
+        case -32602: String(localized: "invalid request parameters")
+        case -32603: String(localized: "internal server error")
+        case 1: String(localized: "tracker changes were rejected")
+        case 2: String(localized: "invalid tracker list")
+        case 3: String(localized: "an absolute path on the server is required")
+        case 4: String(localized: "unrecognized torrent data or magnet link")
+        case 5: String(localized: "system error on the server")
+        case 6: String(localized: "file index out of range")
+        case 7: String(localized: "piece index out of range")
+        case 8: String(localized: "the server’s HTTP request failed")
+        case 9: String(localized: "invalid .torrent data")
         default: "JSON-RPC (\(code))"
         }
     }
