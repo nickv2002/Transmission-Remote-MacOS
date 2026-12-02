@@ -6,7 +6,7 @@ History lives in `CHANGELOG.md`, git, and `.context/` (numbered plans `01`–`08
 
 ## What exists
 
-Verified against the owner's real server (~1040 torrents, Transmission 4.1.2):
+Verified against the owner's real server (~1180 torrents, Transmission 4.1.3):
 
 - **List/actions:** live torrent list with state-coloured progress bar, sortable/hideable/reorderable columns (Size, Uploaded, Ratio Limit, Added, Tracker, Error, Seeds, Peers, Priority hidden by default; `#` queue position is shown); right-click marks the current priority with a ✓ (several for a mixed selection, in both the torrent and Files menus — set by the submenu `NSMenuDelegate`, `updatePriorityMarks`), start/stop/force-start/rename/move/verify/queue-move/priority/remove, fuzzy/exact toolbar search, sidebar filter groups (Status / Trackers / Folders, reorderable, live counts), status bar with per-status counts, free space and a rate sparkline.
 - **Detail pane tabs:** Info (incl. piece map and speed sparkline), Files (tri-state wanted tree, priorities; folder actions apply to every file beneath), Trackers (read-only), Peers (flag letters explained by a hover tooltip, `PeerFlagLegend`; optional Country column, see *Peer countries*). Tabs fetch on demand, only while visible and exactly one torrent is selected, and preserve selection/focus across polls. Sort logic lives in Foundation-only types in `Models.swift` (`PeerSortKey`, `TrackerSortKey`, `TorrentPieces`) and `TorrentFileTree.swift`.
@@ -27,7 +27,8 @@ Main window:
 - `ToolbarLayoutAppKit.swift` — `NSWindow.apply(toolbarLayout:)`, the display-mode observer and menu filter. `ToolbarGroups.swift` — toolbar groups and config migration. `PopUpEnum.swift` — use it for every enum-backed `NSPopUpButton`.
 
 Networking:
-- `TransmissionClient.swift` — `actor` over `URLSession`; Basic auth, the 409 / `X-Transmission-Session-Id` retry, typed RPC wrappers, `RequestHeaderSource`s, redirects refused (`RedirectRefuser`).
+- `TransmissionClient.swift` — `actor` over `URLSession`; Basic auth, the 409 / `X-Transmission-Session-Id` retry, typed RPC wrappers, `RequestHeaderSource`s, redirects refused (`RedirectRefuser`). It speaks JSON-RPC 2.0 to Transmission 4.1+ and falls back to the legacy protocol only on the exact method-not-recognized rejection; writes are never replayed in the other dialect.
+- `TransmissionRPCWire.swift` — both dialects' envelopes and name mapping. Callers use the legacy spellings. The torrent list decodes in one pass (`RowSpelledResult` + `Decoder.rowContainer`), so a new nested field in a torrent or tracker row needs its modern name in `torrentFields`/`trackerFields`.
 - `RefreshController.swift` — `@MainActor` poll loop (~4s, configurable): connection state, `session-get` each tick, pause-on-minimize, download dir + free space, `RateHistory`.
 - `HostCandidates.swift` — host-list parsing + `ConnectionResolver`. `ConnectionDiagnostics.swift` — Test Connection error→message mapping. `ServerIdentity.swift` — stable ids, `SelectedServerStore`, `LastGoodHostStore`.
 - `TorrentLink.swift` (magnet/URL/info-hash recognition), `PathMapping.swift`, `DefaultHandlers.swift` (Launch Services default-app status + Make Default).
@@ -154,6 +155,7 @@ xcodebuild -project TransmissionRemote.xcodeproj -scheme TransmissionRemote -con
 **Policy.** The default run is hermetic: no daemon, no port probes, same answer on any machine. Daemon-backed tests are opt-in via env vars (forward with the `TEST_RUNNER_` prefix); skips in the default run are fine, a skip in opt-in mode is a failure. Tests needing files must generate them, not read `~/Downloads`.
 
 - **Fixture gate:** `make fixture-test` / `scripts/fixture/run-tests.sh` runs `FixtureTransmissionTests`, `FixtureConcurrencyTests`, `FixtureFailoverTests`, `FixtureProxyTests` against Docker (a Transmission daemon + an nginx sidecar on host port **19092**; `scripts/fixture/nginx.conf`) and exits non-zero on any skip. The sidecar has `/redirect/…` (302 to another host), `/gated/…` (forwards only with `X-Fixture-Token: fixture-token`), `/access/…` (mimics Managed OAuth: 401 Bearer unless `cf-access-token: fixture-access-token`) and `/access-legacy/…` (302 to the login page).
+- **RPC matrix** (ad hoc, needs Docker): `make rpc-matrix` runs both dialects against pinned Transmission 3.00–4.1.3 images; run it after changing the wire layer. `TEST_RUNNER_RUN_RPC_BENCHMARK=1` times list decoding (see `TransmissionRPCDecodeBenchmarkTests`).
 - **Live tests** (`LiveConnectionTests`, `TEST_RUNNER_RUN_LIVE_TRANSMISSION_TESTS=1`) hit the real daemon, reading credentials from the legacy JSONC at runtime. Cleartext-HTTP cases `XCTSkip` in the `xctest` runner (its ATS ignores the bundle's `Info.plist`); verify those via the app + `curl`.
 - **Real-Keychain round trip** is opt-in: `TEST_RUNNER_RUN_KEYCHAIN_TESTS=1`.
 - **`ScriptingDictionaryTests`** cross-checks `Resources/TransmissionRemote.sdef` against `Sources/Scripting.swift` by source text (every `cocoa class` ⇄ `@objc(...)`).
