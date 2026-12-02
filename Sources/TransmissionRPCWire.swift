@@ -75,6 +75,12 @@ enum TransmissionRPCWire {
             return response
         }
 
+        // The poll's list is the one large response, so it skips the rewrite below.
+        if method == Method.torrentGet.rawValue, type == TorrentListArguments.self,
+           let arguments = decodeInOnePass(type, from: data, id: id) {
+            return RPCResponse(result: "success", arguments: arguments)
+        }
+
         guard let method = Method(rawValue: method), let object = object(from: data) else {
             throw TransmissionError.decodingFailed("invalid JSON-RPC response")
         }
@@ -94,6 +100,36 @@ enum TransmissionRPCWire {
             }
         }
     }
+
+    private struct Reply<Result: Decodable>: Decodable {
+        let jsonrpc: String
+        let id: Int
+        let result: Result
+        let hasError: Bool
+
+        private enum CodingKeys: CodingKey { case jsonrpc, id, result, error }
+
+        init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            jsonrpc = try c.decode(String.self, forKey: .jsonrpc)
+            id = try c.decode(Int.self, forKey: .id)
+            result = try c.decode(Result.self, forKey: .result)
+            hasError = c.contains(.error)
+        }
+    }
+
+    /// Only for types that read their fields through `Decoder.rowContainer`.
+    /// Nil for anything but a good reply, which then takes the general path and
+    /// gets its error there.
+    private static func decodeInOnePass<Result: Decodable>(_ type: Result.Type, from data: Data, id: Int) -> Result? {
+        let decoder = JSONDecoder()
+        decoder.userInfo[rowNamesKey] = modernRowNames
+        guard let reply = try? decoder.decode(Reply<Result>.self, from: data),
+              reply.jsonrpc == "2.0", reply.id == id, !reply.hasError else { return nil }
+        return reply.result
+    }
+
+    fileprivate static let rowNamesKey = CodingUserInfoKey(rawValue: "TransmissionRPCWire.rowNames")!
 
     /// Use only the error code, never the daemon's message or data.
     private static func errorDetail(code: Int) -> String {
@@ -223,6 +259,9 @@ enum TransmissionRPCWire {
         "uploadLimit": "upload_limit", "uploadLimited": "upload_limited",
     ]
 
+    /// Legacy → modern spelling for a torrent row and its trackers.
+    static let modernRowNames = torrentFields.merging(trackerFields) { first, _ in first }
+
     private static func modernParameters(_ arguments: [String: Any], method: Method) -> [String: Any] {
         var params = arguments
         switch method {
@@ -312,5 +351,85 @@ enum TransmissionRPCWire {
             }
         }
         return normalized
+    }
+}
+
+/// A row's fields, looked up under the spelling of the response being decoded.
+struct RPCRowContainer<Key: CodingKey> {
+    private struct Name: CodingKey {
+        let stringValue: String
+        var intValue: Int? { nil }
+        init(_ string: String) { stringValue = string }
+        init?(stringValue: String) { self.stringValue = stringValue }
+        init?(intValue: Int) { nil }
+    }
+
+    private let base: KeyedDecodingContainer<Name>
+    private let names: [String: String]
+
+    fileprivate init(_ decoder: Decoder) throws {
+        base = try decoder.container(keyedBy: Name.self)
+        names = decoder.userInfo[TransmissionRPCWire.rowNamesKey] as? [String: String] ?? [:]
+    }
+
+    private func name(_ key: Key) -> Name {
+        Name(names[key.stringValue] ?? key.stringValue)
+    }
+
+    // The concrete overloads matter: through the generic ones alone, even legacy
+    // list decoding was about 1.6x slower.
+    func decode(_ type: Bool.Type, forKey key: Key) throws -> Bool {
+        try base.decode(type, forKey: name(key))
+    }
+
+    func decodeIfPresent(_ type: Bool.Type, forKey key: Key) throws -> Bool? {
+        try base.decodeIfPresent(type, forKey: name(key))
+    }
+
+    func decode(_ type: Int.Type, forKey key: Key) throws -> Int {
+        try base.decode(type, forKey: name(key))
+    }
+
+    func decodeIfPresent(_ type: Int.Type, forKey key: Key) throws -> Int? {
+        try base.decodeIfPresent(type, forKey: name(key))
+    }
+
+    func decode(_ type: Int64.Type, forKey key: Key) throws -> Int64 {
+        try base.decode(type, forKey: name(key))
+    }
+
+    func decodeIfPresent(_ type: Int64.Type, forKey key: Key) throws -> Int64? {
+        try base.decodeIfPresent(type, forKey: name(key))
+    }
+
+    func decode(_ type: Double.Type, forKey key: Key) throws -> Double {
+        try base.decode(type, forKey: name(key))
+    }
+
+    func decodeIfPresent(_ type: Double.Type, forKey key: Key) throws -> Double? {
+        try base.decodeIfPresent(type, forKey: name(key))
+    }
+
+    func decode(_ type: String.Type, forKey key: Key) throws -> String {
+        try base.decode(type, forKey: name(key))
+    }
+
+    func decodeIfPresent(_ type: String.Type, forKey key: Key) throws -> String? {
+        try base.decodeIfPresent(type, forKey: name(key))
+    }
+
+    func decode<T: Decodable>(_ type: T.Type, forKey key: Key) throws -> T {
+        try base.decode(type, forKey: name(key))
+    }
+
+    func decodeIfPresent<T: Decodable>(_ type: T.Type, forKey key: Key) throws -> T? {
+        try base.decodeIfPresent(type, forKey: name(key))
+    }
+}
+
+extension Decoder {
+    /// Use in place of `container(keyedBy:)` for types on the single-pass path.
+    func rowContainer<Key: CodingKey>(keyedBy _: Key.Type) throws -> RPCRowContainer<Key> {
+        try RPCRowContainer(self)
     }
 }

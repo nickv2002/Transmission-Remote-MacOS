@@ -162,7 +162,7 @@ struct Torrent: Codable, Sendable, Identifiable, Equatable {
     /// (`firstFetchFields`) omit them for a faster cold paint while a later full
     /// poll fills them in — and makes decoding robust to protocol variance.
     init(from decoder: Decoder) throws {
-        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let c = try decoder.rowContainer(keyedBy: CodingKeys.self)
         id = try c.decode(Int.self, forKey: .id)
         name = try c.decode(String.self, forKey: .name)
         statusRaw = try c.decode(Int.self, forKey: .statusRaw)
@@ -492,7 +492,7 @@ struct TrackerStatsInfo: Codable, Sendable, Equatable, Identifiable {
     }
 
     init(from decoder: Decoder) throws {
-        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let c = try decoder.rowContainer(keyedBy: CodingKeys.self)
         id = try c.decodeIfPresent(Int.self, forKey: .id) ?? 0
         announce = try c.decodeIfPresent(String.self, forKey: .announce) ?? ""
         announceState = try c.decodeIfPresent(Int.self, forKey: .announceState) ?? 0

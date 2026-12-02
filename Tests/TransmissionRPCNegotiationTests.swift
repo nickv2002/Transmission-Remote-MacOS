@@ -203,4 +203,47 @@ struct TransmissionRPCNegotiationTests {
         let add = try #require(sent[4]["params"] as? [String: Any])
         #expect(add["download_dir"] as? String == directory && add["paused"] as? Bool == true)
     }
+
+    private func decodeList(_ data: Data, dialect: TransmissionRPCWire.Dialect) throws -> [Torrent] {
+        let reply = try TransmissionRPCWire.decode(TorrentListArguments.self, from: data, dialect: dialect,
+                                                   method: "torrent-get", id: TorrentRowFixture.requestID)
+        return try #require(reply.arguments).torrents
+    }
+
+    /// The list is decoded in one pass with its own field spelling, so every
+    /// requested field has to survive it.
+    @Test func aModernTorrentListDecodesLikeTheLegacyOne() throws {
+        // Index 4 keeps every value away from the decoder's defaults.
+        let row = TorrentRowFixture.legacy(4)
+        #expect(Set(row.keys) == Set(Torrent.requestedFields))
+        let legacy = try decodeList(TorrentRowFixture.response([row], dialect: .legacy), dialect: .legacy)
+        let modern = try decodeList(TorrentRowFixture.response([row], dialect: .modern), dialect: .modern)
+        #expect(modern == legacy)
+        #expect(modern.first?.trackerStats.first?.seederCount == 12)
+    }
+
+    @Test(arguments: [
+        #"{"jsonrpc":"2.0","id":8,"result":{"torrents":[]}}"#,
+        #"{"jsonrpc":"2.0","id":true,"result":{"torrents":[]}}"#,
+        #"{"jsonrpc":"1.0","id":7,"result":{"torrents":[]}}"#,
+        #"{"id":7,"result":{"torrents":[]}}"#,
+        #"{"jsonrpc":"2.0","id":7,"result":{"torrents":[]},"error":{"code":1,"message":"no"}}"#,
+        #"{"jsonrpc":"2.0","id":7,"result":{"torrents":[]},"error":null}"#,
+        #"{"jsonrpc":"2.0","id":7,"result":{}}"#,
+    ])
+    func aBadTorrentListReplyIsRejected(_ body: String) {
+        #expect(throws: TransmissionError.self) { try decodeList(Data(body.utf8), dialect: .modern) }
+    }
+
+    @Test func aTorrentListErrorKeepsItsCategoryWithoutEchoingServerText() {
+        let body = #"{"jsonrpc":"2.0","id":7,"error":{"code":3,"message":"fixture-private-message"}}"#
+        do {
+            _ = try decodeList(Data(body.utf8), dialect: .modern)
+            Issue.record("Expected the daemon's error")
+        } catch TransmissionError.rpcError(let detail) {
+            #expect(detail == "an absolute path on the server is required")
+        } catch {
+            Issue.record("Unexpected \(error)")
+        }
+    }
 }
