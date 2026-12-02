@@ -15,7 +15,8 @@ struct RequestHeadersTests {
     }
 
     private func client(_ server: ServerConfig, sources: [any RequestHeaderSource] = []) throws -> TransmissionClient {
-        try TransmissionClient(server: server, configuration: StubURLProtocol.configuration(), headerSources: sources)
+        try TransmissionClient(server: server, configuration: StubURLProtocol.configuration(), headerSources: sources,
+                               negotiatedDialect: .legacy)
     }
 
     @Test func configuredHeadersAreSentInOrder() async throws {

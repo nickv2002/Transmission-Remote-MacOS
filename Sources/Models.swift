@@ -162,7 +162,7 @@ struct Torrent: Codable, Sendable, Identifiable, Equatable {
     /// (`firstFetchFields`) omit them for a faster cold paint while a later full
     /// poll fills them in — and makes decoding robust to protocol variance.
     init(from decoder: Decoder) throws {
-        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let c = try decoder.rowContainer(keyedBy: CodingKeys.self)
         id = try c.decode(Int.self, forKey: .id)
         name = try c.decode(String.self, forKey: .name)
         statusRaw = try c.decode(Int.self, forKey: .statusRaw)
@@ -492,7 +492,7 @@ struct TrackerStatsInfo: Codable, Sendable, Equatable, Identifiable {
     }
 
     init(from decoder: Decoder) throws {
-        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let c = try decoder.rowContainer(keyedBy: CodingKeys.self)
         id = try c.decodeIfPresent(Int.self, forKey: .id) ?? 0
         announce = try c.decodeIfPresent(String.self, forKey: .announce) ?? ""
         announceState = try c.decodeIfPresent(Int.self, forKey: .announceState) ?? 0
@@ -651,6 +651,33 @@ struct SpeedLimits: Equatable, Sendable {
     }
 }
 
+/// Feature versions from the Transmission RPC revision history. JSON-RPC
+/// transport selection does not imply that optional response fields exist.
+struct TransmissionRPCCapabilities: Sendable {
+    private let semantic: (major: Int, minor: Int, patch: Int, stable: Int)?
+    private let legacy: Int?
+
+    init(semantic: String?, legacy: Int?) {
+        self.legacy = legacy
+        if let match = semantic?.wholeMatch(of: #/(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?/#),
+           let major = Int(match.1), let minor = Int(match.2), let patch = Int(match.3) {
+            self.semantic = (major, minor, patch, match.4 == nil ? 1 : 0)
+        } else {
+            self.semantic = nil
+        }
+    }
+
+    var supportsSeedIdle: Bool { allows(3, 4, legacy: 10) }
+    var supportsTrackerList: Bool { allows(5, 3, legacy: 17) }
+    var supportsGroups: Bool { allows(5, 3, legacy: 17) }
+    var supportsPortProtocol: Bool { allows(6, 0, legacy: 18) }
+
+    private func allows(_ major: Int, _ minor: Int, legacy minimum: Int) -> Bool {
+        if (legacy ?? 0) >= minimum { return true }
+        return semantic.map { $0 >= (major, minor, 0, 1) } ?? false
+    }
+}
+
 /// Subset of `session-get` we care about: version, download dir, and the
 /// speed-limit state. Speed fields are optional because older daemons omit them.
 struct SessionInfo: Codable, Sendable {
@@ -785,6 +812,11 @@ struct RPCResponse<Arguments: Decodable>: Decodable {
     let result: String
     let arguments: Arguments?
 
+    init(result: String, arguments: Arguments?) {
+        self.result = result
+        self.arguments = arguments
+    }
+
     private enum CodingKeys: String, CodingKey { case result, arguments }
 
     init(from decoder: Decoder) throws {
@@ -797,7 +829,7 @@ struct RPCResponse<Arguments: Decodable>: Decodable {
 }
 
 /// Decoded `arguments` for `torrent-get`.
-struct TorrentListArguments: Decodable, Sendable {
+struct TorrentListArguments: RowSpelledResult, Sendable {
     let torrents: [Torrent]
 }
 
@@ -814,6 +846,22 @@ private struct RawFile: Decodable {
 private struct RawFileStat: Decodable {
     let wanted: Bool
     let priority: Int
+
+    private enum CodingKeys: CodingKey { case wanted, priority }
+
+    init(from decoder: Decoder) throws {
+        let fields = try decoder.container(keyedBy: CodingKeys.self)
+        if let flag = try? fields.decode(Bool.self, forKey: .wanted) {
+            wanted = flag
+        } else {
+            let number = try fields.decode(Int.self, forKey: .wanted)
+            guard number == 0 || number == 1 else {
+                throw DecodingError.dataCorruptedError(forKey: .wanted, in: fields, debugDescription: "invalid file wanted flag")
+            }
+            wanted = number == 1
+        }
+        priority = try fields.decode(Int.self, forKey: .priority)
+    }
 }
 
 /// One torrent's `files` + `fileStats`, merged into `[TorrentFile]`.
