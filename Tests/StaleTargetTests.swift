@@ -38,10 +38,28 @@ struct StaleTargetTests {
         #expect(c.selectionForAction(rename).isEmpty)
     }
 
-    @Test func aReconnectingSettingsSaveDropsTheOldTorrents() throws {
+    @Test func aClosedRowMenuLeavesNoShortcutOnItsOldRows() throws {
         let c = controller()
         defer { c.window?.close() }
         try select("A", in: c)
+        c.menuNeedsUpdate(try #require(c.tableView.menu))
+        try select("B", in: c)
+
+        let save = try #require(NSEvent.keyEvent(
+            with: .keyDown, location: .zero, modifierFlags: .command, timestamp: 0,
+            windowNumber: c.window?.windowNumber ?? 0, context: nil,
+            characters: "s", charactersIgnoringModifiers: "s", isARepeat: false, keyCode: 1))
+        #expect(!c.tableView.performKeyEquivalent(with: save))
+        #expect(c.window?.performKeyEquivalent(with: save) == false)
+    }
+
+    @Test func aReconnectingSettingsSaveDropsTheOldTorrents() throws {
+        let c = controller()
+        defer { c.window?.close() }
+        let files = try #require(c.detailTabView.tabViewItems.first { ($0.identifier as? String) == "files" })
+        c.detailTabView.selectTabViewItem(files)
+        try select("A", in: c)
+        #expect(c.filesTorrentId == 1)
 
         var config = AppConfig.default
         c.applyConfig(config)
