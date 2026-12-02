@@ -41,8 +41,10 @@ struct LocalizationCatalogTests {
         "es": ["one", "many", "other"],
         "fr": ["one", "many", "other"],
         "ja": ["other"],
+        "pt-BR": ["one", "many", "other"],
         "ru": ["one", "few", "many", "other"],
         "uk": ["one", "few", "many", "other"],
+        "zh-Hans": ["other"],
     ]
 
     @Test func everyCatalogLanguageIsChecked() throws {
