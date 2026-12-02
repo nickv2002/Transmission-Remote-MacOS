@@ -282,22 +282,14 @@ struct ServerOptionsSnapshot: Decodable, Sendable, Equatable {
         self.rpcSemver = rpcSemver
     }
 
-    private struct Key: CodingKey {
-        let stringValue: String
-        var intValue: Int? { nil }
-        init(_ string: String) { stringValue = string }
-        init?(stringValue: String) { self.stringValue = stringValue }
-        init?(intValue: Int) { return nil }
-    }
-
     init(from decoder: Decoder) throws {
-        let c = try decoder.container(keyedBy: Key.self)
-        version = try c.decode(String.self, forKey: Key("version"))
-        rpcVersion = try c.decodeIfPresent(Int.self, forKey: Key("rpc-version"))
-        rpcSemver = try? c.decode(String.self, forKey: Key("rpc-version-semver"))
+        let c = try decoder.container(keyedBy: StringCodingKey.self)
+        version = try c.decode(String.self, forKey: StringCodingKey("version"))
+        rpcVersion = try c.decodeIfPresent(Int.self, forKey: StringCodingKey("rpc-version"))
+        rpcSemver = try? c.decode(String.self, forKey: StringCodingKey("rpc-version-semver"))
         values = [:]
         for field in ServerOption.definitions {
-            let key = Key(field.key.rawValue)
+            let key = StringCodingKey(field.key.rawValue)
             guard c.contains(key), try !c.decodeNil(forKey: key) else { continue }
             switch field.kind {
             case .boolean: values[field.key] = .bool(try c.decode(Bool.self, forKey: key))

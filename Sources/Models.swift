@@ -829,7 +829,7 @@ struct RPCResponse<Arguments: Decodable>: Decodable {
 }
 
 /// Decoded `arguments` for `torrent-get`.
-struct TorrentListArguments: Decodable, Sendable {
+struct TorrentListArguments: RowSpelledResult, Sendable {
     let torrents: [Torrent]
 }
 

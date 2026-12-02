@@ -76,7 +76,7 @@ enum TransmissionRPCWire {
         }
 
         // The poll's list is the one large response, so it skips the rewrite below.
-        if method == Method.torrentGet.rawValue, type == TorrentListArguments.self,
+        if method == Method.torrentGet.rawValue, type is any RowSpelledResult.Type,
            let arguments = decodeInOnePass(type, from: data, id: id) {
             return RPCResponse(result: "success", arguments: arguments)
         }
@@ -118,10 +118,11 @@ enum TransmissionRPCWire {
         }
     }
 
-    /// Only for types that read their fields through `Decoder.rowContainer`.
-    /// Nil for anything but a good reply, which then takes the general path and
-    /// gets its error there.
-    private static func decodeInOnePass<Result: Decodable>(_ type: Result.Type, from data: Data, id: Int) -> Result? {
+    /// For a `RowSpelledResult`. Nil on any failure, which then takes the general
+    /// path and gets its error there; that path also owns the full envelope
+    /// rules (`ModernResponse`), so keep the two in step. Internal so a test can
+    /// tell this path from the fallback.
+    static func decodeInOnePass<Result: Decodable>(_ type: Result.Type, from data: Data, id: Int) -> Result? {
         let decoder = JSONDecoder()
         decoder.userInfo[rowNamesKey] = modernRowNames
         guard let reply = try? decoder.decode(Reply<Result>.self, from: data),
@@ -260,7 +261,7 @@ enum TransmissionRPCWire {
     ]
 
     /// Legacy → modern spelling for a torrent row and its trackers.
-    static let modernRowNames = torrentFields.merging(trackerFields) { first, _ in first }
+    private static let modernRowNames = torrentFields.merging(trackerFields) { first, _ in first }
 
     private static func modernParameters(_ arguments: [String: Any], method: Method) -> [String: Any] {
         var params = arguments
@@ -356,32 +357,20 @@ enum TransmissionRPCWire {
 
 /// A row's fields, looked up under the spelling of the response being decoded.
 struct RPCRowContainer<Key: CodingKey> {
-    private struct Name: CodingKey {
-        let stringValue: String
-        var intValue: Int? { nil }
-        init(_ string: String) { stringValue = string }
-        init?(stringValue: String) { self.stringValue = stringValue }
-        init?(intValue: Int) { nil }
-    }
-
-    private let base: KeyedDecodingContainer<Name>
+    private let base: KeyedDecodingContainer<StringCodingKey>
     private let names: [String: String]
 
     fileprivate init(_ decoder: Decoder) throws {
-        base = try decoder.container(keyedBy: Name.self)
+        base = try decoder.container(keyedBy: StringCodingKey.self)
         names = decoder.userInfo[TransmissionRPCWire.rowNamesKey] as? [String: String] ?? [:]
     }
 
-    private func name(_ key: Key) -> Name {
-        Name(names[key.stringValue] ?? key.stringValue)
+    private func name(_ key: Key) -> StringCodingKey {
+        StringCodingKey(names[key.stringValue] ?? key.stringValue)
     }
 
     // The concrete overloads matter: through the generic ones alone, even legacy
     // list decoding was about 1.6x slower.
-    func decode(_ type: Bool.Type, forKey key: Key) throws -> Bool {
-        try base.decode(type, forKey: name(key))
-    }
-
     func decodeIfPresent(_ type: Bool.Type, forKey key: Key) throws -> Bool? {
         try base.decodeIfPresent(type, forKey: name(key))
     }
@@ -418,10 +407,6 @@ struct RPCRowContainer<Key: CodingKey> {
         try base.decodeIfPresent(type, forKey: name(key))
     }
 
-    func decode<T: Decodable>(_ type: T.Type, forKey key: Key) throws -> T {
-        try base.decode(type, forKey: name(key))
-    }
-
     func decodeIfPresent<T: Decodable>(_ type: T.Type, forKey key: Key) throws -> T? {
         try base.decodeIfPresent(type, forKey: name(key))
     }
@@ -432,4 +417,16 @@ extension Decoder {
     func rowContainer<Key: CodingKey>(keyedBy _: Key.Type) throws -> RPCRowContainer<Key> {
         try RPCRowContainer(self)
     }
+}
+
+/// A result whose rows read their fields through `Decoder.rowContainer`, so it
+/// can be decoded straight from either dialect's spelling.
+protocol RowSpelledResult: Decodable {}
+
+struct StringCodingKey: CodingKey {
+    let stringValue: String
+    var intValue: Int? { nil }
+    init(_ string: String) { stringValue = string }
+    init?(stringValue: String) { self.stringValue = stringValue }
+    init?(intValue: Int) { nil }
 }

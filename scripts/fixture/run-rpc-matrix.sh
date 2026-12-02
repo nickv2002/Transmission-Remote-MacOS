@@ -82,18 +82,13 @@ for entry in "$@"; do
     mkdir -p "$config" "$downloads"
     settings="$config/settings.json"
     cp "$DIR/settings.json.template" "$settings"
-    plutil -replace rpc-bind-address -string 127.0.0.1 "$settings"
-    plutil -replace rpc-port -integer "$PORT" "$settings"
     plutil -replace rpc-url -string "$rpc_prefix" "$settings"
     plutil -replace rpc-password -string "$nonce" "$settings"
     plutil -replace download-dir -string "$downloads" "$settings"
     plutil -replace peer-port-random-on-start -bool true "$settings"
     if [ "$daemon" = docker ]; then
-        # The container is published on loopback only; inside it the daemon has
-        # to listen on every interface and accept Docker's gateway address.
-        plutil -replace rpc-bind-address -string 0.0.0.0 "$settings"
-        plutil -replace rpc-port -integer 9091 "$settings"
-        plutil -replace rpc-whitelist-enabled -bool false "$settings"
+        # The template's bind address, port and open whitelist suit a container,
+        # which is published on loopback only.
         plutil -convert json -r "$settings"
         container_running=true
         # Downloads mount at the host path so the test can check the files.
@@ -101,6 +96,8 @@ for entry in "$@"; do
             -p "127.0.0.1:$PORT:9091" -v "$config:/config" -v "$downloads:$downloads" \
             "lscr.io/linuxserver/transmission@sha256:$digest" >/dev/null
     else
+        plutil -replace rpc-bind-address -string 127.0.0.1 "$settings"
+        plutil -replace rpc-port -integer "$PORT" "$settings"
         plutil -insert bind-address-ipv4 -string 127.0.0.1 "$settings"
         plutil -insert bind-address-ipv6 -string ::1 "$settings"
         plutil -convert json "$settings"
@@ -109,7 +106,11 @@ for entry in "$@"; do
     fi
     ready=false
     for ((attempt = 0; attempt < 30; attempt++)); do
-        [ -z "$daemon_pid" ] || kill -0 "$daemon_pid" 2>/dev/null || break
+        if [ -n "$daemon_pid" ]; then
+            kill -0 "$daemon_pid" 2>/dev/null || break
+        else
+            [ "$(docker inspect -f '{{.State.Running}}' "$CONTAINER" 2>/dev/null)" = true ] || break
+        fi
         status="$(curl --noproxy '*' -s -o /dev/null -w '%{http_code}' --max-time 1 \
             -u "fixture:$nonce" -H 'Content-Type: application/json' --data '{}' \
             "http://127.0.0.1:$PORT${rpc_prefix}rpc" || true)"
@@ -121,6 +122,7 @@ for entry in "$@"; do
     done
     if [ "$ready" != true ]; then
         echo "Transmission $version did not open its disposable RPC endpoint." >&2
+        [ -z "$container_running" ] || docker logs --tail 20 "$CONTAINER" >&2
         exit 1
     fi
 

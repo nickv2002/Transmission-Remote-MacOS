@@ -12,8 +12,8 @@ set -uo pipefail
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$DIR/../.." && pwd)"
 
-# Supplying version=/absolute/path/to/transmission-daemon entries runs the
-# pinned native protocol matrix instead of the Docker fixture.
+# Supplying version=/absolute/path/to/transmission-daemon or version=docker
+# entries runs the RPC dialect matrix instead of the fixture tests.
 if [ "$#" -gt 0 ]; then
     exec bash "$DIR/run-rpc-matrix.sh" "$@"
 fi

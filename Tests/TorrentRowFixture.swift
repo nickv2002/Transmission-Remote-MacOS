@@ -37,10 +37,34 @@ enum TorrentRowFixture {
         return try JSONSerialization.data(withJSONObject: object)
     }
 
+    static func decode(_ data: Data, dialect: TransmissionRPCWire.Dialect) throws -> [Torrent] {
+        let reply = try TransmissionRPCWire.decode(TorrentListArguments.self, from: data, dialect: dialect,
+                                                   method: "torrent-get", id: requestID)
+        return reply.arguments?.torrents ?? []
+    }
+
+    /// The daemon's JSON-RPC 2.0 spellings, written out here rather than read
+    /// from the app's table so that a wrong entry there fails a test.
+    private static let modernNames = [
+        "activityDate": "activity_date", "addedDate": "added_date", "bandwidthPriority": "bandwidth_priority",
+        "doneDate": "done_date", "downloadDir": "download_dir", "downloadedEver": "downloaded_ever",
+        "errorString": "error_string", "hashString": "hash_string", "isFinished": "is_finished",
+        "leftUntilDone": "left_until_done", "peersConnected": "peers_connected",
+        "peersGettingFromUs": "peers_getting_from_us", "peersSendingToUs": "peers_sending_to_us",
+        "percentDone": "percent_done", "queuePosition": "queue_position", "rateDownload": "rate_download",
+        "rateUpload": "rate_upload", "recheckProgress": "recheck_progress", "seedRatioLimit": "seed_ratio_limit",
+        "seedRatioMode": "seed_ratio_mode", "sizeWhenDone": "size_when_done", "totalSize": "total_size",
+        "trackerStats": "tracker_stats", "uploadRatio": "upload_ratio", "uploadedEver": "uploaded_ever",
+        "announceState": "announce_state", "hasAnnounced": "has_announced", "hasScraped": "has_scraped",
+        "lastAnnounceResult": "last_announce_result", "lastAnnounceSucceeded": "last_announce_succeeded",
+        "lastScrapeResult": "last_scrape_result", "lastScrapeSucceeded": "last_scrape_succeeded",
+        "leecherCount": "leecher_count", "nextAnnounceTime": "next_announce_time", "seederCount": "seeder_count",
+    ]
+
     /// Respells a legacy row's keys, including those of its nested arrays.
     static func modern(_ row: [String: Any]) -> [String: Any] {
         Dictionary(uniqueKeysWithValues: row.map { key, value in
-            (TransmissionRPCWire.modernRowNames[key] ?? key, (value as? [[String: Any]]).map { $0.map(modern) } ?? value)
+            (modernNames[key] ?? key, (value as? [[String: Any]]).map { $0.map(modern) } ?? value)
         })
     }
 }
