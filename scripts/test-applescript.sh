@@ -138,23 +138,33 @@ read_property() {
     osascript -e "tell application id \"$BUNDLE_ID\" to $1 of first item of (torrents whose id is \"$torrent_id\")" 2>&1
 }
 
+# Re-reads a property until `[ value <op> expected ]` holds (or ~10s pass), then
+# prints the last value. A verb returns before the app's next poll shows its
+# effect, so a single fixed sleep races the refresh.
+wait_property() {
+    local prop="$1" op="$2" expected="$3" value="" _
+    for _ in $(seq 40); do
+        value="$(read_property "$prop")"
+        [ "$value" "$op" "$expected" ] && break
+        sleep 0.25
+    done
+    printf '%s' "$value"
+}
+
 run_on_target "  start" >/dev/null
-sleep 1
-status="$(read_property "status")"
+status="$(wait_property "status" != "stopped")"
 if assert_no_error "start" "$status"; then
     assert_eq "start -> not stopped" "true" "$([ "$status" != "stopped" ] && echo true || echo false)"
 fi
 
 run_on_target "  stop" >/dev/null
-sleep 1
-status="$(read_property "status")"
+status="$(wait_property "status" = "stopped")"
 if assert_no_error "stop" "$status"; then
     assert_eq "stop -> stopped" "stopped" "$status"
 fi
 
 run_on_target "  force start" >/dev/null
-sleep 1
-status="$(read_property "status")"
+status="$(wait_property "status" != "stopped")"
 if assert_no_error "force start" "$status"; then
     assert_eq "force start -> not stopped" "true" "$([ "$status" != "stopped" ] && echo true || echo false)"
 fi
@@ -166,13 +176,11 @@ run_on_target "  reannounce" >/dev/null
 echo "ok: reannounce (no error)"
 
 run_on_target "  set priority to \"high\"" >/dev/null
-sleep 1
-prio="$(read_property "priority")"
+prio="$(wait_property "priority" = "high")"
 assert_eq "set priority to high" "high" "$prio"
 
 run_on_target "  rename to \"fixture-renamed\"" >/dev/null
-sleep 1
-new_name="$(read_property "name")"
+new_name="$(wait_property "name" = "fixture-renamed")"
 assert_eq "rename" "fixture-renamed" "$new_name"
 
 qerr="$(run_on_target "  queue move to \"down\"")"
