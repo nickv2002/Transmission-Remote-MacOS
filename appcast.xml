@@ -475,5 +475,17 @@
         length="6926232"
         type="application/octet-stream"/>
     </item>
+    <item>
+      <title>2026.12.03.1</title>
+      <sparkle:version>2026.12.03.1</sparkle:version>
+      <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+      <pubDate>Thu, 03 Dec 2026 18:43:17 +0000</pubDate>
+      <description><![CDATA[<p>Switching servers no longer misroutes removals, renames, or adds; errored torrents are marked; VoiceOver and keyboard access improved; eight new languages added.</p><ul><li>Translate the #38 changelog entry to English</li><li>test: keep the AppleScript test's app out of the checkout and ~/Documents</li><li>docs: keep the app under test out of ~/Documents</li><li>Use JSON-RPC 2.0 with Transmission 4.1 and later, falling back to the legacy protocol (#49)</li><li>docs: describe the JSON-RPC 2.0 negotiation and the RPC matrix</li><li>Add Russian and Ukrainian translations</li><li>docs: new strings need Russian and Ukrainian entries</li><li>docs: number the translation gotcha</li><li>test: wait for the AppleScript results instead of sleeping once</li><li>Add German, Spanish, French and Japanese translations</li><li>test: finish waiting on state in the AppleScript script</li><li>docs: point the translation note at the tested language list</li><li>Add Simplified Chinese and Brazilian Portuguese translations</li><li>Fix removal hitting the wrong server, and confirm Remove + Data only once</li><li>Fix rename and move acting on the wrong server after a switch</li><li>Keep row-menu actions on the rows the menu was opened for</li><li>Drop the old server's torrents when Settings reconnects, and ignore late replies</li><li>Don't add to a different server than the Add sheet was opened for</li><li>test: row-menu pinning and clearing on a reconnecting save</li><li>refactor: keep the menu's server with its rows, share the list reset, ignore more late replies</li><li>test: Files tab clears on reconnect, and a closed row menu leaves no shortcut</li><li>Keep Files-tab menu actions on the files the menu opened on</li><li>refactor: pin the targeted file nodes once and derive the rest</li><li>Mark errored torrents, offer to clear an empty search, and improve VoiceOver and keyboard access</li><li>Thank contributors by handle and invite translation help in release notes</li><li>Thanks @x-plora for: Use JSON-RPC 2.0 with Transmission 4.1 and later, falling back to the legacy protocol (#49); Add Russian and Ukrainian translations; Fix removal hitting the wrong server, and confirm Remove + Data only once; Mark errored torrents, offer to clear an empty search, and improve VoiceOver and keyboard access.</li></ul>]]></description>
+      <enclosure
+        url="https://github.com/nickv2002/Transmission-Remote-MacOS/releases/download/v2026.12.03.1/Transmission.Remote-2026.12.03.1.zip"
+        sparkle:edSignature="ALCWIxbV6euvg2Q2vtPTk7TUmgJDjtjehYYPbO7nGrwQPqlqF2Cct+IN03LJj+1U2mr1q5Zr1hzPWuD+zLLjAQ=="
+        length="5945425"
+        type="application/octet-stream"/>
+    </item>
   </channel>
 </rss>

@@ -1,5 +1,41 @@
 # Changelog
 
+## 2026.12.03.1 — 2026-12-03
+
+- Translate the #38 changelog entry to English
+- test: keep the AppleScript test's app out of the checkout and ~/Documents
+- docs: keep the app under test out of ~/Documents
+- Use JSON-RPC 2.0 with Transmission 4.1 and later, falling back to the legacy protocol (#49)
+- docs: describe the JSON-RPC 2.0 negotiation and the RPC matrix
+- Add Russian and Ukrainian translations
+- docs: new strings need Russian and Ukrainian entries
+- docs: number the translation gotcha
+- test: wait for the AppleScript results instead of sleeping once
+- Add German, Spanish, French and Japanese translations
+- test: finish waiting on state in the AppleScript script
+- docs: point the translation note at the tested language list
+- Add Simplified Chinese and Brazilian Portuguese translations
+- Fix removal hitting the wrong server, and confirm Remove + Data only once
+- Fix rename and move acting on the wrong server after a switch
+- Keep row-menu actions on the rows the menu was opened for
+- Drop the old server's torrents when Settings reconnects, and ignore late replies
+- Don't add to a different server than the Add sheet was opened for
+- test: row-menu pinning and clearing on a reconnecting save
+- refactor: keep the menu's server with its rows, share the list reset, ignore more late replies
+- test: Files tab clears on reconnect, and a closed row menu leaves no shortcut
+- Keep Files-tab menu actions on the files the menu opened on
+- refactor: pin the targeted file nodes once and derive the rest
+- Mark errored torrents, offer to clear an empty search, and improve VoiceOver and keyboard access
+- Thank contributors by handle and invite translation help in release notes
+
+### Thanks
+
+- Thanks @x-plora for: Use JSON-RPC 2.0 with Transmission 4.1 and later, falling back to the legacy protocol (#49); Add Russian and Ukrainian translations; Fix removal hitting the wrong server, and confirm Remove + Data only once; Mark errored torrents, offer to clear an empty search, and improve VoiceOver and keyboard access.
+
+### Translations
+
+Human fixes and additions for the languages added in this release (Russian, Ukrainian, German, Spanish, French, Japanese, Simplified Chinese, Brazilian Portuguese) are encouraged and welcome. The translations are machine-generated, so native speakers can make them sound right. Send a pull request or an issue with the corrected strings.
+
 ## 2026.11.29.1 — 2026-11-29
 
 - Link releases on shipped PRs
