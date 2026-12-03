@@ -188,50 +188,25 @@ extension MainWindowController {
         return torrent.remotePath(fileName: node.path)
     }
 
-    /// The node under the right-clicked row (even when outside the selection),
-    /// else a lone selection. `nil` when no single node is targeted.
+    /// The one targeted node, or `nil` when none or several are targeted.
     func targetedSingleNode(_ sender: Any? = nil) -> FileNode? {
-        if let pinned = pinnedFiles(of: sender) { return isStillShowing(pinned) ? pinned.single : nil }
-        let clicked = filesOutline.clickedRow
-        let selected = filesOutline.selectedRowIndexes
-        let row: Int
-        if clicked >= 0, !selected.contains(clicked) {
-            row = clicked
-        } else if selected.count == 1, let only = selected.first {
-            row = only
-        } else {
-            return nil
-        }
-        guard row >= 0, row < filesOutline.numberOfRows else { return nil }
-        return filesOutline.item(atRow: row) as? FileNode
+        let nodes = targetedNodes(sender)
+        return nodes.count == 1 ? nodes[0] : nil
     }
 
     // MARK: - Pinning
 
     /// What was targeted when the files menu opened: polls can reorder rows under it.
-    /// File indices and paths outlive a reload; rows and node identity don't.
+    /// A node a reload has since replaced still names the same path and file indices.
     private struct PinnedFiles {
         let server: ServerConfig
-        let hash: String
-        let indices: [Int]
-        let priorities: Set<FilePriority>
-        let single: FileNode?
+        let hash: String?
+        let nodes: [FileNode]
     }
 
     func pinFiles(in menu: NSMenu) {
-        guard let torrent = selectedTorrents.first else { return pin(nil, to: menu) }
-        pin(PinnedFiles(server: refresh.activeServerConfig, hash: torrent.hashString,
-                        indices: targetedFileIndices(), priorities: targetedFilePriorities(),
-                        single: targetedSingleNode()), to: menu)
-    }
-
-    private func pinnedFiles(of sender: Any?) -> PinnedFiles? {
-        (sender as? NSMenuItem)?.representedObject as? PinnedFiles
-    }
-
-    private func isStillShowing(_ pinned: PinnedFiles) -> Bool {
-        !refresh.activeServerConfig.requiresReconnect(from: pinned.server)
-            && selectedTorrents.first?.hashString == pinned.hash
+        pin(PinnedFiles(server: refresh.activeServerConfig, hash: selectedTorrents.first?.hashString,
+                        nodes: targetedNodes()), to: menu)
     }
 
     // MARK: - Fetching
@@ -282,18 +257,23 @@ extension MainWindowController {
 
     // MARK: - Actions
 
-    /// Nodes the action targets: the right-clicked row if it is outside the
-    /// selection, else the whole selection.
     /// The distinct priorities of every file beneath the targeted rows, for the
     /// context menu's checkmarks (a mixed selection marks each one present).
     func targetedFilePriorities(_ sender: Any? = nil) -> Set<FilePriority> {
-        if let pinned = pinnedFiles(of: sender) { return pinned.priorities }
         var found = Set<FilePriority>()
-        for node in targetedNodes() { node.forEachLeaf { found.insert($0.priority) } }
+        for node in targetedNodes(sender) { node.forEachLeaf { found.insert($0.priority) } }
         return found
     }
 
-    private func targetedNodes() -> [FileNode] {
+    /// Nodes the action targets: the right-clicked row if it is outside the
+    /// selection, else the whole selection. A files-menu `sender` names what was
+    /// targeted when its menu opened, or nothing once that is no longer shown.
+    private func targetedNodes(_ sender: Any? = nil) -> [FileNode] {
+        if let pinned = (sender as? NSMenuItem)?.representedObject as? PinnedFiles {
+            guard !refresh.activeServerConfig.requiresReconnect(from: pinned.server),
+                  selectedTorrents.first?.hashString == pinned.hash else { return [] }
+            return pinned.nodes
+        }
         let clicked = filesOutline.clickedRow
         let selected = filesOutline.selectedRowIndexes
         if clicked >= 0, !selected.contains(clicked) {
@@ -305,10 +285,9 @@ extension MainWindowController {
     /// Every server file index beneath the targeted nodes (a folder row carries
     /// its whole subtree), first occurrence winning, in row order.
     func targetedFileIndices(_ sender: Any? = nil) -> [Int] {
-        if let pinned = pinnedFiles(of: sender) { return isStillShowing(pinned) ? pinned.indices : [] }
         var seen = Set<Int>()
         var indices: [Int] = []
-        for node in targetedNodes() {
+        for node in targetedNodes(sender) {
             for index in node.fileIndices where seen.insert(index).inserted {
                 indices.append(index)
             }
