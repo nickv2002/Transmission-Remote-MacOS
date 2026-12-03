@@ -27,7 +27,11 @@ struct TorrentErrorRowTests {
         #expect(c.searchEmptyState.isHidden)
         #expect(c.displayed.count == 1)
     }
+}
 
+@Suite("Detail tab picker", .serialized)
+@MainActor
+struct DetailTabPickerTests {
     @Test func theDetailPickerAndTabsStayInStep() throws {
         let c = MainWindowController(config: .default)
         defer { c.window?.close() }

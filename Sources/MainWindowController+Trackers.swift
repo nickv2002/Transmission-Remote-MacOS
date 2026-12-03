@@ -161,8 +161,8 @@ extension MainWindowController {
 
     /// "Trackers (N)" while a torrent's trackers are loaded, plain "Trackers" otherwise.
     private func updateTrackersTabLabel() {
-        setDetailTabLabel(trackersTorrentId != nil && !trackers.isEmpty ? String(localized: "Trackers (\(trackers.count))") : String(localized: "Trackers"),
-                          identifier: "trackers")
+        let label = trackersTorrentId != nil && !trackers.isEmpty ? String(localized: "Trackers (\(trackers.count))") : String(localized: "Trackers")
+        setDetailTabLabel(label, identifier: "trackers")
     }
 
     /// Re-derive `displayedTrackers` from `trackers` (the daemon's order, or the

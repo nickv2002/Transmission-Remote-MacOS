@@ -174,8 +174,8 @@ extension MainWindowController {
 
     /// "Peers (N)" while a torrent's peers are loaded, plain "Peers" otherwise.
     private func updatePeersTabLabel() {
-        setDetailTabLabel(peersTorrentId != nil && !peers.isEmpty ? String(localized: "Peers (\(peers.count))") : String(localized: "Peers"),
-                          identifier: "peers")
+        let label = peersTorrentId != nil && !peers.isEmpty ? String(localized: "Peers (\(peers.count))") : String(localized: "Peers")
+        setDetailTabLabel(label, identifier: "peers")
     }
 
     /// Re-derive `displayedPeers` from `peers` (the daemon's order, or the

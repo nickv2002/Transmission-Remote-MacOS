@@ -842,8 +842,9 @@ final class MainWindowController: NSWindowController {
 
     /// Rename a detail tab ("Peers (3)") on both the tab and its segment.
     func setDetailTabLabel(_ label: String, identifier: String) {
-        guard let index = detailTabView.tabViewItems.firstIndex(where: { ($0.identifier as? String) == identifier })
-        else { return }
+        let index = detailTabView.indexOfTabViewItem(withIdentifier: identifier)
+        // Called on every poll: leave an unchanged label alone.
+        guard index != NSNotFound, detailTabView.tabViewItem(at: index).label != label else { return }
         detailTabView.tabViewItem(at: index).label = label
         detailTabPicker.setLabel(label, forSegment: index)
     }
