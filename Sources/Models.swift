@@ -131,6 +131,7 @@ struct Torrent: Codable, Sendable, Identifiable, Equatable {
     let errorCode: Int
     let doneDate: Double
     let activityDate: Double
+    let secondsSeeding: Int
     let downloadedEver: Int64
     let uploadedEver: Int64
     let seedRatioLimit: Double
@@ -165,6 +166,7 @@ struct Torrent: Codable, Sendable, Identifiable, Equatable {
         case errorCode = "error"
         case doneDate
         case activityDate
+        case secondsSeeding
         case downloadedEver
         case uploadedEver
         case seedRatioLimit
@@ -208,6 +210,7 @@ struct Torrent: Codable, Sendable, Identifiable, Equatable {
         peersGettingFromUs = try c.decodeIfPresent(Int.self, forKey: .peersGettingFromUs) ?? 0
         doneDate = try c.decodeIfPresent(Double.self, forKey: .doneDate) ?? 0
         activityDate = try c.decodeIfPresent(Double.self, forKey: .activityDate) ?? 0
+        secondsSeeding = try c.decodeIfPresent(Int.self, forKey: .secondsSeeding) ?? 0
         downloadedEver = try c.decodeIfPresent(Int64.self, forKey: .downloadedEver) ?? 0
         uploadedEver = try c.decodeIfPresent(Int64.self, forKey: .uploadedEver) ?? 0
         seedRatioLimit = try c.decodeIfPresent(Double.self, forKey: .seedRatioLimit) ?? 0
@@ -413,7 +416,13 @@ struct Torrent: Codable, Sendable, Identifiable, Equatable {
         static let info = FieldGroups(rawValue: 1 << 4)
         /// Completed column (`doneDate`).
         static let completed = FieldGroups(rawValue: 1 << 5)
-        static let all: FieldGroups = [.seedsAndPeers, .uploaded, .ratioLimit, .added, .info, .completed]
+        /// Seeding Time and Last Activity columns, without the heavier Info group.
+        static let seedingTime = FieldGroups(rawValue: 1 << 6)
+        static let lastActivity = FieldGroups(rawValue: 1 << 7)
+        /// Every group, in request order.
+        static let ordered: [FieldGroups] = [.seedsAndPeers, .uploaded, .ratioLimit, .added, .info, .completed,
+                                             .seedingTime, .lastActivity]
+        static let all = FieldGroups(ordered)
     }
 
     /// Always requested: identity, sidebar and filter inputs (`trackers`,
@@ -433,6 +442,8 @@ struct Torrent: Codable, Sendable, Identifiable, Equatable {
         case .ratioLimit: return ["seedRatioLimit", "seedRatioMode"]
         case .added: return ["addedDate"]
         case .completed: return ["doneDate"]
+        case .seedingTime: return ["secondsSeeding"]
+        case .lastActivity: return ["activityDate"]
         case .info: return ["peersConnected", "peersSendingToUs", "peersGettingFromUs", "addedDate",
                             "comment", "doneDate", "activityDate", "downloadedEver", "uploadedEver"]
         default: return []
@@ -442,7 +453,7 @@ struct Torrent: Codable, Sendable, Identifiable, Equatable {
     /// The `torrent-get` field list for the given groups: the base fields plus each
     /// requested group's fields, de-duplicated in first-seen order.
     static func fields(for groups: FieldGroups) -> [String] {
-        let all = baseFields + [FieldGroups.seedsAndPeers, .uploaded, .ratioLimit, .added, .info, .completed]
+        let all = baseFields + FieldGroups.ordered
             .filter { groups.contains($0) }
             .flatMap(groupFields)
         var seen = Set<String>()

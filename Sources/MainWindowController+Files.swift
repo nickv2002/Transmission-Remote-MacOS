@@ -134,8 +134,29 @@ extension MainWindowController {
         menu.addItem(.separator())
         menu.addItem(withTitle: String(localized: "Reveal in Finder"), action: #selector(revealFileInFinder(_:)), keyEquivalent: "")
         menu.addItem(withTitle: String(localized: "Open"), action: #selector(openFile(_:)), keyEquivalent: "")
+        menu.addItem(.separator())
+        menu.addItem(withTitle: String(localized: "Copy Remote Path"), action: #selector(copyFilePaths(_:)), keyEquivalent: "")
         for item in menu.items where item.action != nil { item.target = self }
         return menu
+    }
+
+    // MARK: - Copy
+
+    @objc func copyFilePaths(_ sender: Any?) { copyFilePaths(sender, to: .general) }
+
+    func copyFilePaths(_ sender: Any?, to pasteboard: NSPasteboard) {
+        copyLines(targetedFilePaths(sender), to: pasteboard)
+    }
+
+    /// Menu validation: answers without building the paths.
+    func canCopyFilePaths(_ sender: Any? = nil) -> Bool {
+        !selectedTorrents.isEmpty && !targetedNodes(sender).isEmpty
+    }
+
+    /// The remote paths of the targeted files and folders, in row order.
+    private func targetedFilePaths(_ sender: Any?) -> [String] {
+        guard let torrent = selectedTorrents.first else { return [] }
+        return targetedNodes(sender).map { torrent.remotePath(fileName: $0.path) }
     }
 
     // MARK: - Reveal / Open / Rename a node (remote→local path mapping)
@@ -663,9 +684,18 @@ extension MainWindowController: NSTabViewDelegate {
 /// targeted node when its remote path resolves locally — a folder previews as a
 /// folder natively (`onSpaceKey` returns `false` otherwise, so Space falls
 /// through instead of being silently swallowed).
-final class FilesOutlineView: NSOutlineView {
+final class FilesOutlineView: NSOutlineView, NSMenuItemValidation {
     var onSpaceKey: (() -> Bool)?
     weak var quickLookOwner: MainWindowController?
+
+    // With the file list focused, Edit ▸ Copy (⌘C) and Copy Remote Path (⇧⌘C)
+    // act on files: left to the window controller they would copy the torrent's.
+    @objc func copy(_ sender: Any?) { quickLookOwner?.copyFilePaths(nil) }
+    @objc func copyRemotePathSelected(_ sender: Any?) { copy(sender) }
+    func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
+        let copies = menuItem.action == #selector(copy(_:)) || menuItem.action == #selector(copyRemotePathSelected(_:))
+        return !copies || quickLookOwner?.canCopyFilePaths() == true
+    }
 
     override func keyDown(with event: NSEvent) {
         let noMods = event.modifierFlags.intersection(.deviceIndependentFlagsMask).isEmpty

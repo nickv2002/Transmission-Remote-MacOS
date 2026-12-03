@@ -220,13 +220,15 @@ final class MainWindowController: NSWindowController {
 
     // Column identifiers double as sort keys.
     private enum Column: String, CaseIterable {
-        case queue, name, size, status, progress, down, up, eta, ratio, uploaded, ratioLimit, added, completed, tracker, error, seeds, peers, priority
+        case queue, name, size, remaining, status, progress, down, up, eta, ratio, uploaded, ratioLimit
+        case added, completed, seedingTime, lastActivity, tracker, error, seeds, peers, priority
 
         var title: String {
             switch self {
             case .queue: return "#"
             case .name: return String(localized: "Name")
             case .size: return String(localized: "Size")
+            case .remaining: return String(localized: "Remaining", comment: "Column: bytes still to download, not time")
             case .status: return String(localized: "Status")
             case .progress: return String(localized: "Progress")
             case .down: return String(localized: "↓ Speed")
@@ -237,6 +239,8 @@ final class MainWindowController: NSWindowController {
             case .ratioLimit: return String(localized: "Ratio Limit")
             case .added: return String(localized: "Added")
             case .completed: return String(localized: "Completed")
+            case .seedingTime: return String(localized: "Seeding Time")
+            case .lastActivity: return String(localized: "Last Activity")
             case .tracker: return String(localized: "Tracker")
             case .error: return String(localized: "Error")
             case .seeds: return String(localized: "Seeds")
@@ -250,6 +254,7 @@ final class MainWindowController: NSWindowController {
             case .queue: return 40
             case .name: return 260
             case .size: return 80
+            case .remaining: return 80
             case .status: return 110
             case .progress: return 90
             case .down, .up: return 80
@@ -257,7 +262,8 @@ final class MainWindowController: NSWindowController {
             case .ratio: return 60
             case .uploaded: return 80
             case .ratioLimit: return 80
-            case .added, .completed: return 130
+            case .added, .completed, .lastActivity: return 130
+            case .seedingTime: return 100
             case .tracker: return 150
             case .error: return 200
             case .seeds, .peers: return 70
@@ -268,7 +274,8 @@ final class MainWindowController: NSWindowController {
         /// Columns hidden by default (still toggleable from the header menu).
         var hiddenByDefault: Bool {
             switch self {
-            case .size, .uploaded, .ratioLimit, .added, .completed, .tracker, .error, .seeds, .peers, .priority: return true
+            case .size, .remaining, .uploaded, .ratioLimit, .added, .completed, .seedingTime, .lastActivity,
+                 .tracker, .error, .seeds, .peers, .priority: return true
             default: return false
             }
         }
@@ -954,6 +961,7 @@ final class MainWindowController: NSWindowController {
         case .queue: return { $0.queuePosition < $1.queuePosition }
         case .name: return { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
         case .size: return { $0.totalSize < $1.totalSize }
+        case .remaining: return { $0.leftUntilDone < $1.leftUntilDone }
         case .status: return { $0.statusSortRank < $1.statusSortRank }
         case .progress: return { $0.displayProgress < $1.displayProgress }
         case .down: return { $0.rateDownload < $1.rateDownload }
@@ -964,6 +972,8 @@ final class MainWindowController: NSWindowController {
         case .ratioLimit: return { $0.effectiveRatioLimit < $1.effectiveRatioLimit }
         case .added: return { $0.addedDate < $1.addedDate }
         case .completed: return { $0.doneDate < $1.doneDate }
+        case .seedingTime: return { $0.secondsSeeding < $1.secondsSeeding }
+        case .lastActivity: return { $0.activityDate < $1.activityDate }
         case .tracker: return { ($0.trackerHost ?? "").localizedCaseInsensitiveCompare($1.trackerHost ?? "") == .orderedAscending }
         case .error: return { $0.sortsBeforeByError($1) }
         case .seeds: return { $0.seedsConnected < $1.seedsConnected }
@@ -992,6 +1002,8 @@ final class MainWindowController: NSWindowController {
             case .ratioLimit: groups.insert(.ratioLimit)
             case .added: groups.insert(.added)
             case .completed: groups.insert(.completed)
+            case .seedingTime: groups.insert(.seedingTime)
+            case .lastActivity: groups.insert(.lastActivity)
             default: break
             }
         }
@@ -1119,6 +1131,7 @@ final class MainWindowController: NSWindowController {
         case .queue: return "\(t.queuePosition + 1)"
         case .name: return t.name
         case .size: return Formatters.size(t.totalSize)
+        case .remaining: return Formatters.size(t.leftUntilDone)
         case .status: return t.statusDisplayName
         case .progress: return ""
         case .down: return Formatters.speed(t.rateDownload)
@@ -1129,6 +1142,8 @@ final class MainWindowController: NSWindowController {
         case .ratioLimit: return t.seedRatioDisplay
         case .added: return Formatters.date(t.addedDate)
         case .completed: return Formatters.date(t.doneDate)
+        case .seedingTime: return t.secondsSeeding > 0 ? Formatters.duration(t.secondsSeeding) : "—"
+        case .lastActivity: return Formatters.date(t.activityDate)
         case .tracker: return t.trackerHost ?? "—"
         case .error: return t.errorString.components(separatedBy: .newlines).joined(separator: " ")
         case .seeds: return Formatters.peerCount(connected: t.seedsConnected, total: t.seedsTotal)
@@ -1314,14 +1329,20 @@ extension MainWindowController: NSTableViewDataSource, NSTableViewDelegate {
 
         // Added: a self-adapting cell that re-picks compact vs full date in its own
         // `layout()` — so it flips live as the column is dragged wider/narrower.
-        if column == .added || column == .completed {
+        let epoch: Double? = switch column {
+        case .added: t.addedDate
+        case .completed: t.doneDate
+        case .lastActivity: t.activityDate
+        default: nil
+        }
+        if let epoch {
             let cell = (tableView.makeView(withIdentifier: AddedDateCellView.reuseIdentifier, owner: self) as? AddedDateCellView)
                 ?? {
                     let c = AddedDateCellView()
                     c.identifier = AddedDateCellView.reuseIdentifier
                     return c
                 }()
-            cell.configure(epoch: column == .added ? t.addedDate : t.doneDate,
+            cell.configure(epoch: epoch,
                            midThreshold: addedWidthThresholds.mid,
                            fullThreshold: addedWidthThresholds.full)
             return cell
@@ -1352,7 +1373,7 @@ extension MainWindowController: NSTableViewDataSource, NSTableViewDelegate {
             return c
         }()
 
-        let rightAligned: Set<Column> = [.queue, .size, .down, .up, .eta, .ratio, .uploaded, .ratioLimit]
+        let rightAligned: Set<Column> = [.queue, .size, .remaining, .down, .up, .eta, .ratio, .uploaded, .ratioLimit, .seedingTime]
         cell.textField?.stringValue = cellText(for: column, torrent: t)
         // The Error column clips long messages, so the full text (with the code, as the Info tab shows it) goes in the tooltip.
         cell.toolTip = column == .error ? t.errorDescription : nil

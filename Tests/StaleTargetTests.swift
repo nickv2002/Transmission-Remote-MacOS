@@ -108,4 +108,28 @@ struct StaleTargetTests {
         #expect(c.targetedFileIndices(rename).isEmpty)
         #expect(c.targetedSingleNode(rename) == nil)
     }
+
+    @Test func copyRemotePathInTheFilesListTakesFilesAndFolders() throws {
+        let c = controller()
+        defer { c.window?.close() }
+        try select("A", in: c)
+        c.applyFetchedFiles(["dir/x", "y"].enumerated().map {
+            TorrentFile(index: $0.offset, name: $0.element, length: 1, bytesCompleted: 0, wanted: true,
+                        priorityRaw: FilePriority.normal.rawValue)
+        })
+        let expected = (0..<c.filesOutline.numberOfRows).compactMap { c.filesOutline.item(atRow: $0) as? FileNode }
+            .map { a.remotePath(fileName: $0.path) }
+        c.filesOutline.selectRowIndexes(IndexSet(0..<c.filesOutline.numberOfRows), byExtendingSelection: false)
+
+        // Never `.general`: that is the user's own clipboard.
+        let pasteboard = NSPasteboard.withUniqueName()
+        defer { pasteboard.releaseGlobally() }
+        c.copyFilePaths(nil, to: pasteboard)
+        #expect(pasteboard.string(forType: .string) == expected.joined(separator: "\n"))
+        #expect(expected.contains(a.remotePath(fileName: "dir")))
+
+        // ⌘C and ⇧⌘C reach the outline before the window controller's torrent copies.
+        #expect(c.filesOutline.responds(to: #selector(NSText.copy(_:))))
+        #expect(c.filesOutline.responds(to: #selector(MainWindowController.copyRemotePathSelected(_:))))
+    }
 }

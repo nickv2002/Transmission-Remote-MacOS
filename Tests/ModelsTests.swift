@@ -267,7 +267,7 @@ final class ModelsTests: XCTestCase {
             "peersGettingFromUs", "addedDate", "hashString", "queuePosition",
             "bandwidthPriority", "trackers", "trackerStats", "comment", "error", "doneDate",
             "activityDate", "downloadedEver", "uploadedEver", "seedRatioLimit",
-            "seedRatioMode", "recheckProgress", "isFinished",
+            "seedRatioMode", "recheckProgress", "isFinished", "secondsSeeding",
         ]
         let fields = Torrent.fields(for: .all)
         XCTAssertEqual(Set(fields), expected)
@@ -283,7 +283,7 @@ final class ModelsTests: XCTestCase {
         }
         for field in ["trackerStats", "peersSendingToUs", "peersGettingFromUs", "uploadedEver",
                       "seedRatioLimit", "seedRatioMode", "addedDate", "comment", "peersConnected",
-                      "doneDate", "activityDate", "downloadedEver"] {
+                      "doneDate", "activityDate", "downloadedEver", "secondsSeeding"] {
             XCTAssertFalse(base.contains(field), field)
         }
     }
@@ -299,6 +299,8 @@ final class ModelsTests: XCTestCase {
         XCTAssertEqual(added(.ratioLimit), ["seedRatioLimit", "seedRatioMode"])
         XCTAssertEqual(added(.added), ["addedDate"])
         XCTAssertEqual(added(.completed), ["doneDate"])
+        XCTAssertEqual(added(.seedingTime), ["secondsSeeding"])
+        XCTAssertEqual(added(.lastActivity), ["activityDate"])
         XCTAssertEqual(added(.info), ["peersConnected", "peersSendingToUs", "peersGettingFromUs", "addedDate",
                                       "comment", "doneDate", "activityDate", "downloadedEver", "uploadedEver"])
     }

@@ -354,6 +354,7 @@ extension MainWindowController: NSToolbarDelegate, NSToolbarItemValidation, NSMe
             guard let remote = targetedNodeRemotePath(sender) else { return false }
             return refresh.activeServerConfig.hasPathMapping(forRemotePath: remote)
         }
+        if action == #selector(copyFilePaths(_:)) { return canCopyFilePaths(sender) }
         // Files-tab Rename: enabled only when a single node is targeted
         // (`torrent-rename-path` renames folders too).
         if action == #selector(renameFile(_:)) {
@@ -594,25 +595,27 @@ extension MainWindowController: NSToolbarDelegate, NSToolbarItemValidation, NSMe
 
     @objc func copyRemotePathSelected(_ sender: Any?) {
         let paths = selectionForAction(sender).map { remotePath(for: $0) }
-        guard !paths.isEmpty else { return }
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(paths.joined(separator: "\n"), forType: .string)
+        copyLines(paths)
     }
 
     @objc func copyMagnetLinkSelected(_ sender: Any?) {
         let links = selectionForAction(sender).map(\.magnetLink)
         guard !links.isEmpty else { return }
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(links.joined(separator: "\n"), forType: .string)
+        copyLines(links)
         showToast(links.count == 1 ? String(localized: "Copied Magnet Link") : String(localized: "Copied \(links.count) Magnet Links"))
     }
 
     /// Copy the selected torrents' names, one per line in display order.
     private func copySelectedNames(_ sender: Any?) {
         let names = selectionForAction(sender).map(\.name)
-        guard !names.isEmpty else { return }
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(names.joined(separator: "\n"), forType: .string)
+        copyLines(names)
+    }
+
+    /// One line each; an empty list leaves the pasteboard alone.
+    func copyLines(_ lines: [String], to pasteboard: NSPasteboard = .general) {
+        guard !lines.isEmpty else { return }
+        pasteboard.clearContents()
+        pasteboard.setString(lines.joined(separator: "\n"), forType: .string)
     }
 
     @objc func revealInFinderSelected(_ sender: Any?) {

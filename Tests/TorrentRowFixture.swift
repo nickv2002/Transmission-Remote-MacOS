@@ -23,7 +23,7 @@ enum TorrentRowFixture {
             "trackers": (0..<3).map { ["announce": "https://\(host)/\($0)/announce"] },
             "trackerStats": trackerStats, "peersSendingToUs": 2, "peersGettingFromUs": 4, "peersConnected": 6,
             "uploadedEver": 5_000_000, "downloadedEver": 6_000_000, "seedRatioLimit": 2.5, "seedRatioMode": 1,
-            "addedDate": 1_600_000_000 + index, "doneDate": 1_600_000_500, "activityDate": 1_600_001_000,
+            "addedDate": 1_600_000_000 + index, "doneDate": 1_600_000_500, "activityDate": 1_600_001_000, "secondsSeeding": 7200,
             "comment": "Created for testing; see https://example.org/details/\(index)",
         ]
     }
@@ -52,7 +52,7 @@ enum TorrentRowFixture {
         "leftUntilDone": "left_until_done", "peersConnected": "peers_connected",
         "peersGettingFromUs": "peers_getting_from_us", "peersSendingToUs": "peers_sending_to_us",
         "percentDone": "percent_done", "queuePosition": "queue_position", "rateDownload": "rate_download",
-        "rateUpload": "rate_upload", "recheckProgress": "recheck_progress", "seedRatioLimit": "seed_ratio_limit",
+        "rateUpload": "rate_upload", "recheckProgress": "recheck_progress", "secondsSeeding": "seconds_seeding", "seedRatioLimit": "seed_ratio_limit",
         "seedRatioMode": "seed_ratio_mode", "sizeWhenDone": "size_when_done", "totalSize": "total_size",
         "trackerStats": "tracker_stats", "uploadRatio": "upload_ratio", "uploadedEver": "uploaded_ever",
         "announceState": "announce_state", "hasAnnounced": "has_announced", "hasScraped": "has_scraped",
