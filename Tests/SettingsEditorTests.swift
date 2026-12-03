@@ -47,6 +47,21 @@ final class SettingsEditorTests: XCTestCase {
         XCTAssertFalse(e.isDirty)
     }
 
+    func testImportedProfilesKeepPendingEdits() {
+        let config = sample()
+        var editor = SettingsEditor(config)
+        var draft = config.servers[0]
+        draft.name = "Draft A"
+        editor.updateServer(at: 0, to: draft, normalizeName: true)
+        let imported = server("Imported")
+
+        editor.appendImportedProfiles([imported])
+
+        XCTAssertEqual(editor.savedConfig.servers, config.servers + [imported])
+        XCTAssertEqual(editor.servers.first, draft)
+        XCTAssertEqual(editor.dirtyServerIDs, [draft.id])
+    }
+
     func testResetRevertsToBaseline() {
         var e = SettingsEditor(sample())
         e.updateServer(at: 0, to: server("A", host: "x"), normalizeName: true)

@@ -99,7 +99,7 @@ extension MainWindowController {
         enqueueAdd(.clipboardLink(link))
     }
 
-    private func bringToFront() {
+    func bringToFront() {
         NSApp.activate(ignoringOtherApps: true)
         if window?.isMiniaturized == true { window?.deminiaturize(nil) }
         window?.makeKeyAndOrderFront(nil)

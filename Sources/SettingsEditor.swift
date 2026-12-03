@@ -100,6 +100,12 @@ struct SettingsEditor: Equatable {
     /// The config as saved, for persistence (General settings + applied servers).
     var savedConfig: AppConfig { Self.normalize(savedBaseline) }
 
+    /// Adds servers the app has already saved, preserving pending edits.
+    mutating func appendImportedProfiles(_ profiles: [ServerConfig]) {
+        working.servers += profiles
+        savedBaseline.servers += profiles
+    }
+
     /// Commit one server: its working copy joins the baseline (in list order),
     /// while every other server keeps its saved version. A rename of the default
     /// server carries the default along. Returns the config to persist.

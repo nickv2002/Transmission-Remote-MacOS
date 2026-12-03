@@ -117,6 +117,8 @@ targets:
       - path: Sources/GeoIPDatabase.swift
       - path: Sources/GeoIPStore.swift
       - path: Sources/AppConfig.swift
+      - path: Sources/ProfileTransfer.swift
+      - path: Sources/ProfileImportSheet.swift
       - path: Sources/CustomHeaders.swift
       - path: Sources/HeaderSecretStore.swift
       - path: Sources/CloudflareAccess.swift

@@ -16,7 +16,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var settingsController: SettingsWindowController?
     /// The live app config (servers + poll interval), kept in sync with the
     /// preferences store and the Settings window.
-    private var config = AppConfig.default
+    private(set) var config = AppConfig.default
     private var updaterController: SPUStandardUpdaterController?
     /// URLs delivered via `application(_:open:)` before the window controller
     /// exists (cold launch by opening a `.torrent` or clicking a magnet link). Held here and flushed once
@@ -348,6 +348,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                                        action: #selector(addTorrentLink(_:)), keyEquivalent: "l")
         addLink.target = self
         fileMenu.addItem(.separator())
+        fileMenu.addItem(withTitle: String(localized: "Import Server Profiles…"),
+                         action: #selector(importServerProfiles(_:)), keyEquivalent: "").target = self
+        fileMenu.addItem(withTitle: String(localized: "Export Server Profiles…"),
+                         action: #selector(exportServerProfiles(_:)), keyEquivalent: "").target = self
+        fileMenu.addItem(.separator())
         // Standard Close (⌘W) — routes via the responder chain to the key window,
         // so it closes the Settings window (and any other) with a nil target.
         fileMenu.addItem(withTitle: String(localized: "Close"),
@@ -636,12 +641,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         windowController?.selectServer(name)
         rebuildServerMenu()
     }
+
+    // MARK: - Imported servers
+
+    /// Names in use in Settings that may not be saved yet.
+    var reservedServerNames: [String] { settingsController?.serverNames ?? [] }
+
+    /// Save imported servers, leaving any pending edits in Settings alone.
+    func appendServers(_ servers: [ServerConfig]) {
+        guard !servers.isEmpty else { return }
+        config.servers += servers
+        persistConfigChange()
+        settingsController?.appendImportedProfiles(servers)
+        rebuildServerMenu()
+    }
 }
 
 // MARK: - Server menu refresh
 
 extension AppDelegate: NSMenuItemValidation {
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
+        if item.action == #selector(importServerProfiles(_:)) || item.action == #selector(exportServerProfiles(_:)) {
+            return profileTransferWindow != nil
+        }
         switch item {
         case titleBarItem:
             // With the toolbar hidden the title bar is always shown, so the item

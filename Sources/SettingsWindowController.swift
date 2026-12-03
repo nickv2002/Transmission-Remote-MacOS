@@ -456,6 +456,20 @@ final class SettingsWindowController: NSWindowController {
         reset(to: config)
     }
 
+    var serverNames: [String] { editor.serverNames }
+
+    func appendImportedProfiles(_ profiles: [ServerConfig]) {
+        editor.appendImportedProfiles(profiles)
+        // New rows go at the end, so the selection stays and the form being
+        // edited isn't reloaded.
+        let selected = sidebar.selectedRowIndexes
+        isSelectingProgrammatically = true
+        sidebar.reloadData()
+        sidebar.selectRowIndexes(selected, byExtendingSelection: false)
+        isSelectingProgrammatically = false
+        updateFooter()
+    }
+
     /// Keep the editor in step with a toolbar layout changed in the View menu,
     /// without touching pending server edits.
     func showToolbarLayout(_ layout: ToolbarLayout) {
