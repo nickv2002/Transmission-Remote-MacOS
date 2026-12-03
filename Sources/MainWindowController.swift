@@ -27,6 +27,8 @@ final class MainWindowController: NSWindowController {
     /// Detail-pane tabs (Info / Files / Trackers / Peers), the per-file tree
     /// (NSOutlineView), and the trackers and peers tables (NSTableView).
     let detailTabView = NSTabView()
+    /// The tab switcher above `detailTabView`, which draws no tabs or border of its own.
+    let detailTabPicker = NSSegmentedControl()
     let filesOutline = FilesOutlineView()
     let trackersTable = NSTableView()
     let peersTable = NSTableView()
@@ -485,6 +487,7 @@ final class MainWindowController: NSWindowController {
             detailTabView.selectTabViewItem(item)
         }
         detailTabView.delegate = self
+        let detailPane = buildDetailPane()
 
         let listPane = buildListPane(around: scroll)
 
@@ -493,7 +496,7 @@ final class MainWindowController: NSWindowController {
         split.isVertical = false
         split.dividerStyle = .thin
         split.addArrangedSubview(listPane)
-        split.addArrangedSubview(detailTabView)
+        split.addArrangedSubview(detailPane)
         split.translatesAutoresizingMaskIntoConstraints = false
         split.autosaveName = "DetailSplit"
 
@@ -790,6 +793,59 @@ final class MainWindowController: NSWindowController {
                 }
                 .map(\.0)
         }
+    }
+
+    /// A centred tab switcher over the borderless tab view, so the split's divider is the
+    /// only line between the list and the details.
+    private func buildDetailPane() -> NSView {
+        detailTabView.tabViewType = .noTabsNoBorder
+        detailTabView.drawsBackground = false
+        detailTabPicker.segmentCount = detailTabView.numberOfTabViewItems
+        detailTabPicker.trackingMode = .selectOne
+        detailTabPicker.controlSize = .large
+        for (index, tab) in detailTabView.tabViewItems.enumerated() {
+            detailTabPicker.setLabel(tab.label, forSegment: index)
+        }
+        detailTabPicker.target = self
+        detailTabPicker.action = #selector(pickDetailTab)
+        detailTabPicker.setAccessibilityLabel(String(localized: "Torrent details"))
+        syncDetailTabPicker()
+
+        let pane = NSView()
+        pane.clipsToBounds = true
+        for view in [detailTabPicker, detailTabView] {
+            view.translatesAutoresizingMaskIntoConstraints = false
+            pane.addSubview(view)
+        }
+        // Below required, so a window too short for both still lays out.
+        let minimumHeight = pane.heightAnchor.constraint(greaterThanOrEqualToConstant: 96)
+        minimumHeight.priority = .defaultHigh
+        NSLayoutConstraint.activate([
+            minimumHeight,
+            detailTabPicker.topAnchor.constraint(equalTo: pane.topAnchor, constant: 8),
+            detailTabPicker.centerXAnchor.constraint(equalTo: pane.centerXAnchor),
+            detailTabView.topAnchor.constraint(equalTo: detailTabPicker.bottomAnchor, constant: 6),
+            detailTabView.leadingAnchor.constraint(equalTo: pane.leadingAnchor),
+            detailTabView.trailingAnchor.constraint(equalTo: pane.trailingAnchor),
+            detailTabView.bottomAnchor.constraint(equalTo: pane.bottomAnchor),
+        ])
+        return pane
+    }
+
+    @objc private func pickDetailTab() {
+        detailTabView.selectTabViewItem(at: detailTabPicker.selectedSegment)
+    }
+
+    func syncDetailTabPicker() {
+        detailTabPicker.selectedSegment = detailTabView.selectedTabViewItem.map(detailTabView.indexOfTabViewItem) ?? -1
+    }
+
+    /// Rename a detail tab ("Peers (3)") on both the tab and its segment.
+    func setDetailTabLabel(_ label: String, identifier: String) {
+        guard let index = detailTabView.tabViewItems.firstIndex(where: { ($0.identifier as? String) == identifier })
+        else { return }
+        detailTabView.tabViewItem(at: index).label = label
+        detailTabPicker.setLabel(label, forSegment: index)
     }
 
     /// The torrent list with the empty-search message over it.

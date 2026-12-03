@@ -27,4 +27,16 @@ struct TorrentErrorRowTests {
         #expect(c.searchEmptyState.isHidden)
         #expect(c.displayed.count == 1)
     }
+
+    @Test func theDetailPickerAndTabsStayInStep() throws {
+        let c = MainWindowController(config: .default)
+        defer { c.window?.close() }
+        c.detailTabPicker.selectedSegment = 2
+        c.detailTabPicker.sendAction(c.detailTabPicker.action, to: c.detailTabPicker.target)
+        #expect(c.detailTabView.selectedTabViewItem?.identifier as? String == "trackers")
+        c.detailTabView.selectTabViewItem(at: 1)
+        #expect(c.detailTabPicker.selectedSegment == 1)
+        c.setDetailTabLabel("Peers (3)", identifier: "peers")
+        #expect(c.detailTabPicker.label(forSegment: 3) == "Peers (3)")
+    }
 }
