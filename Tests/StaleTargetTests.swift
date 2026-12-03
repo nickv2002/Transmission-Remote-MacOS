@@ -80,4 +80,32 @@ struct StaleTargetTests {
         #expect(c.selectionForAction().isEmpty)
         #expect(c.filesTorrentId == nil)
     }
+
+    @Test func fileMenuItemsKeepTheFilesTheMenuOpenedOn() throws {
+        let c = controller()
+        defer { c.window?.close() }
+        try select("A", in: c)
+        c.applyFetchedFiles([TorrentFile(index: 0, name: "x", length: 1, bytesCompleted: 0, wanted: true, priorityRaw: FilePriority.low.rawValue),
+                             TorrentFile(index: 1, name: "y", length: 2, bytesCompleted: 0, wanted: true, priorityRaw: FilePriority.high.rawValue)])
+        c.filesOutline.selectRowIndexes([0], byExtendingSelection: false)
+        let menu = try #require(c.filesOutline.menu)
+        c.menuNeedsUpdate(menu)
+        // A re-sort moves the rows, and the selection moves to the other file.
+        c.filesOutline.sortDescriptors = [NSSortDescriptor(key: TorrentFileSortKey.size.rawValue, ascending: false)]
+        c.applyFetchedFiles(c.files)
+        c.filesOutline.selectRowIndexes([0], byExtendingSelection: false)
+        #expect(c.targetedFileIndices() == [1])
+
+        let rename = try #require(menu.items.first { $0.title == "Rename…" })
+        #expect(c.targetedFileIndices(rename) == [0])
+        #expect(c.targetedSingleNode(rename)?.path == "x")
+        let high = try #require(menu.items.first { $0.title == "Priority" }?.submenu?.items.first)
+        #expect(c.targetedFileIndices(high) == [0])
+        #expect(c.targetedFilePriorities(high) == [.low])
+
+        // Another torrent by the time of the click: nothing.
+        try select("B", in: c)
+        #expect(c.targetedFileIndices(rename).isEmpty)
+        #expect(c.targetedSingleNode(rename) == nil)
+    }
 }

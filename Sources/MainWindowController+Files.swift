@@ -116,6 +116,7 @@ extension MainWindowController {
 
     private func filesContextMenu() -> NSMenu {
         let menu = NSMenu()
+        menu.delegate = self   // pins the clicked files as the menu opens
         menu.addItem(withTitle: String(localized: "Download (Wanted)"), action: #selector(setFilesWantedAction(_:)), keyEquivalent: "").tag = 1
         menu.addItem(withTitle: String(localized: "Skip (Unwanted)"), action: #selector(setFilesWantedAction(_:)), keyEquivalent: "").tag = 0
         menu.addItem(.separator())
@@ -140,12 +141,12 @@ extension MainWindowController {
     // MARK: - Reveal / Open / Rename a node (remote→local path mapping)
 
     @objc func revealFileInFinder(_ sender: Any?) {
-        guard let remote = targetedNodeRemotePath() else { return }
+        guard let remote = targetedNodeRemotePath(sender) else { return }
         revealOrOpen(remotePath: remote, open: false)
     }
 
     @objc func openFile(_ sender: Any?) {
-        guard let remote = targetedNodeRemotePath() else { return }
+        guard let remote = targetedNodeRemotePath(sender) else { return }
         revealOrOpen(remotePath: remote, open: true)
     }
 
@@ -164,7 +165,7 @@ extension MainWindowController {
     /// directories too. The next fetch arrives with new paths, so the tree
     /// rebuilds structurally (the in-place merge rightly refuses).
     @objc func renameFile(_ sender: Any?) {
-        guard let torrent = selectedTorrents.first, let node = targetedSingleNode() else { return }
+        guard let torrent = selectedTorrents.first, let node = targetedSingleNode(sender) else { return }
         let hash = torrent.hashString
         let server = refresh.activeServerConfig
         let oldPath = node.path
@@ -182,14 +183,15 @@ extension MainWindowController {
     /// lone selection): the current torrent's download dir + the node's path —
     /// a file, or the folder itself for folder rows (Reveal/Open/Quick Look all
     /// work on a mapped directory). `nil` when no single node is targeted.
-    func targetedNodeRemotePath() -> String? {
-        guard let torrent = selectedTorrents.first, let node = targetedSingleNode() else { return nil }
+    func targetedNodeRemotePath(_ sender: Any? = nil) -> String? {
+        guard let torrent = selectedTorrents.first, let node = targetedSingleNode(sender) else { return nil }
         return torrent.remotePath(fileName: node.path)
     }
 
     /// The node under the right-clicked row (even when outside the selection),
     /// else a lone selection. `nil` when no single node is targeted.
-    func targetedSingleNode() -> FileNode? {
+    func targetedSingleNode(_ sender: Any? = nil) -> FileNode? {
+        if let pinned = pinnedFiles(of: sender) { return isStillShowing(pinned) ? pinned.single : nil }
         let clicked = filesOutline.clickedRow
         let selected = filesOutline.selectedRowIndexes
         let row: Int
@@ -202,6 +204,34 @@ extension MainWindowController {
         }
         guard row >= 0, row < filesOutline.numberOfRows else { return nil }
         return filesOutline.item(atRow: row) as? FileNode
+    }
+
+    // MARK: - Pinning
+
+    /// What was targeted when the files menu opened: polls can reorder rows under it.
+    /// File indices and paths outlive a reload; rows and node identity don't.
+    private struct PinnedFiles {
+        let server: ServerConfig
+        let hash: String
+        let indices: [Int]
+        let priorities: Set<FilePriority>
+        let single: FileNode?
+    }
+
+    func pinFiles(in menu: NSMenu) {
+        guard let torrent = selectedTorrents.first else { return pin(nil, to: menu) }
+        pin(PinnedFiles(server: refresh.activeServerConfig, hash: torrent.hashString,
+                        indices: targetedFileIndices(), priorities: targetedFilePriorities(),
+                        single: targetedSingleNode()), to: menu)
+    }
+
+    private func pinnedFiles(of sender: Any?) -> PinnedFiles? {
+        (sender as? NSMenuItem)?.representedObject as? PinnedFiles
+    }
+
+    private func isStillShowing(_ pinned: PinnedFiles) -> Bool {
+        !refresh.activeServerConfig.requiresReconnect(from: pinned.server)
+            && selectedTorrents.first?.hashString == pinned.hash
     }
 
     // MARK: - Fetching
@@ -256,7 +286,8 @@ extension MainWindowController {
     /// selection, else the whole selection.
     /// The distinct priorities of every file beneath the targeted rows, for the
     /// context menu's checkmarks (a mixed selection marks each one present).
-    func targetedFilePriorities() -> Set<FilePriority> {
+    func targetedFilePriorities(_ sender: Any? = nil) -> Set<FilePriority> {
+        if let pinned = pinnedFiles(of: sender) { return pinned.priorities }
         var found = Set<FilePriority>()
         for node in targetedNodes() { node.forEachLeaf { found.insert($0.priority) } }
         return found
@@ -273,7 +304,8 @@ extension MainWindowController {
 
     /// Every server file index beneath the targeted nodes (a folder row carries
     /// its whole subtree), first occurrence winning, in row order.
-    private func targetedFileIndices() -> [Int] {
+    func targetedFileIndices(_ sender: Any? = nil) -> [Int] {
+        if let pinned = pinnedFiles(of: sender) { return isStillShowing(pinned) ? pinned.indices : [] }
         var seen = Set<Int>()
         var indices: [Int] = []
         for node in targetedNodes() {
@@ -286,14 +318,16 @@ extension MainWindowController {
 
     @objc func setFilesWantedAction(_ sender: NSMenuItem) {
         guard let id = filesTorrentId else { return }
-        let indices = targetedFileIndices()
+        let indices = targetedFileIndices(sender)
+        guard !indices.isEmpty else { return }
         let wanted = sender.tag == 1
         runFilesRPC { try await $0.setFilesWanted(id: id, fileIndices: indices, wanted: wanted) }
     }
 
     @objc func setFilePriorityAction(_ sender: NSMenuItem) {
         guard let id = filesTorrentId, let priority = FilePriority(rawValue: sender.tag) else { return }
-        let indices = targetedFileIndices()
+        let indices = targetedFileIndices(sender)
+        guard !indices.isEmpty else { return }
         runFilesRPC { try await $0.setFilePriority(id: id, fileIndices: indices, priority: priority) }
     }
 

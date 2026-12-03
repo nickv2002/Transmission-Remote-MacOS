@@ -237,7 +237,7 @@ extension MainWindowController: NSToolbarDelegate, NSToolbarItemValidation, NSMe
         let present: Set<Int>
         switch menu.title {
         case Self.torrentPriorityMenuTitle: present = Set(selectionForAction(menu.items.first).map(\.bandwidthPriorityRaw))
-        case Self.filePriorityMenuTitle: present = Set(targetedFilePriorities().map(\.rawValue))
+        case Self.filePriorityMenuTitle: present = Set(targetedFilePriorities(menu.items.first).map(\.rawValue))
         default: return
         }
         for item in menu.items { item.state = present.contains(item.tag) ? .on : .off }
@@ -351,13 +351,13 @@ extension MainWindowController: NSToolbarDelegate, NSToolbarItemValidation, NSMe
         // Files-tab Reveal/Open: enabled only when a mapping resolves the
         // targeted node's remote path (a folder resolves to its directory).
         if action == #selector(revealFileInFinder(_:)) || action == #selector(openFile(_:)) {
-            guard let remote = targetedNodeRemotePath() else { return false }
+            guard let remote = targetedNodeRemotePath(sender) else { return false }
             return refresh.activeServerConfig.hasPathMapping(forRemotePath: remote)
         }
         // Files-tab Rename: enabled only when a single node is targeted
         // (`torrent-rename-path` renames folders too).
         if action == #selector(renameFile(_:)) {
-            return targetedSingleNode() != nil
+            return targetedSingleNode(sender) != nil
         }
         let selection = selectionForAction(sender)
         guard !selection.isEmpty else { return false }
@@ -399,10 +399,11 @@ extension MainWindowController: NSToolbarDelegate, NSToolbarItemValidation, NSMe
                        hashes: Set(selectionForAction().map(\.hashString))), to: menu)
     }
 
-    private func pin(_ rows: PinnedRows, to menu: NSMenu) {
+    /// Stamp `target` on every item, submenus included.
+    func pin(_ target: Any?, to menu: NSMenu) {
         for item in menu.items {
-            item.representedObject = rows
-            if let submenu = item.submenu { pin(rows, to: submenu) }
+            item.representedObject = target
+            if let submenu = item.submenu { pin(target, to: submenu) }
         }
     }
 

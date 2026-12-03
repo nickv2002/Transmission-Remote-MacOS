@@ -652,6 +652,7 @@ final class MainWindowController: NSWindowController {
     func menuNeedsUpdate(_ menu: NSMenu) {
         updatePriorityMarks(in: menu)
         if menu === tableView.menu { pinRows(in: menu) }
+        if menu === filesOutline.menu { pinFiles(in: menu) }
         for item in menu.items {
             guard let key = item.representedObject as? String,
                   let col = tableView.tableColumns.first(where: { $0.identifier.rawValue == key }) else { continue }
