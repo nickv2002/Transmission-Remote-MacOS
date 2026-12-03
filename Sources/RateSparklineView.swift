@@ -8,10 +8,24 @@ final class RateSparklineView: NSView {
     /// Supplies the context menu on right-click (rebuilt each time so it's current).
     var menuProvider: (() -> NSMenu)?
 
+    override init(frame frameRect: NSRect) {
+        super.init(frame: frameRect)
+        setAccessibilityElement(true)
+        setAccessibilityRole(.popUpButton)
+        setAccessibilityLabel(String(localized: "Current transfer speeds"))
+        focusRingType = .exterior
+        update(history)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
     func update(_ history: RateHistory) {
         self.history = history
         let d = history.down.last ?? 0, u = history.up.last ?? 0
-        toolTip = String(localized: "↓ \(Formatters.speed(d).nonEmpty ?? "0")   ↑ \(Formatters.speed(u).nonEmpty ?? "0")  — click for speed limits")
+        let down = Formatters.speed(d).nonEmpty ?? "0", up = Formatters.speed(u).nonEmpty ?? "0"
+        setAccessibilityValue(String(localized: "Download \(down), upload \(up)"))
+        toolTip = String(localized: "↓ \(down)   ↑ \(up)  — click for speed limits")
         needsDisplay = true
     }
 
@@ -23,6 +37,23 @@ final class RateSparklineView: NSView {
     override func mouseDown(with event: NSEvent) {
         guard let menu = menuProvider?() else { return }
         NSMenu.popUpContextMenu(menu, with: event, for: self)
+    }
+
+    // Tab reaches it under "Keyboard navigation"; Space or Return opens the menu.
+    override var acceptsFirstResponder: Bool { true }
+    override var canBecomeKeyView: Bool { NSApp.isFullKeyboardAccessEnabled }
+    override var focusRingMaskBounds: NSRect { bounds }
+    override func drawFocusRingMask() { NSBezierPath(roundedRect: bounds, xRadius: 3, yRadius: 3).fill() }
+
+    override func keyDown(with event: NSEvent) {
+        if [" ", "\r", "\u{3}"].contains(event.charactersIgnoringModifiers), accessibilityPerformPress() { return }
+        super.keyDown(with: event)
+    }
+
+    override func accessibilityPerformPress() -> Bool {
+        guard window != nil, let menu = menuProvider?() else { return false }
+        menu.popUp(positioning: nil, at: .zero, in: self)
+        return true
     }
 
     /// Width reserved at the left for the "↓ ↑" key.

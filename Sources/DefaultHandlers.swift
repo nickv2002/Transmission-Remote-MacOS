@@ -18,6 +18,14 @@ enum DefaultHandlers {
             case .torrentFiles: return String(localized: "Open .torrent files with:")
             }
         }
+
+        /// Tells the two identically titled "Make Default" buttons apart for VoiceOver.
+        var makeDefaultAccessibilityLabel: String {
+            switch self {
+            case .magnetLinks: return String(localized: "Make Default for Magnet Links")
+            case .torrentFiles: return String(localized: "Make Default for .torrent Files")
+            }
+        }
     }
 
     /// Who currently handles `kind`, for display: this app, another app's

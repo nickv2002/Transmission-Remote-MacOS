@@ -33,6 +33,8 @@ final class MainWindowController: NSWindowController {
 
     /// Source-list sidebar of status / tracker / folder filter groups.
     let sidebar = SidebarController()
+    /// Shown over the list when a search leaves no rows.
+    let searchEmptyState = NSStackView()
     /// The active sidebar filter applied before the search filter.
     private var activeFilter: SidebarFilter = .all
 
@@ -484,11 +486,13 @@ final class MainWindowController: NSWindowController {
         }
         detailTabView.delegate = self
 
+        let listPane = buildListPane(around: scroll)
+
         // Vertical split between table and detail.
         let split = NSSplitView()
         split.isVertical = false
         split.dividerStyle = .thin
-        split.addArrangedSubview(scroll)
+        split.addArrangedSubview(listPane)
         split.addArrangedSubview(detailTabView)
         split.translatesAutoresizingMaskIntoConstraints = false
         split.autosaveName = "DetailSplit"
@@ -670,7 +674,8 @@ final class MainWindowController: NSWindowController {
             var maxWidth = (col.title as NSString).size(withAttributes: attrs).width + 16
             for t in displayed {
                 let text = cellText(for: column, torrent: t)
-                let w = (text as NSString).size(withAttributes: attrs).width + 16
+                var w = (text as NSString).size(withAttributes: attrs).width + 16
+                if column == .name && t.hasError { w += TorrentNameCellView.warningWidth }
                 if w > maxWidth { maxWidth = w }
             }
             col.width = min(max(maxWidth, col.minWidth), 600)
@@ -764,6 +769,8 @@ final class MainWindowController: NSWindowController {
     private func rebuildDisplayed() {
         // Sidebar filter first, then the search box.
         let base = activeFilter == .all ? torrents : torrents.filter { activeFilter.matches($0) }
+        // Only when the search is what emptied the list: otherwise clearing it shows nothing.
+        defer { searchEmptyState.isHidden = base.isEmpty || !displayed.isEmpty }
         guard !filterText.isEmpty else {
             displayed = base
             return
@@ -783,6 +790,36 @@ final class MainWindowController: NSWindowController {
                 }
                 .map(\.0)
         }
+    }
+
+    /// The torrent list with the empty-search message over it.
+    private func buildListPane(around scroll: NSScrollView) -> NSView {
+        let title = NSTextField(labelWithString: String(localized: "No matching torrents"))
+        title.textColor = .secondaryLabelColor
+        let clear = NSButton(title: String(localized: "Clear Search"), target: self, action: #selector(clearSearchFromList))
+        searchEmptyState.setViews([title, clear], in: .center)
+        searchEmptyState.orientation = .vertical
+        searchEmptyState.isHidden = true
+        let pane = NSView()
+        pane.clipsToBounds = true
+        for view in [scroll, searchEmptyState] {
+            view.translatesAutoresizingMaskIntoConstraints = false
+            pane.addSubview(view)
+        }
+        NSLayoutConstraint.activate([
+            scroll.topAnchor.constraint(equalTo: pane.topAnchor),
+            scroll.leadingAnchor.constraint(equalTo: pane.leadingAnchor),
+            scroll.trailingAnchor.constraint(equalTo: pane.trailingAnchor),
+            scroll.bottomAnchor.constraint(equalTo: pane.bottomAnchor),
+            searchEmptyState.centerXAnchor.constraint(equalTo: pane.centerXAnchor),
+            searchEmptyState.centerYAnchor.constraint(equalTo: pane.centerYAnchor),
+        ])
+        return pane
+    }
+
+    @objc private func clearSearchFromList() {
+        setSearchText("")
+        window?.makeFirstResponder(tableView)
     }
 
     private func restoreSelection(_ ids: Set<Int>) {
@@ -1145,6 +1182,61 @@ final class MainWindowController: NSWindowController {
     @objc private func appBecameActive() { checkClipboardForLink() }
 }
 
+/// The Name column: an errored torrent also carries a warning shape, so the state
+/// doesn't rest on the red progress bar alone. No stack view, and no image view
+/// until a row errs: the list is long and reloads on polls.
+final class TorrentNameCellView: NSTableCellView {
+    static let reuseIdentifier = NSUserInterfaceItemIdentifier("TorrentNameCell")
+    private static let warningSize: CGFloat = 14
+    static let warningWidth = warningSize + 4
+    private static let warningImage = NSImage(systemSymbolName: "exclamationmark.triangle.fill",
+                                              accessibilityDescription: String(localized: "Error"))
+    private var labelLeading: NSLayoutConstraint?
+
+    override init(frame frameRect: NSRect) {
+        super.init(frame: frameRect)
+        identifier = Self.reuseIdentifier
+        let label = NSTextField(labelWithString: "")
+        label.translatesAutoresizingMaskIntoConstraints = false
+        label.font = .systemFont(ofSize: NSFont.systemFontSize)
+        label.lineBreakMode = .byTruncatingTail
+        textField = label
+        addSubview(label)
+        let leading = label.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 4)
+        labelLeading = leading
+        NSLayoutConstraint.activate([
+            leading,
+            label.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -4),
+            label.centerYAnchor.constraint(equalTo: centerYAnchor),
+        ])
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    func configure(name: String, error: String?) {
+        textField?.stringValue = name
+        if error != nil, imageView == nil { addWarning() }
+        imageView?.isHidden = error == nil
+        imageView?.toolTip = error
+        labelLeading?.constant = error == nil ? 4 : 4 + Self.warningWidth
+    }
+
+    private func addWarning() {
+        let warning = NSImageView()
+        warning.translatesAutoresizingMaskIntoConstraints = false
+        warning.image = Self.warningImage
+        warning.contentTintColor = .systemOrange
+        imageView = warning
+        addSubview(warning)
+        NSLayoutConstraint.activate([
+            warning.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 4),
+            warning.widthAnchor.constraint(equalToConstant: Self.warningSize),
+            warning.centerYAnchor.constraint(equalTo: centerYAnchor),
+        ])
+    }
+}
+
 // MARK: - Header menu
 
 extension MainWindowController: NSMenuDelegate {}
@@ -1235,6 +1327,13 @@ extension MainWindowController: NSTableViewDataSource, NSTableViewDelegate {
             return cell
         }
 
+        if column == .name {
+            let cell = (tableView.makeView(withIdentifier: TorrentNameCellView.reuseIdentifier, owner: self) as? TorrentNameCellView)
+                ?? TorrentNameCellView()
+            cell.configure(name: t.name, error: t.errorDescription)
+            return cell
+        }
+
         let identifier = NSUserInterfaceItemIdentifier("TextCell")
         let cell = (tableView.makeView(withIdentifier: identifier, owner: self) as? NSTableCellView) ?? {
             let c = NSTableCellView()
@@ -1256,7 +1355,7 @@ extension MainWindowController: NSTableViewDataSource, NSTableViewDelegate {
         let rightAligned: Set<Column> = [.queue, .size, .down, .up, .eta, .ratio, .uploaded, .ratioLimit]
         cell.textField?.stringValue = cellText(for: column, torrent: t)
         // The Error column clips long messages, so the full text (with the code, as the Info tab shows it) goes in the tooltip.
-        cell.toolTip = column == .error && t.hasError ? "[\(t.errorCode)] \(t.errorString)" : nil
+        cell.toolTip = column == .error ? t.errorDescription : nil
         cell.textField?.alignment = rightAligned.contains(column) ? .right : .left
         return cell
     }

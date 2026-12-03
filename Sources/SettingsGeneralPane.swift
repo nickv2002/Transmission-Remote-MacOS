@@ -43,10 +43,12 @@ final class SettingsGeneralPane: NSObject, NSTextFieldDelegate {
         let pane = NSView()
         refreshField.translatesAutoresizingMaskIntoConstraints = false
         refreshField.target = self
+        refreshField.setAccessibilityLabel(String(localized: "Refresh interval in seconds"))
         refreshField.action = #selector(refreshChanged)
         refreshField.delegate = self
         refreshField.widthAnchor.constraint(equalToConstant: 60).isActive = true
         refreshStepper.target = self
+        refreshStepper.setAccessibilityLabel(String(localized: "Adjust refresh interval in seconds"))
         refreshStepper.action = #selector(stepperChanged)
         refreshStepper.minValue = 1
         refreshStepper.maxValue = 600
@@ -103,6 +105,7 @@ final class SettingsGeneralPane: NSObject, NSTextFieldDelegate {
             let button = NSButton(title: String(localized: "Make Default"), target: self, action: #selector(makeDefaultHandler(_:)))
             button.controlSize = .small
             button.bezelStyle = .push
+            button.setAccessibilityLabel(kind.makeDefaultAccessibilityLabel)
             handlerStatusLabels[kind] = status
             handlerButtons[kind] = button
             incomingRows.append(stack([label(kind.title), status, button]))

@@ -471,7 +471,7 @@ final class InfoGridView: NSView {
         // one line (copyable in full); location wraps so the deep folder stays visible.
         short(String(localized: "Name"), t.name, truncate: true, span: 2)
         short(String(localized: "Location"), t.downloadDir, span: 2)
-        if t.hasError { wide(String(localized: "Error"), "[\(t.errorCode)] \(t.errorString)") }
+        if let error = t.errorDescription { wide(String(localized: "Error"), error) }
 
         short(String(localized: "Status"), t.statusDisplayName)
         short(String(localized: "Progress"), Formatters.percent(t.displayProgress))

@@ -239,6 +239,9 @@ struct Torrent: Codable, Sendable, Identifiable, Equatable {
     /// True when the daemon reported a tracker/local error for this torrent.
     var hasError: Bool { !errorString.isEmpty }
 
+    /// The full message with its code, as tooltips and the Info tab show it.
+    var errorDescription: String? { hasError ? "[\(errorCode)] \(errorString)" : nil }
+
     /// Ascending order for the Error column: errored torrents first (so one header
     /// click surfaces them above the error-free majority), then by message.
     func sortsBeforeByError(_ other: Torrent) -> Bool {
