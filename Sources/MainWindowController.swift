@@ -223,6 +223,15 @@ final class MainWindowController: NSWindowController {
         case queue, name, size, remaining, status, progress, down, up, eta, ratio, uploaded, ratioLimit
         case added, completed, seedingTime, lastActivity, tracker, error, seeds, peers, priority
 
+        /// The header menu, by topic. Every column but Name, which can't be hidden.
+        static let menuGroups: [[Column]] = [
+            [.size, .remaining, .progress, .down, .up, .eta],
+            [.ratio, .ratioLimit, .uploaded, .seedingTime],
+            [.seeds, .peers, .tracker],
+            [.added, .completed, .lastActivity],
+            [.queue, .status, .priority, .error],
+        ]
+
         var title: String {
             switch self {
             case .queue: return "#"
@@ -640,19 +649,20 @@ final class MainWindowController: NSWindowController {
     private func columnHeaderMenu() -> NSMenu {
         let menu = NSMenu()
         menu.delegate = self
-        for column in Column.allCases where column != .name {
-            let item = menu.addItem(withTitle: column.title.isEmpty ? column.rawValue : column.title,
-                                    action: #selector(toggleColumn(_:)), keyEquivalent: "")
-            item.representedObject = column.rawValue
-            item.target = self
+        for group in Column.menuGroups {
+            for column in group {
+                let item = menu.addItem(withTitle: column.title, action: #selector(toggleColumn(_:)), keyEquivalent: "")
+                item.representedObject = column.rawValue
+                item.target = self
+            }
+            menu.addItem(.separator())
         }
-        menu.addItem(.separator())
         let fit = menu.addItem(withTitle: String(localized: "Auto-Size Columns"), action: #selector(autoSizeColumns(_:)), keyEquivalent: "")
         fit.target = self
         return menu
     }
 
-    @objc private func toggleColumn(_ sender: NSMenuItem) {
+    @objc func toggleColumn(_ sender: NSMenuItem) {
         guard let key = sender.representedObject as? String,
               let col = tableView.tableColumns.first(where: { $0.identifier.rawValue == key }) else { return }
         col.isHidden.toggle()
@@ -672,7 +682,7 @@ final class MainWindowController: NSWindowController {
     }
 
     /// Size each visible column to fit its header and the widest displayed value.
-    @objc private func autoSizeColumns(_ sender: Any?) {
+    @objc func autoSizeColumns(_ sender: Any?) {
         let font = NSFont.systemFont(ofSize: NSFont.systemFontSize)
         let attrs: [NSAttributedString.Key: Any] = [.font: font]
         for col in tableView.tableColumns where !col.isHidden {

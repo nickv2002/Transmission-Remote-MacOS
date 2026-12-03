@@ -346,6 +346,8 @@ extension MainWindowController: NSToolbarDelegate, NSToolbarItemValidation, NSMe
         if action == #selector(openServerSettings(_:)) { return true }
         // The search field is always enabled, regardless of row selection.
         if action == #selector(searchChanged(_:)) { return true }
+        // The column header menu acts on the table, not on selected torrents.
+        if action == #selector(toggleColumn(_:)) || action == #selector(autoSizeColumns(_:)) { return true }
         // Adding is always available (independent of the row selection).
         if action == #selector(addFile(_:)) || action == #selector(addLink(_:)) { return true }
         // Files-tab Reveal/Open: enabled only when a mapping resolves the
