@@ -24,6 +24,11 @@ prev_tag=$(git describe --tags --abbrev=0 2>/dev/null || true)
 
 echo "==> releasing ${tag} (previous tag: ${prev_tag:-none})"
 
+# First, so the 1Password prompt appears right away; failing here changes nothing.
+notary_key_dir=$(mktemp -d)
+trap 'rm -rf "$notary_key_dir"' EXIT
+scripts/notary_key.sh "$notary_key_dir"
+
 # Drafted now, while the owner is still at the terminal, so any manual prompt
 # happens before the long build. Stored apart from the changelog body, which
 # changelog.sh rewrites. Fails open: no file means no summary on the release.
@@ -37,7 +42,7 @@ sed -i '' -E "s/MARKETING_VERSION: \"[^\"]*\"/MARKETING_VERSION: \"${version}\"/
 sed -i '' -E "s/CURRENT_PROJECT_VERSION: \"[^\"]*\"/CURRENT_PROJECT_VERSION: \"${version}\"/" project.yml
 
 scripts/build_release.sh
-scripts/notarize.sh "$version"
+NOTARY_KEY_DIR="$notary_key_dir" scripts/notarize.sh "$version"
 scripts/changelog.sh "$version" "$prev_tag"
 scripts/verification_notes.sh "$version"
 

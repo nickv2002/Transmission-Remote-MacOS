@@ -23,11 +23,12 @@ Not scriptable — requires interactive Apple/GitHub auth. Do this once per mach
      encodes the Key ID — `scripts/notarize.sh` parses it from there)
    - a text field named `issuer id` holding the Issuer ID UUID
 
-   `scripts/notarize.sh` pulls the key **live** from 1Password via the `op`
+   `scripts/notary_key.sh` pulls the key **live** from 1Password via the `op`
    CLI on every run — it is never stored in the macOS keychain or written to
-   the repo. Each release run will prompt 1Password for unlock/approval. The
-   key only ever touches disk as a `0600` file inside a `0700` temp directory
-   that's deleted when the script exits (success or failure).
+   the repo. A release fetches it first, so approve the 1Password prompt as
+   soon as you start one. The key only ever touches disk inside a `0700` temp
+   directory that's deleted when the release (or a standalone
+   `scripts/notarize.sh`) exits, success or failure.
 
 2. Confirm the Developer ID Application certificate is in your login keychain:
 
@@ -46,7 +47,8 @@ Not scriptable — requires interactive Apple/GitHub auth. Do this once per mach
 
 This does, in order:
 
-1. Checks you're on `main` with a clean working tree.
+1. Checks you're on `main` with a clean working tree, then fetches the
+   notarization key from 1Password (`scripts/notary_key.sh`).
 2. Computes the next version (`scripts/next_version.sh`) and writes it into
    `project.yml` (`MARKETING_VERSION` / `CURRENT_PROJECT_VERSION`).
 3. Builds and exports a signed Release `.app` (`scripts/build_release.sh`:

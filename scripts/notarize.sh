@@ -3,20 +3,14 @@
 # dist/Transmission.Remote-<version>.zip — the artifact uploaded to GitHub.
 # (Dot separator matches what GitHub names the asset after upload.)
 #
-# The App Store Connect API key is pulled live from 1Password on every run
-# (op CLI — prompts for unlock/approval each time). Nothing is ever stored
-# in the macOS keychain; the key only ever touches disk as a 0600 file in a
-# 0700 temp dir that's deleted on exit (success or failure).
+# The App Store Connect API key comes from NOTARY_KEY_DIR (release.sh fetches it
+# up front), or else scripts/notary_key.sh fetches it into a temp dir that's
+# deleted on exit.
 #
 # Usage: scripts/notarize.sh <version>
 set -euo pipefail
 
 version="${1:?usage: notarize.sh <version>}"
-op_account="nickfam.1password.com"
-op_vault="Private"
-op_item_name="App Store Connect API Key File"
-op_item="op://${op_vault}/${op_item_name}"
-
 repo_root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 cd "$repo_root"
 
@@ -30,18 +24,16 @@ if [[ ! -d "$app_path" ]]; then
   exit 1
 fi
 
-echo "==> fetching App Store Connect API key from 1Password (${op_item})"
-key_filename=$(op item get "$op_item_name" --vault "$op_vault" --account "$op_account" --format json \
-  | /usr/bin/python3 -c 'import json, sys; print(json.load(sys.stdin)["files"][0]["name"])')
-key_id=$(echo "$key_filename" | sed -E 's/^AuthKey_([A-Za-z0-9]+)\.p8$/\1/')
-issuer_id=$(op read "${op_item}/issuer id" --account "$op_account")
-
-secret_dir=$(mktemp -d)
-trap 'rm -rf "$secret_dir"' EXIT
-chmod 700 "$secret_dir"
-key_path="${secret_dir}/${key_filename}"
-op read "${op_item}/${key_filename}" --account "$op_account" --out-file "$key_path" >/dev/null
-chmod 600 "$key_path"
+key_dir="${NOTARY_KEY_DIR:-}"
+if [[ -z "$key_dir" ]]; then
+  key_dir=$(mktemp -d)
+  trap 'rm -rf "$key_dir"' EXIT
+  scripts/notary_key.sh "$key_dir"
+fi
+key_path=$(echo "$key_dir"/AuthKey_*.p8)
+key_id=$(basename "$key_path" .p8)
+key_id="${key_id#AuthKey_}"
+issuer_id=$(<"$key_dir/issuer_id")
 
 echo "==> zipping for submission"
 rm -f "$submit_zip"
