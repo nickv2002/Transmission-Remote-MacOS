@@ -34,7 +34,7 @@ To keep the rules somewhere else, set `ROUTE_TORRENT_RULES` to their path.
 
 Automations start with a short `PATH`, so give the full path to `uv` (`which uv` prints it; `/opt/homebrew/bin/uv` on Apple silicon with Homebrew).
 
-### Shortcuts (macOS 27)
+### Shortcuts (macOS 26+, screenshots from macOS 27.2)
 
 1. In Shortcuts, choose Shortcuts ▸ Settings ▸ Advanced and turn on Allow Running Scripts.
 
@@ -65,7 +65,7 @@ It runs without asking each time a file lands in the folder, and skips anything 
 
 On macOS 26 the steps differ (folder automations are on the Automation tab) and aren't covered here.
 
-### Hazel
+### Hazel (works on many versions of macOS, the author's has used it for year for this)
 
 Not tested. Create a rule on the folder with the condition "Extension is torrent" and the action Run shell script:
 
