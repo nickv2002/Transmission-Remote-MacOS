@@ -1,0 +1,27 @@
+# Rules for route-torrent.py. Edit this file, not the script.
+
+# Where a torrent goes when no rule matches. Folders are paths on the server.
+default_folder = "/downloads/other"
+
+[server]
+host = "nas.example.com"
+port = 9091
+user = "your-user-name"
+https = false  # true if the server is reached over HTTPS
+# The password is not stored here. See README.md.
+
+# Rules are checked in order and the first match wins. A pattern is compared,
+# ignoring case, with the name of every file inside the torrent.
+# * matches anything, ? one character, [0-9] one digit.
+
+[[rule]]
+pattern = "*.iso"
+folder = "/downloads/images"
+
+[[rule]]
+pattern = "*s[0-9][0-9]e[0-9][0-9]*"
+folder = "/downloads/tv"
+
+[[rule]]
+pattern = "*2160p*"
+folder = "/downloads/movies"
