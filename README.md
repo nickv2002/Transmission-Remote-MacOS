@@ -21,7 +21,7 @@ This is a fork of [transgui](https://github.com/transmission-remote-gui/transgui
 - Custom HTTP headers per server (values kept in the Keychain), for a daemon behind an access proxy that wants service-token headers.
 - Remote → local path mappings, so you can Reveal in Finder / Open files straight from the torrent list when the download volume is mounted locally.
 - A native Settings window for everything above — no config file editing.
-- Not built in yet, but there's a recipe: drop `.torrent` files into a watched folder and have each one added to a download folder picked by rules. See [examples/folder-routing](examples/folder-routing).
+- Not built in yet, but there's a recipe: a `.torrent` file saved to Downloads is added to a download folder picked by your rules. See [docs/FOLDER_ROUTING.md](docs/FOLDER_ROUTING.md).
 
 ![Transmission Remote main window (other torrents blurred for privacy)](docs/images/Transmission%20Screenshot.png) ![Transmission Remote settings window](docs/images/Settings%20Screenshot.png)
 
