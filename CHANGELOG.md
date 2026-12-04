@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026.12.03.2 — 2026-12-03
+
+- Add Remaining, Seeding Time and Last Activity columns and copy file paths from the Files tab
+- Group the column header menu by topic and keep it enabled with no torrent selected
+- Add File ▸ Import and Export Server Profiles, including from the old transgui.ini
+- Add a folder-routing example: pick a download folder by rule from Downloads
+- Move the folder-routing guide to docs/FOLDER_ROUTING.md
+
+### Thanks
+
+- Thanks @x-plora for: Add Remaining, Seeding Time and Last Activity columns and copy file paths from the Files tab; Add File ▸ Import and Export Server Profiles, including from the old transgui.ini.
+
 ## 2026.12.03.1 — 2026-12-03
 
 - Translate the #38 changelog entry to English
