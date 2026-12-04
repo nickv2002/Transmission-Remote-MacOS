@@ -58,7 +58,7 @@ This does, in order:
    `dist/Transmission Remote-<version>.zip`.
 5. Generates changelog notes from `git log <prev-tag>..HEAD`
    (`scripts/changelog.sh`), prepending a section to `CHANGELOG.md`.
-6. Commits the version bump + changelog, tags `v<version>`, pushes both.
+6. Commits the version bump + changelog + appcast, tags `v<version>`, pushes both.
 7. Publishes a GitHub Release with the notarized zip attached
    (`gh release create`).
 8. Updates the shared Homebrew tap (`scripts/update_tap.sh`): renders
@@ -70,8 +70,19 @@ This does, in order:
 9. Installs the notarized `.app` into `/Applications`
    (`scripts/install_local.sh`), quitting a running instance first if needed.
 
-If any stage fails, the script stops **before** the commit/tag/push, so a
-failed build or notarization never leaves a half-released tag.
+If any stage up to the commit fails, nothing is committed, tagged or pushed. To
+re-run `./scripts/release.sh`, first make the tree clean again:
+
+```sh
+git restore --staged --worktree project.yml CHANGELOG.md appcast.xml
+```
+
+The release commit is signed through 1Password, which may have locked during the
+build. If the commit fails, the script posts a notification and retries for a
+about ten minutes or more; unlock 1Password and approve the prompt. If it gives
+up, the zip in `dist/` is already notarized, so instead of starting over you can
+commit by hand (`git commit -m "Release <version>"`) and run the commands that
+follow the retry loop in `scripts/release.sh`.
 
 ## Re-running a failed stage
 
@@ -87,8 +98,8 @@ scripts/update_tap.sh <version> [--push]  # re-render the Homebrew cask in the t
 scripts/install_local.sh                  # install the notarized build to /Applications
 ```
 
-After fixing the issue, just re-run `./scripts/release.sh` — `next_version.sh`
-is deterministic from the date and existing tags, so it's safe to retry.
+A failure **after** the commit (tag, push, GitHub release) is different: check `git log`,
+`git tag` and the GitHub releases, and finish the remaining steps by hand.
 
 ## Verifying a downloaded build
 

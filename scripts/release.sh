@@ -67,7 +67,19 @@ scripts/update_appcast.sh "$version" "$download_url" "$signature" "$file_size" "
 
 echo "==> committing version bump + changelog + appcast"
 git add project.yml CHANGELOG.md appcast.xml
-git commit -m "Release ${version}"
+# The commit is signed through 1Password, which may have locked during the build.
+# Each retry brings its prompt back, so retry for a while so the owner can unlock it.
+attempts=20
+for ((attempt = 1; ; attempt++)); do
+  git commit -m "Release ${version}" && break
+  if ((attempt == attempts)); then
+    echo "error: could not commit the release; nothing was tagged or pushed. To start over: git restore --staged --worktree project.yml CHANGELOG.md appcast.xml" >&2
+    exit 1
+  fi
+  echo "==> release commit failed (attempt ${attempt}/${attempts}); unlock 1Password, retrying in 30s"
+  osascript -e 'display notification "Unlock 1Password to sign the release commit." with title "Release is waiting"' || true
+  sleep 30
+done
 
 echo "==> tagging ${tag}"
 git tag "$tag"
