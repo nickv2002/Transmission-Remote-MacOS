@@ -133,6 +133,9 @@ struct Torrent: Codable, Sendable, Identifiable, Equatable {
     let activityDate: Double
     let secondsSeeding: Int
     let downloadedEver: Int64
+    /// How much of a magnet's metadata has arrived (1 once it has the torrent
+    /// info); only in the `.completion` group.
+    let metadataPercentComplete: Double?
     let uploadedEver: Int64
     let seedRatioLimit: Double
     let seedRatioModeRaw: Int
@@ -168,6 +171,7 @@ struct Torrent: Codable, Sendable, Identifiable, Equatable {
         case activityDate
         case secondsSeeding
         case downloadedEver
+        case metadataPercentComplete
         case uploadedEver
         case seedRatioLimit
         case seedRatioModeRaw = "seedRatioMode"
@@ -212,6 +216,7 @@ struct Torrent: Codable, Sendable, Identifiable, Equatable {
         activityDate = try c.decodeIfPresent(Double.self, forKey: .activityDate) ?? 0
         secondsSeeding = try c.decodeIfPresent(Int.self, forKey: .secondsSeeding) ?? 0
         downloadedEver = try c.decodeIfPresent(Int64.self, forKey: .downloadedEver) ?? 0
+        metadataPercentComplete = try c.decodeIfPresent(Double.self, forKey: .metadataPercentComplete)
         uploadedEver = try c.decodeIfPresent(Int64.self, forKey: .uploadedEver) ?? 0
         seedRatioLimit = try c.decodeIfPresent(Double.self, forKey: .seedRatioLimit) ?? 0
         seedRatioModeRaw = try c.decodeIfPresent(Int.self, forKey: .seedRatioModeRaw) ?? 0
@@ -419,7 +424,11 @@ struct Torrent: Codable, Sendable, Identifiable, Equatable {
         /// Seeding Time and Last Activity columns, without the heavier Info group.
         static let seedingTime = FieldGroups(rawValue: 1 << 6)
         static let lastActivity = FieldGroups(rawValue: 1 << 7)
-        /// Every group, in request order.
+        /// What `DownloadCompletionDetector` needs on top of the base fields; asked
+        /// for only while download notifications are on.
+        static let completion = FieldGroups(rawValue: 1 << 8)
+        /// Every group the UI asks for, in request order (`.completion` is the
+        /// poll's own and comes last).
         static let ordered: [FieldGroups] = [.seedsAndPeers, .uploaded, .ratioLimit, .added, .info, .completed,
                                              .seedingTime, .lastActivity]
         static let all = FieldGroups(ordered)
@@ -444,6 +453,7 @@ struct Torrent: Codable, Sendable, Identifiable, Equatable {
         case .completed: return ["doneDate"]
         case .seedingTime: return ["secondsSeeding"]
         case .lastActivity: return ["activityDate"]
+        case .completion: return ["downloadedEver", "metadataPercentComplete"]
         case .info: return ["peersConnected", "peersSendingToUs", "peersGettingFromUs", "addedDate",
                             "comment", "doneDate", "activityDate", "downloadedEver", "uploadedEver"]
         default: return []
@@ -453,7 +463,7 @@ struct Torrent: Codable, Sendable, Identifiable, Equatable {
     /// The `torrent-get` field list for the given groups: the base fields plus each
     /// requested group's fields, de-duplicated in first-seen order.
     static func fields(for groups: FieldGroups) -> [String] {
-        let all = baseFields + FieldGroups.ordered
+        let all = baseFields + (FieldGroups.ordered + [.completion])
             .filter { groups.contains($0) }
             .flatMap(groupFields)
         var seen = Set<String>()

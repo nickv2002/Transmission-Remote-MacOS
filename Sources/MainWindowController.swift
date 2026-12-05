@@ -37,6 +37,8 @@ final class MainWindowController: NSWindowController {
     let searchEmptyState = NSStackView()
     /// The active sidebar filter applied before the search filter.
     private var activeFilter: SidebarFilter = .all
+    /// Lowercased hashes `reveal(hashes:)` is still waiting to select.
+    private var pendingReveal: Set<String> = []
 
     /// Files currently shown in the Files tab, and which torrent they belong to.
     var files: [TorrentFile] = []
@@ -209,6 +211,31 @@ final class MainWindowController: NSWindowController {
         restoreSelection(ids)
         updateDetail()
         window?.toolbar?.validateVisibleItems()
+    }
+
+    /// Brings the window forward and selects these torrents (a clicked download
+    /// notification), clearing the search and sidebar filter if they hide one.
+    func reveal(hashes: [String]) {
+        bringToFront()
+        pendingReveal = Set(hashes.map { $0.lowercased() })
+        revealPending(waitForMissing: true)
+    }
+
+    /// A torrent added while the window was minimized isn't in the list until
+    /// the next refresh, so a reveal missing one waits for that once.
+    private func revealPending(waitForMissing: Bool) {
+        guard !pendingReveal.isEmpty else { return }
+        let matches = torrents.filter { pendingReveal.contains($0.hashString.lowercased()) }
+        if waitForMissing, matches.count < pendingReveal.count { return }
+        pendingReveal = []
+        let ids = Set(matches.map(\.id))
+        guard !ids.isEmpty else { return }
+        func allShown() -> Bool { ids.isSubset(of: displayed.map(\.id)) }
+        if !allShown(), !filterText.isEmpty { setSearchText("") }
+        if !allShown() { sidebar.select(.all) }
+        selectTorrents(withIds: ids)
+        if let row = displayed.firstIndex(where: { ids.contains($0.id) }) { tableView.scrollRowToVisible(row) }
+        window?.makeFirstResponder(tableView)
     }
 
     /// The toolbar's search field, retained so ⌘F can focus it.
@@ -791,6 +818,7 @@ final class MainWindowController: NSWindowController {
         if detailResponder === filesOutline || detailResponder === trackersTable || detailResponder === peersTable {
             window?.makeFirstResponder(detailResponder)
         }
+        revealPending(waitForMissing: false)
     }
 
     /// Recompute the rendered list from `torrents` + `filterText` + `searchMode`.

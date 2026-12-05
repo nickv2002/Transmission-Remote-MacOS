@@ -293,6 +293,13 @@ final class SidebarController: NSObject {
         return Dictionary(uniqueKeysWithValues: components.keys.map { ($0, label(for: $0)) })
     }
 
+    /// Selects `filter`'s row as if clicked, reporting it through `onFilterChange`.
+    func select(_ filter: SidebarFilter) {
+        guard filter != selectedFilter else { return }
+        selectedFilter = filter
+        reselectActive()
+    }
+
     /// Reselect the row matching `selectedFilter` after a reload.
     private func reselectActive() {
         for group in groups {

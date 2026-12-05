@@ -1,5 +1,6 @@
 import AppKit
 import Sparkle
+import UserNotifications
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
@@ -15,6 +16,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// The one Settings window (General + per-server settings), created lazily on first open.
     private var settingsController: SettingsWindowController?
     private var statisticsController: ServerStatisticsWindowController?
+    /// Nil in isolated runs (`-PreferencesPath`), which never post notifications.
+    private var downloadNotifications: DownloadNotifications?
     /// The live app config (servers + poll interval), kept in sync with the
     /// preferences store and the Settings window.
     private(set) var config = AppConfig.default
@@ -84,6 +87,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             guard let self, let settings = settingsController, settings.window?.isVisible == true else { return }
             settings.sessionObserved(info, serverID: windowController?.refresh.activeServerConfig.id)
         }
+        configureDownloadNotifications(for: controller.refresh)
         controller.showWindow(nil)
         rebuildServerMenu()
 
@@ -106,6 +110,64 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
         true
+    }
+
+    /// Notification permission can change in System Settings while we're away.
+    func applicationDidBecomeActive(_ notification: Notification) {
+        downloadNotifications?.refreshAuthorization()
+    }
+
+    /// Set up before launch finishes, so a click on a notification that launched
+    /// the app still reaches `didReceive`.
+    private func configureDownloadNotifications(for refresh: RefreshController) {
+        guard !TestIsolation.isActive || Self.simulatedCompletions != nil else { return }
+        UNUserNotificationCenter.current().delegate = self
+        let notifications = DownloadNotifications(environment: .system)
+        notifications.onChange = { [weak self, weak notifications, weak refresh] in
+            refresh?.notifiesCompletions = notifications?.canDeliver == true
+            self?.settingsController?.generalPane.reloadNotificationStatus()
+        }
+        refresh.onDownloadsCompleted = { [weak notifications] completed, server in
+            notifications?.deliver(completed, serverID: server.id)
+        }
+        downloadNotifications = notifications
+        notifications.isEnabled = config.notifyOnDownloadCompletion
+        if let count = Self.simulatedCompletions { simulateCompletions(count, with: notifications) }
+    }
+
+    /// Verification hook, Debug builds with an isolated -PreferencesPath only:
+    /// `-SimulateCompletions N` turns notifications on (asking permission if
+    /// needed) and, 5 s after the list has loaded (time to put the window away,
+    /// or there's no banner), posts N completions for the first N torrents, so
+    /// the banner, the summary and a click can be checked.
+    private static var simulatedCompletions: Int? {
+        #if DEBUG
+        guard TestIsolation.isActive, let raw = launchArgument("-SimulateCompletions") else { return nil }
+        return Int(raw).map { max(1, $0) }
+        #else
+        return nil
+        #endif
+    }
+
+    private func simulateCompletions(_ count: Int, with notifications: DownloadNotifications) {
+        notifications.isEnabled = true
+        notifications.refreshAuthorization(request: true)
+        Task { [weak self] in
+            for _ in 0..<600 {
+                if let self, notifications.canDeliver, let controller = windowController,
+                   case .connected = controller.refresh.state, !controller.torrents.isEmpty {
+                    try? await Task.sleep(for: .seconds(5))
+                    let completed = controller.torrents.prefix(count).map {
+                        DownloadCompletionDetector.Completion(name: $0.name, hashString: $0.hashString)
+                    }
+                    notifications.deliver(Array(completed), serverID: controller.refresh.activeServerConfig.id)
+                    NSLog("SimulateCompletions: posted \(completed.map(\.name))")
+                    return
+                }
+                try? await Task.sleep(for: .milliseconds(100))
+            }
+            NSLog("SimulateCompletions: gave up (not connected or notifications not allowed)")
+        }
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
@@ -194,6 +256,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             existing.reopen(with: config)   // keeps unsaved edits, even if minimized
         } else {
             controller = SettingsWindowController(config: config)
+            controller.generalPane.notifications = downloadNotifications
             controller.onChange = { [weak self] updated in
                 guard let self else { return }
                 self.config = updated
@@ -203,6 +266,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     NSLog("Failed to save preferences: \(error.localizedDescription)")
                 }
                 self.windowController?.applyConfig(updated)
+                self.downloadNotifications?.isEnabled = updated.notifyOnDownloadCompletion
                 self.rebuildServerMenu()
                 self.updaterController?.updater.automaticallyChecksForUpdates = updated.autoCheckForUpdates
             }
@@ -820,5 +884,34 @@ extension AppDelegate {
         }
         windowController?.applyConfig(config)
         updaterController?.updater.automaticallyChecksForUpdates = config.autoCheckForUpdates
+    }
+}
+
+extension AppDelegate: UNUserNotificationCenterDelegate {
+    /// While the main window is in front the list already shows it: file the
+    /// notification in Notification Center without a banner or sound.
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter,
+                                            willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
+        await MainActor.run {
+            guard let window = windowController?.window else { return [.banner, .list, .sound] }
+            let inFront = NSApp.isActive && window.isVisible && !window.isMiniaturized
+                && window.occlusionState.contains(.visible)
+            return inFront ? [.list] : [.banner, .list, .sound]
+        }
+    }
+
+    /// A click brings the window forward and selects the torrents it names, when
+    /// they're on the server in view.
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter,
+                                            didReceive response: UNNotificationResponse) async {
+        guard response.actionIdentifier == UNNotificationDefaultActionIdentifier else { return }
+        let info = response.notification.request.content.userInfo
+        let serverID = (info[DownloadNotifications.Post.serverKey] as? String).flatMap(UUID.init(uuidString:))
+        let hashes = info[DownloadNotifications.Post.hashesKey] as? [String] ?? []
+        await MainActor.run {
+            guard let controller = windowController else { return }
+            let sameServer = serverID == controller.refresh.activeServerConfig.id
+            controller.reveal(hashes: sameServer ? hashes : [])
+        }
     }
 }

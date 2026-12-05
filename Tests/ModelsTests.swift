@@ -283,7 +283,8 @@ final class ModelsTests: XCTestCase {
         }
         for field in ["trackerStats", "peersSendingToUs", "peersGettingFromUs", "uploadedEver",
                       "seedRatioLimit", "seedRatioMode", "addedDate", "comment", "peersConnected",
-                      "doneDate", "activityDate", "downloadedEver", "secondsSeeding"] {
+                      "doneDate", "activityDate", "downloadedEver", "secondsSeeding",
+                      "metadataPercentComplete"] {
             XCTAssertFalse(base.contains(field), field)
         }
     }
@@ -303,6 +304,7 @@ final class ModelsTests: XCTestCase {
         XCTAssertEqual(added(.lastActivity), ["activityDate"])
         XCTAssertEqual(added(.info), ["peersConnected", "peersSendingToUs", "peersGettingFromUs", "addedDate",
                                       "comment", "doneDate", "activityDate", "downloadedEver", "uploadedEver"])
+        XCTAssertEqual(added(.completion), ["downloadedEver", "metadataPercentComplete"])
     }
 
     func testFilesEntryMergesFilesAndStats() {

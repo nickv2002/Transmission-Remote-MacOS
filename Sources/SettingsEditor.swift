@@ -36,6 +36,7 @@ struct SettingsEditor: Equatable {
                                    showPieceMap: config.showPieceMap,
                                    showPeerCountry: config.showPeerCountry,
                                    smoothTorrentSpeeds: config.smoothTorrentSpeeds,
+                                   notifyOnDownloadCompletion: config.notifyOnDownloadCompletion,
                                    toolbarLayout: config.toolbarLayout)
         self.working = normalized
         self.savedBaseline = normalized
@@ -56,6 +57,7 @@ struct SettingsEditor: Equatable {
     var showPieceMap: Bool { working.showPieceMap }
     var showPeerCountry: Bool { working.showPeerCountry }
     var smoothTorrentSpeeds: Bool { working.smoothTorrentSpeeds }
+    var notifyOnDownloadCompletion: Bool { working.notifyOnDownloadCompletion }
     var toolbarLayout: ToolbarLayout { working.toolbarLayout }
 
     func server(at index: Int) -> ServerConfig? {
@@ -75,6 +77,7 @@ struct SettingsEditor: Equatable {
                   showPieceMap: working.showPieceMap,
                   showPeerCountry: working.showPeerCountry,
                   smoothTorrentSpeeds: working.smoothTorrentSpeeds,
+                  notifyOnDownloadCompletion: working.notifyOnDownloadCompletion,
                   toolbarLayout: working.toolbarLayout)
     }
 
@@ -149,6 +152,7 @@ struct SettingsEditor: Equatable {
                   showAddOptions: c.showAddOptions, addLinksFromClipboard: c.addLinksFromClipboard,
                   filesFoldersFirst: c.filesFoldersFirst, showPieceMap: c.showPieceMap, showPeerCountry: c.showPeerCountry,
                   smoothTorrentSpeeds: c.smoothTorrentSpeeds,
+                  notifyOnDownloadCompletion: c.notifyOnDownloadCompletion,
                   toolbarLayout: c.toolbarLayout)
     }
 
@@ -346,6 +350,11 @@ struct SettingsEditor: Equatable {
     @discardableResult
     mutating func setSmoothTorrentSpeeds(_ enabled: Bool) -> AppConfig {
         applyImmediately(\.smoothTorrentSpeeds, enabled)
+    }
+
+    @discardableResult
+    mutating func setNotifyOnDownloadCompletion(_ enabled: Bool) -> AppConfig {
+        applyImmediately(\.notifyOnDownloadCompletion, enabled)
     }
 
     @discardableResult

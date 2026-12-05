@@ -2,7 +2,9 @@ import AppKit
 import Synchronization
 
 /// Owns the `TransmissionClient` and polls `torrent-get` on an interval, publishing
-/// results to its delegate on the main actor. Pauses while the window is hidden.
+/// results to its delegate on the main actor. Pauses while the window is
+/// minimized, except for a small check for finished downloads when download
+/// notifications are on.
 @MainActor
 final class RefreshController {
     enum State: Equatable {
@@ -26,6 +28,19 @@ final class RefreshController {
     /// Called when the active server starts or stops needing a Cloudflare Access
     /// sign-in (nil once it connects again).
     var onAccessSignInRequired: ((AccessSignInReason?) -> Void)?
+    /// Torrents on the active server that just finished downloading, while
+    /// `notifiesCompletions` is on.
+    var onDownloadsCompleted: (([DownloadCompletionDetector.Completion], ServerConfig) -> Void)?
+
+    /// Download notifications are on and allowed. Adds the `.completion` fields to
+    /// the list poll and keeps a small poll going while the window is minimized.
+    var notifiesCompletions = false {
+        didSet {
+            guard notifiesCompletions != oldValue else { return }
+            completionDetector = DownloadCompletionDetector()
+        }
+    }
+    private var completionDetector = DownloadCompletionDetector()
 
     /// Set when the active server couldn't be reached because Cloudflare Access
     /// wants a sign-in; cleared when it connects.
@@ -93,6 +108,8 @@ final class RefreshController {
     /// The path `freeSpace` describes.
     var freeSpaceDir: String? { freeSpacePath ?? defaultDownloadDir }
     private var loopTask: Task<Void, Never>?
+    /// When the minimized-window completion check may run next.
+    private var nextCompletionCheck = Date.distantPast
     private var paused = false
     /// Set once the first handshake succeeds. Until then, connection errors keep
     /// the state at `.connecting` (the loop retries) rather than `.failed`, so the
@@ -276,6 +293,7 @@ final class RefreshController {
         defaultDownloadDir = nil
         freeSpace = nil
         rateHistory.removeAll()
+        completionDetector = DownloadCompletionDetector()
         onSessionChanged?()
         state = .connecting
         loopTask = Task { [weak self] in
@@ -288,19 +306,26 @@ final class RefreshController {
             // Coalesce resolve+poll into one `isFetching` span so a reconnect
             // (both steps run back-to-back) shows one continuous spinner instead
             // of flickering off between the two.
-            if client == nil || !paused {
+            // Minimized, only the small completion check runs, at most every 30 s.
+            let checksCompletions = paused && notifiesCompletions && Date.now >= nextCompletionCheck
+            if client == nil || !paused || checksCompletions {
                 await withFetchingSpan {
                     if client == nil {
                         await resolveReachableClient()
                     }
-                    if let client, !paused, !isPolling {
+                    if let client, !paused || checksCompletions, !isPolling {
                         isPolling = true
                         defer { isPolling = false }
-                        if !(await poll(client: client)) {
-                            // Lost the connection — re-resolve (the network may
-                            // have changed, e.g. left the tailnet) next iteration.
-                            self.client = nil
+                        let ok: Bool
+                        if paused {
+                            nextCompletionCheck = .now.addingTimeInterval(max(30, config.refreshSeconds * 2))
+                            ok = await pollCompletions(client: client)
+                        } else {
+                            ok = await poll(client: client)
                         }
+                        // Lost the connection — re-resolve (the network may
+                        // have changed, e.g. left the tailnet) next iteration.
+                        if !ok { self.client = nil }
                     }
                 }
             }
@@ -428,7 +453,8 @@ final class RefreshController {
         // cold paint; later polls request the base fields plus the groups whose
         // columns or tab are on screen.
         let firstFetch = !hasFetchedTorrentsOnce
-        let fields = firstFetch ? Torrent.firstFetchFields : Torrent.fields(for: fieldGroups)
+        let fields = firstFetch ? Torrent.firstFetchFields
+            : Torrent.fields(for: notifiesCompletions ? fieldGroups.union(.completion) : fieldGroups)
         let started = Date()
 
         do {
@@ -460,14 +486,39 @@ final class RefreshController {
                 hasFetchedTorrentsOnce = true
             }
             onTorrents?(torrents)
+            if notifiesCompletions { observeCompletions(torrents.map(\.completionSample)) }
             return true
         } catch {
-            guard client === self.client else { return true }
-            state = hasConnectedOnce
-                ? .failed((error as? LocalizedError)?.errorDescription ?? error.localizedDescription)
-                : .connecting
+            pollFailed(client: client, error: error)
             return false
         }
+    }
+
+    /// The minimized-window poll: only what `observeCompletions` needs.
+    private func pollCompletions(client: TransmissionClient) async -> Bool {
+        do {
+            let samples = try await client.fetchTorrentCompletionSamples()
+            guard client === self.client else { return true }
+            observeCompletions(samples)
+            return true
+        } catch {
+            pollFailed(client: client, error: error)
+            return false
+        }
+    }
+
+    private func observeCompletions(_ samples: [TorrentCompletionSample]) {
+        guard notifiesCompletions else { return }
+        let server = activeServer
+        let completed = completionDetector.observe(samples, serverID: server.id)
+        if !completed.isEmpty { onDownloadsCompleted?(completed, server) }
+    }
+
+    private func pollFailed(client: TransmissionClient, error: Error) {
+        guard client === self.client else { return }
+        state = hasConnectedOnce
+            ? .failed((error as? LocalizedError)?.errorDescription ?? error.localizedDescription)
+            : .connecting
     }
 }
 

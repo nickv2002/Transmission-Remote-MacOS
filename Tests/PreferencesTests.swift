@@ -123,6 +123,18 @@ final class PreferencesTests: XCTestCase {
         XCTAssertFalse(editor.isDirty)
     }
 
+    func testNotifyOnDownloadCompletionDefaultsOffAndRoundTrips() throws {
+        let cfg = try JSONDecoder().decode(AppConfig.self, from: Data("{}".utf8))
+        XCTAssertFalse(cfg.notifyOnDownloadCompletion)
+        let original = AppConfig(servers: [.localhost], refreshSeconds: 4, notifyOnDownloadCompletion: true)
+        let decoded = try PreferencesStore.decode(PreferencesStore.encode(original))
+        XCTAssertEqual(decoded, original)
+        XCTAssertTrue(decoded.notifyOnDownloadCompletion)
+        var editor = SettingsEditor(AppConfig.default)
+        XCTAssertTrue(editor.setNotifyOnDownloadCompletion(true).notifyOnDownloadCompletion)
+        XCTAssertFalse(editor.isDirty)
+    }
+
     func testToolbarLayoutDefaultsToDefault() throws {
         // Configs from before the setting, and unknown values, get the default.
         let old = try JSONDecoder().decode(AppConfig.self, from: Data("{}".utf8))

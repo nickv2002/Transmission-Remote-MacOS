@@ -1,7 +1,7 @@
 import AppKit
 
 /// Settings ▸ App ▸ General: a "General" group (poll interval, auto-update check,
-/// Files/Info tab options) over an "Incoming Torrents" group (default add-file
+/// download notifications, Files/Info tab options) over an "Incoming Torrents" group (default add-file
 /// handling, add-options sheet, clipboard pickup, default-app rows).
 ///
 /// Every control applies immediately — no Apply button — through the editor's
@@ -17,6 +17,15 @@ final class SettingsGeneralPane: NSObject, NSTextFieldDelegate {
     let refreshField = NSTextField()
     private let refreshStepper = NSStepper()
     private let autoCheckBox = NSButton(checkboxWithTitle: String(localized: "Automatically check for updates"), target: nil, action: nil)
+    private let notifyBox = NSButton(checkboxWithTitle: String(localized: "Notify when downloads finish"), target: nil, action: nil)
+    private lazy var notifyStatus = caption(String(localized: "Notifications for Transmission Remote are turned off in System Settings."))
+    private let notifyButton = NSButton(title: String(localized: "Open Notification Settings"), target: nil, action: nil)
+    private lazy var notifyStatusRow = stack([notifyStatus, notifyButton])
+    /// The app's notifier; nil in isolated runs and tests, where the permission
+    /// row stays hidden.
+    var notifications: DownloadNotifications? {
+        didSet { reloadNotificationStatus() }
+    }
     private let removeFileMethodPopup = NSPopUpButton()
     private let showAddOptionsBox = NSButton(checkboxWithTitle: String(localized: "Show options when adding torrents"), target: nil, action: nil)
     private let foldersFirstBox = NSButton(checkboxWithTitle: String(localized: "List folders before files in the Files tab"), target: nil, action: nil)
@@ -57,6 +66,16 @@ final class SettingsGeneralPane: NSObject, NSTextFieldDelegate {
         refreshStepper.valueWraps = false
         autoCheckBox.target = self
         autoCheckBox.action = #selector(autoCheckChanged)
+        notifyBox.target = self
+        notifyBox.action = #selector(notifyChanged)
+        notifyBox.setAccessibilityIdentifier("settings-notify-downloads")
+        notifyBox.toolTip = String(localized: "Show a notification when a torrent on the server in view finishes downloading, while Transmission Remote is open. Click it to select the torrent.")
+        notifyButton.controlSize = .small
+        notifyButton.bezelStyle = .push
+        notifyButton.target = self
+        notifyButton.action = #selector(openNotificationSettings)
+        notifyButton.setAccessibilityIdentifier("settings-notification-settings")
+        notifyStatusRow.isHidden = true
         removeFileMethodPopup.target = self
         removeFileMethodPopup.action = #selector(removeFileMethodChanged)
         removeFileMethodPopup.configure(for: TorrentFileRemoval.self)
@@ -93,6 +112,8 @@ final class SettingsGeneralPane: NSObject, NSTextFieldDelegate {
             sectionHeader(String(localized: "General")),
             stack([label(String(localized: "Refresh every:")), refreshField, refreshStepper, label(String(localized: "seconds"))]),
             autoCheckBox,
+            notifyBox,
+            notifyStatusRow,
             foldersFirstBox,
             pieceMapBox,
         ]
@@ -206,6 +227,8 @@ final class SettingsGeneralPane: NSObject, NSTextFieldDelegate {
         refreshField.stringValue = String(format: "%g", editor.refreshSeconds)
         refreshStepper.doubleValue = editor.refreshSeconds
         autoCheckBox.state = editor.autoCheckForUpdates ? .on : .off
+        notifyBox.state = editor.notifyOnDownloadCompletion ? .on : .off
+        reloadNotificationStatus()
         removeFileMethodPopup.select(editor.removeTorrentFileMethod)
         showAddOptionsBox.state = editor.showAddOptions ? .on : .off
         foldersFirstBox.state = editor.filesFoldersFirst ? .on : .off
@@ -290,6 +313,20 @@ final class SettingsGeneralPane: NSObject, NSTextFieldDelegate {
     @objc private func smoothSpeedsChanged() { let on = smoothSpeedsBox.state == .on; apply { $0.setSmoothTorrentSpeeds(on) } }
     @objc private func showAddOptionsChanged() { let on = showAddOptionsBox.state == .on; apply { $0.setShowAddOptions(on) } }
     @objc private func clipboardChanged() { let on = clipboardBox.state == .on; apply { $0.setAddLinksFromClipboard(on) } }
+    /// Shows the way to System Settings while the setting is on but macOS says no.
+    func reloadNotificationStatus() {
+        notifyStatusRow.isHidden = !(read().notifyOnDownloadCompletion && notifications?.authorization == .denied)
+    }
+
+    @objc private func notifyChanged() {
+        let on = notifyBox.state == .on
+        apply { $0.setNotifyOnDownloadCompletion(on) }
+        // Only this click ever asks macOS for permission.
+        if on { notifications?.refreshAuthorization(request: true) }
+        reloadNotificationStatus()
+    }
+
+    @objc private func openNotificationSettings() { notifications?.openSettings() }
     @objc private func autoCheckChanged() { let on = autoCheckBox.state == .on; apply { $0.setAutoCheckForUpdates(on) } }
 
     @objc private func removeFileMethodChanged() {

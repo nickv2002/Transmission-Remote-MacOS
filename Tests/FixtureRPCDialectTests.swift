@@ -70,6 +70,18 @@ final class FixtureRPCDialectTests: XCTestCase {
         let torrent = try XCTUnwrap(torrents.first { $0.name == name })
         let hash = torrent.hashString
         let id = torrent.id
+        // The minimized-window poll for download notifications, and the same
+        // fields through the list poll's `.completion` group.
+        let samples = try await client.fetchTorrentCompletionSamples()
+        let sample = try XCTUnwrap(samples.first { $0.hashString == hash })
+        XCTAssertEqual(sample.name, name)
+        XCTAssertNotNil(sample.metadataPercentComplete)
+        XCTAssertNotNil(sample.downloadedEver)
+        let listed = try await client.fetchTorrents(fields: Torrent.fields(for: .completion))
+        let fromList = try XCTUnwrap(listed.first { $0.hashString == hash }?.completionSample)
+        XCTAssertEqual(fromList.sizeWhenDone, sample.sizeWhenDone)
+        XCTAssertNotNil(fromList.metadataPercentComplete)
+        XCTAssertNotNil(fromList.downloadedEver)
         let files = try await client.fetchFiles(id: id)
         XCTAssertEqual(files.map(\.name), [name])
         try await client.setFilesWanted(id: id, fileIndices: [0], wanted: false)
