@@ -8,6 +8,7 @@ Both files are in [`examples/folder-routing`](../examples/folder-routing):
 
 - [`route-torrent.py`](../examples/folder-routing/route-torrent.py): the script. You don't need to edit it.
 - [`rules.toml`](../examples/folder-routing/rules.toml): your server and rules. Edit this one.
+- [`Route Torrents.shortcut`](../examples/folder-routing/Route%20Torrents.shortcut): a ready-made Shortcuts automation that runs the script.
 
 ## Set it up
 
@@ -32,38 +33,50 @@ To keep the rules somewhere else, set `ROUTE_TORRENT_RULES` to their path.
 
 ## Run it automatically
 
-Automations start with a short `PATH`, so give the full path to `uv` (`which uv` prints it; `/opt/homebrew/bin/uv` on Apple silicon with Homebrew).
+Automations start with a short `PATH`, so give the full path to `uv` (`which uv` prints it; `/opt/homebrew/bin/uv` on Apple silicon with Homebrew). The Shortcuts command below, and the ready-made shortcut, use `/opt/homebrew/bin/uv` and `~/bin/route-torrent/`; if yours differ, change them in the Run Shell Script action.
 
 ### Shortcuts (macOS 26+, screenshots from macOS 27.2)
 
-1. In Shortcuts, choose Shortcuts ▸ Settings ▸ Advanced and turn on Allow Running Scripts.
+On macOS 26 the steps differ (folder automations are on the Automation tab) and aren't covered here.
 
-   ![Shortcuts Advanced settings with Allow Running Scripts turned on](images/folder-routing-allow-scripts.png)
+In Shortcuts, choose Shortcuts ▸ Settings ▸ Advanced and turn on Allow Running Scripts. Then import the ready-made shortcut or build it yourself, and finish with the last step below.
 
-2. Create a shortcut. In the action list on the right, search for "folder" and add **Folder** from the Automation section. It starts on your Downloads folder, where browsers save `.torrent` files. Leave only **Added** ticked.
-3. Add **Run Shell Script**, set Pass Input to **as arguments**, and use:
+![Shortcuts Advanced settings with Allow Running Scripts turned on](images/folder-routing-allow-scripts.png)
+
+#### Import the ready-made shortcut
+
+1. Download [`Route Torrents.shortcut`](../examples/folder-routing/Route%20Torrents.shortcut) and open it, then click Add Shortcut.
+2. Imported automations arrive unset and turned off. Open the shortcut, and in the trigger at the top click Choose Folder… and pick Downloads, then tick **Added**.
+3. Click the arrow next to "When items are changed in folder" and tick **Automation** to turn it on.
+
+   ![The imported trigger set to Downloads, Added and Automation ticked](images/folder-routing-imported-trigger.png)
+
+#### Or build it yourself
+
+1. Create a shortcut. In the action list on the right, search for "folder" and add **Folder** from the Automation section. It starts on your Downloads folder, where browsers save `.torrent` files. Leave only **Added** ticked.
+2. Add **Run Shell Script**, set Pass Input to **as arguments**, and use:
 
    ```sh
    ls "$HOME/Downloads" >/dev/null; /opt/homebrew/bin/uv run --script "$HOME/bin/route-torrent/route-torrent.py" "$@"
    ```
 
-   The `ls` makes Shortcuts ask for access to Downloads in step 5.
+   The `ls` makes Shortcuts ask for access to Downloads when you run it below.
 
-4. Set Input to **Shortcut Input**, then click that token and choose **Added files**. Skip this and the script gets the watched folder instead of the new files, and does nothing. Shortcuts adds the Receive block at the top by itself.
+3. Set Input to **Shortcut Input**, then click that token and choose **Added files**. Skip this and the script gets the watched folder instead of the new files, and does nothing. Shortcuts adds the Receive block at the top by itself.
 
    ![Choosing Added files for the shortcut input](images/folder-routing-added-files.png)
-
-5. Click Run (▶) once. macOS asks whether Shortcuts may access files in your Downloads folder; click Allow. The run adds nothing, since no file was added. Without this access the automation still fires but passes no files, so nothing happens and nothing says why. Full Disk Access isn't needed.
-
-   ![macOS asking whether Shortcuts may access the Downloads folder](images/folder-routing-downloads-prompt.png)
 
 The finished shortcut:
 
 ![The finished shortcut: a folder trigger on Downloads and Run Shell Script](images/folder-routing-shortcut.png)
 
-It runs without asking each time a file lands in the folder, and skips anything that isn't a `.torrent` file. It can read the Keychain password without a prompt because the item was created by the same `security` tool the script uses to read it. Shortcuts won't watch a folder on an external drive.
+#### Allow access to Downloads
 
-On macOS 26 the steps differ (folder automations are on the Automation tab) and aren't covered here.
+Click Run (▶) once. macOS asks whether Shortcuts may access files in your Downloads folder; click Allow. The run adds nothing, since no file was added. Without this access the automation still fires but passes no files, so nothing happens and nothing says why. Full Disk Access isn't needed.
+
+![macOS asking whether Shortcuts may access the Downloads folder](images/folder-routing-downloads-prompt.png)
+
+From then on it runs without asking each time a file lands in the folder, and skips anything that isn't a `.torrent` file. It can read the Keychain password without a prompt because the item was created by the same `security` tool the script uses to read it. Shortcuts won't watch a folder on an external drive.
 
 ### Hazel (works on many versions of macOS, the author's has used it for year for this)
 
