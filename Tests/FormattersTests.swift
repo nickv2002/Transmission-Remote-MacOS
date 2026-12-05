@@ -59,6 +59,29 @@ final class FormattersTests: XCTestCase {
         XCTAssertFalse(Formatters.compactDateTime(epoch).contains(","))
     }
 
+    @MainActor
+    func testRelativeDateCountsBackFromNow() {
+        let formatter = RelativeDateTimeFormatter()
+        formatter.locale = Locale(identifier: "en_US")
+        formatter.dateTimeStyle = .numeric
+        let now = Date(timeIntervalSince1970: 1_700_000_000)
+        let ago = { (seconds: Double) in
+            Formatters.relativeDate(now.timeIntervalSince1970 - seconds, relativeTo: now, formatter: formatter)
+        }
+        XCTAssertEqual(ago(25 * 60), "25 minutes ago")
+        XCTAssertEqual(ago(4 * 86_400), "4 days ago")
+        // Just added, or ahead of the reference (daemon clock skew), never reads "in …".
+        XCTAssertEqual(ago(0), "1 second ago")
+        XCTAssertEqual(ago(-90), "1 second ago")
+    }
+
+    @MainActor
+    func testRelativeDateShowsDashForMissingEpoch() {
+        for epoch: Double in [0, -1, .nan, .infinity] {
+            XCTAssertEqual(Formatters.relativeDate(epoch), "—")
+        }
+    }
+
     func testPeerCountWithKnownTotal() {
         XCTAssertEqual(Formatters.peerCount(connected: 3, total: 12), "3/12")
     }

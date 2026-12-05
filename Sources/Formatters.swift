@@ -86,6 +86,22 @@ enum Formatters {
         return DateFormatter.localizedString(from: d, dateStyle: .medium, timeStyle: .short)
     }
 
+    @MainActor static let relativeFormatter: RelativeDateTimeFormatter = {
+        let f = RelativeDateTimeFormatter()
+        f.dateTimeStyle = .numeric
+        return f
+    }()
+
+    /// How long ago `epoch` was (e.g. `5 minutes ago`), for the Added (Relative)
+    /// column. A time at or ahead of `now` (daemon clock skew) reads "1 second ago":
+    /// the numeric style would say "in 0 seconds" or "in …".
+    @MainActor static func relativeDate(_ epoch: Double, relativeTo now: Date = Date(),
+                             formatter: RelativeDateTimeFormatter = relativeFormatter) -> String {
+        guard epoch > 0, epoch.isFinite else { return "—" }
+        let d = min(Date(timeIntervalSince1970: epoch), now.addingTimeInterval(-1))
+        return formatter.localizedString(for: d, relativeTo: now)
+    }
+
     /// Full date + time, used in the detail pane.
     static func dateTime(_ epoch: Double) -> String {
         guard epoch > 0 else { return "—" }

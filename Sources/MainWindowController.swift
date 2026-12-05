@@ -221,14 +221,14 @@ final class MainWindowController: NSWindowController {
     // Column identifiers double as sort keys.
     private enum Column: String, CaseIterable {
         case queue, name, size, remaining, status, progress, down, up, eta, ratio, uploaded, ratioLimit
-        case added, completed, seedingTime, lastActivity, tracker, error, seeds, peers, priority
+        case added, addedRelative, completed, seedingTime, lastActivity, tracker, error, seeds, peers, priority
 
         /// The header menu, by topic. Every column but Name, which can't be hidden.
         static let menuGroups: [[Column]] = [
             [.size, .remaining, .progress, .down, .up, .eta],
             [.ratio, .ratioLimit, .uploaded, .seedingTime],
             [.seeds, .peers, .tracker],
-            [.added, .completed, .lastActivity],
+            [.added, .addedRelative, .completed, .lastActivity],
             [.queue, .status, .priority, .error],
         ]
 
@@ -247,6 +247,7 @@ final class MainWindowController: NSWindowController {
             case .uploaded: return String(localized: "Uploaded")
             case .ratioLimit: return String(localized: "Ratio Limit")
             case .added: return String(localized: "Added")
+            case .addedRelative: return String(localized: "Added (Relative)", comment: "Column: how long ago the torrent was added, e.g. “5 minutes ago”")
             case .completed: return String(localized: "Completed")
             case .seedingTime: return String(localized: "Seeding Time")
             case .lastActivity: return String(localized: "Last Activity")
@@ -272,6 +273,7 @@ final class MainWindowController: NSWindowController {
             case .uploaded: return 80
             case .ratioLimit: return 80
             case .added, .completed, .lastActivity: return 130
+            case .addedRelative: return 110
             case .seedingTime: return 100
             case .tracker: return 150
             case .error: return 200
@@ -283,7 +285,7 @@ final class MainWindowController: NSWindowController {
         /// Columns hidden by default (still toggleable from the header menu).
         var hiddenByDefault: Bool {
             switch self {
-            case .size, .remaining, .uploaded, .ratioLimit, .added, .completed, .seedingTime, .lastActivity,
+            case .size, .remaining, .uploaded, .ratioLimit, .added, .addedRelative, .completed, .seedingTime, .lastActivity,
                  .tracker, .error, .seeds, .peers, .priority: return true
             default: return false
             }
@@ -980,7 +982,7 @@ final class MainWindowController: NSWindowController {
         case .ratio: return { $0.uploadRatio < $1.uploadRatio }
         case .uploaded: return { $0.uploadedEver < $1.uploadedEver }
         case .ratioLimit: return { $0.effectiveRatioLimit < $1.effectiveRatioLimit }
-        case .added: return { $0.addedDate < $1.addedDate }
+        case .added, .addedRelative: return { $0.addedDate < $1.addedDate }
         case .completed: return { $0.doneDate < $1.doneDate }
         case .seedingTime: return { $0.secondsSeeding < $1.secondsSeeding }
         case .lastActivity: return { $0.activityDate < $1.activityDate }
@@ -1010,7 +1012,7 @@ final class MainWindowController: NSWindowController {
             case .seeds, .peers: groups.insert(.seedsAndPeers)
             case .uploaded: groups.insert(.uploaded)
             case .ratioLimit: groups.insert(.ratioLimit)
-            case .added: groups.insert(.added)
+            case .added, .addedRelative: groups.insert(.added)
             case .completed: groups.insert(.completed)
             case .seedingTime: groups.insert(.seedingTime)
             case .lastActivity: groups.insert(.lastActivity)
@@ -1151,6 +1153,7 @@ final class MainWindowController: NSWindowController {
         case .uploaded: return Formatters.size(t.uploadedEver)
         case .ratioLimit: return t.seedRatioDisplay
         case .added: return Formatters.date(t.addedDate)
+        case .addedRelative: return Formatters.relativeDate(t.addedDate)
         case .completed: return Formatters.date(t.doneDate)
         case .seedingTime: return t.secondsSeeding > 0 ? Formatters.duration(t.secondsSeeding) : "—"
         case .lastActivity: return Formatters.date(t.activityDate)
@@ -1340,7 +1343,7 @@ extension MainWindowController: NSTableViewDataSource, NSTableViewDelegate {
         // Added: a self-adapting cell that re-picks compact vs full date in its own
         // `layout()` — so it flips live as the column is dragged wider/narrower.
         let epoch: Double? = switch column {
-        case .added: t.addedDate
+        case .added, .addedRelative: t.addedDate
         case .completed: t.doneDate
         case .lastActivity: t.activityDate
         default: nil
@@ -1352,7 +1355,7 @@ extension MainWindowController: NSTableViewDataSource, NSTableViewDelegate {
                     c.identifier = AddedDateCellView.reuseIdentifier
                     return c
                 }()
-            cell.configure(epoch: epoch,
+            cell.configure(epoch: epoch, relative: column == .addedRelative,
                            midThreshold: addedWidthThresholds.mid,
                            fullThreshold: addedWidthThresholds.full)
             return cell
@@ -1493,7 +1496,9 @@ extension MainWindowController: NSTableViewDataSource, NSTableViewDelegate {
 /// three steps: numeric date when narrow, numeric date+time at a middle width, and
 /// the full date+time when wide. It decides in `layout()` — called on every frame
 /// change, including continuously while the column is dragged — so the form flips
-/// live without any resize notification.
+/// live without any resize notification. In `relative` mode (the Added (Relative)
+/// column) it shows "5 minutes ago" at every width, with the exact date as the
+/// tooltip and VoiceOver help.
 final class AddedDateCellView: NSTableCellView {
     static let reuseIdentifier = NSUserInterfaceItemIdentifier("AddedDateCell")
 
@@ -1502,6 +1507,7 @@ final class AddedDateCellView: NSTableCellView {
 
     private let label = NSTextField(labelWithString: "")
     private var epoch: Double = 0
+    private var relative = false
     private var midThreshold: CGFloat = 0
     private var fullThreshold: CGFloat = .greatestFiniteMagnitude
     /// Tracks the last form rendered so `layout()` only rewrites text on a change.
@@ -1524,11 +1530,22 @@ final class AddedDateCellView: NSTableCellView {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
-    func configure(epoch: Double, midThreshold: CGFloat, fullThreshold: CGFloat) {
+    func configure(epoch: Double, relative: Bool, midThreshold: CGFloat, fullThreshold: CGFloat) {
+        // The exact date only changes with the epoch, so it isn't reformatted every poll.
+        if relative, epoch != self.epoch || !self.relative {
+            let exact = Formatters.dateTime(epoch)
+            toolTip = exact
+            label.setAccessibilityHelp(exact)   // the cell view itself isn't in the AX tree
+        } else if !relative, self.relative {
+            toolTip = nil
+            label.setAccessibilityHelp(nil)
+        }
+        self.relative = relative
         self.epoch = epoch
         self.midThreshold = midThreshold
         self.fullThreshold = fullThreshold
         currentForm = nil          // force a re-render for the (reused) cell
+        if relative { label.stringValue = Formatters.relativeDate(epoch) }
         applyText()
     }
 
@@ -1538,6 +1555,7 @@ final class AddedDateCellView: NSTableCellView {
     }
 
     private func applyText() {
+        guard !relative else { return }   // set once in `configure`; width doesn't change it
         let w = bounds.width
         let form: Form = w >= fullThreshold ? .full : (w >= midThreshold ? .dateTime : .date)
         guard currentForm != form else { return }
