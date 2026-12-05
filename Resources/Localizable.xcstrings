@@ -5107,6 +5107,59 @@
         }
       }
     },
+    "Averages each torrent’s speed over its last three refreshes.": {
+      "comment": "Caption under the smooth-speeds checkbox in Settings > General",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mittelt die Geschwindigkeit jedes Torrents über die letzten drei Aktualisierungen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Promedia la velocidad de cada torrent durante sus últimas tres actualizaciones."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Calcule la moyenne du débit de chaque torrent sur ses trois dernières actualisations."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "各トレントの速度を直近3回の更新で平均します。"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Calcula a média da velocidade de cada torrent nas últimas três atualizações."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Усредняет скорость каждого торрента за три последних обновления."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Усереднює швидкість кожного торента за три останні оновлення."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "将每个种子的速度按最近三次刷新求平均。"
+          }
+        }
+      }
+    },
     "Bandwidth Groups — %@": {
       "localizations": {
         "de": {

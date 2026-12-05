@@ -50,7 +50,6 @@ final class SettingsGeneralPane: NSObject, NSTextFieldDelegate {
     }
 
     private func build() -> NSView {
-        let pane = NSView()
         refreshField.translatesAutoresizingMaskIntoConstraints = false
         refreshField.target = self
         refreshField.setAccessibilityLabel(String(localized: "Refresh interval in seconds"))
@@ -141,6 +140,7 @@ final class SettingsGeneralPane: NSObject, NSTextFieldDelegate {
             stack([peerCountryStatus, peerCountryButton]),
             attributionCaption(),
             smoothSpeedsBox,
+            caption(String(localized: "Averages each torrent’s speed over its last three refreshes.")),
         ]
         let separator = NSBox()
         separator.boxType = .separator
@@ -163,14 +163,24 @@ final class SettingsGeneralPane: NSObject, NSTextFieldDelegate {
         column.setCustomSpacing(14, after: separator2)
         separator.widthAnchor.constraint(equalToConstant: 400).isActive = true
         column.translatesAutoresizingMaskIntoConstraints = false
-        pane.addSubview(column)
+        // Scrolls like the Connection tab, so the pane never forces the window
+        // taller than its minimum size.
+        let scroll = NSScrollView()
+        scroll.hasVerticalScroller = true
+        scroll.autohidesScrollers = true
+        scroll.drawsBackground = false
+        let document = SettingsFlippedView()
+        document.translatesAutoresizingMaskIntoConstraints = false
+        scroll.documentView = document
+        document.addSubview(column)
         NSLayoutConstraint.activate([
-            column.topAnchor.constraint(equalTo: pane.topAnchor, constant: 4),
-            column.leadingAnchor.constraint(equalTo: pane.leadingAnchor, constant: 0),
-            column.trailingAnchor.constraint(lessThanOrEqualTo: pane.trailingAnchor),
-            column.bottomAnchor.constraint(lessThanOrEqualTo: pane.bottomAnchor),
+            document.widthAnchor.constraint(equalTo: scroll.contentView.widthAnchor),
+            column.topAnchor.constraint(equalTo: document.topAnchor, constant: 4),
+            column.leadingAnchor.constraint(equalTo: document.leadingAnchor),
+            column.trailingAnchor.constraint(lessThanOrEqualTo: document.trailingAnchor),
+            column.bottomAnchor.constraint(equalTo: document.bottomAnchor, constant: -16),
         ])
-        return pane
+        return scroll
     }
 
     private func sectionHeader(_ text: String) -> NSTextField {
