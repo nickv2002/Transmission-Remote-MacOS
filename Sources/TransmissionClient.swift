@@ -396,11 +396,13 @@ actor TransmissionClient: ServerOptionsService, TorrentPropertiesService {
 
     /// Fetch the peer list for one torrent (`peers`). Kept separate from the
     /// list poll for the same reason as `fetchFiles` — the array is heavy and
-    /// only needed for the selected torrent.
-    func fetchPeers(id: Int) async throws -> [TorrentPeer] {
-        let args: [String: Any] = ["ids": [id], "fields": ["id", "peers"]]
+    /// only needed for the selected torrent. Asks by hash, which stays put
+    /// across daemon restarts, and keeps only that torrent's row, so the
+    /// answer can never be another torrent's peers.
+    func fetchPeers(hash: String) async throws -> [TorrentPeer] {
+        let args: [String: Any] = ["ids": [hash], "fields": ["hashString", "peers"]]
         let response: RPCResponse<TorrentPeersArguments> = try await send(method: "torrent-get", arguments: args)
-        return response.arguments?.torrents.first?.peers ?? []
+        return response.arguments?.torrents.first { $0.hashString.caseInsensitiveCompare(hash) == .orderedSame }?.peers ?? []
     }
 
     /// The piece bitfield (`pieces` + `pieceCount` + `pieceSize`) for one

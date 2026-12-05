@@ -114,6 +114,23 @@ struct TransmissionRPCNegotiationTests {
         #expect(try payloads(legacyHost).compactMap { $0["method"] as? String } == ["session_get", "session-get", "session-stats"])
     }
 
+    @Test func peersAreFetchedByHashAndOnlyThatTorrentsAreKept() async throws {
+        let modernPeers = Self.modern(#"{"torrents":[{"hash_string":"bbb","peers":[{"address":"10.0.0.9","port":9}]},{"hash_string":"AAA","peers":[{"address":"10.0.0.1","port":1}]}]}"#)
+        let (modern, modernHost) = try client([Self.modernSession, modernPeers])
+        let legacyPeers = StubURLProtocol.Reply(body: #"{"result":"success","arguments":{"torrents":[{"hashString":"bbb","peers":[{"address":"10.0.0.9","port":9}]}]}}"#)
+        let (legacy, legacyHost) = try client([Self.legacyRejection, Self.legacySession, legacyPeers])
+
+        #expect(try await modern.fetchPeers(hash: "aaa").map(\.id) == ["10.0.0.1:1"])
+        #expect(try await legacy.fetchPeers(hash: "aaa").isEmpty)
+
+        let sentModern = try #require(try payloads(modernHost).last?["params"] as? [String: Any])
+        #expect(sentModern["ids"] as? [String] == ["aaa"])
+        #expect(sentModern["fields"] as? [String] == ["hash_string", "peers"])
+        let sentLegacy = try #require(try payloads(legacyHost).last?["arguments"] as? [String: Any])
+        #expect(sentLegacy["ids"] as? [String] == ["aaa"])
+        #expect(sentLegacy["fields"] as? [String] == ["hashString", "peers"])
+    }
+
     @Test func concurrentCallsShareOneSessionProbeAndOtherEndpointsStayIndependent() async throws {
         let modernSpace = Self.modern(#"{"path":"/tmp","size_bytes":2}"#)
         let (modern, modernHost) = try client([Self.modernSession, modernSpace, modernSpace])

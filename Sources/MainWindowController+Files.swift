@@ -260,7 +260,7 @@ extension MainWindowController {
             reloadFilesData()
         }
 
-        guard let client = refresh.activeClient else { return }
+        guard let client = detailFetchClient else { return }
         let id = torrent.id
         filesFetchTask?.cancel()
         let ticket = filesFetchSequence.begin()
@@ -667,11 +667,7 @@ extension MainWindowController: NSTabViewDelegate {
         if let id = tabViewItem?.identifier as? String {
             UserDefaults.standard.set(id, forKey: "DetailTabIdentifier")
         }
-        loadFilesIfNeeded()
-        loadTrackersIfNeeded()
-        loadPeersIfNeeded()
-        loadPropertiesIfNeeded()
-        loadPiecesIfNeeded()
+        loadDetailTabsIfNeeded()
         applyFieldGroups()
     }
 }

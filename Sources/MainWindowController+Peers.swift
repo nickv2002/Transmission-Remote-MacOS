@@ -114,6 +114,14 @@ extension MainWindowController {
 
     // MARK: - Fetching
 
+    /// The torrent the Peers tab shows: a hash on one server. Numeric ids are
+    /// per server and can be reassigned when the daemon restarts, so a reply
+    /// that lands after a switch or reconnect can't fill in another torrent.
+    struct PeerTarget: Equatable {
+        let serverID: UUID
+        let hash: String
+    }
+
     /// Refresh the Peers tab for the current main-table selection. Fetches
     /// only when exactly one torrent is selected and the Peers tab is visible;
     /// otherwise clears the table. Cheap to call on every poll and selection
@@ -121,10 +129,10 @@ extension MainWindowController {
     func loadPeersIfNeeded() {
         let isPeersTabVisible = detailTabView.selectedTabViewItem?.identifier as? String == "peers"
         let selection = selectedTorrents
-        guard isPeersTabVisible, selection.count == 1, let torrent = selection.first else {
-            if peersTorrentId != nil || !peers.isEmpty {
+        guard isPeersTabVisible, selection.count == 1, let torrent = selection.first, !torrent.hashString.isEmpty else {
+            if peersTarget != nil || !peers.isEmpty {
                 peersFetchTask?.cancel()
-                peersTorrentId = nil
+                peersTarget = nil
                 peers = []
                 reloadPeersData()
             }
@@ -134,20 +142,20 @@ extension MainWindowController {
 
         // Changed torrent: drop the stale rows immediately so we don't show
         // another torrent's peers while the new ones load.
-        if peersTorrentId != torrent.id {
-            peersTorrentId = torrent.id
+        let target = PeerTarget(serverID: refresh.activeServerConfig.id, hash: torrent.hashString)
+        if peersTarget != target {
+            peersTarget = target
             peers = []
             reloadPeersData()
             updatePeersTabLabel()
         }
 
-        guard let client = refresh.activeClient else { return }
-        let id = torrent.id
+        guard let client = detailFetchClient else { return }
         peersFetchTask?.cancel()
         peersFetchTask = Task { @MainActor in
             do {
-                let fetched = try await client.fetchPeers(id: id)
-                guard !Task.isCancelled, self.peersTorrentId == id else { return }
+                let fetched = try await client.fetchPeers(hash: target.hash)
+                guard !Task.isCancelled, self.peersTarget == target else { return }
                 self.applyFetchedPeers(fetched)
             } catch {
                 // Silent: the list poll surfaces connection errors already.
@@ -175,7 +183,7 @@ extension MainWindowController {
     /// "Peers (N)" while a torrent's peers are loaded, plain "Peers" otherwise.
     private func updatePeersTabLabel() {
         guard let item = detailTabView.tabViewItems.first(where: { ($0.identifier as? String) == "peers" }) else { return }
-        item.label = peersTorrentId != nil && !peers.isEmpty ? String(localized: "Peers (\(peers.count))") : String(localized: "Peers")
+        item.label = peersTarget != nil && !peers.isEmpty ? String(localized: "Peers (\(peers.count))") : String(localized: "Peers")
     }
 
     /// Re-derive `displayedPeers` from `peers` (the daemon's order, or the

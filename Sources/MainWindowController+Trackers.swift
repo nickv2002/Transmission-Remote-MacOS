@@ -129,7 +129,7 @@ extension MainWindowController {
             updateTrackersTabLabel()
         }
 
-        guard let client = refresh.activeClient else { return }
+        guard let client = detailFetchClient else { return }
         let id = torrent.id
         trackersFetchTask?.cancel()
         trackersFetchTask = Task { @MainActor in

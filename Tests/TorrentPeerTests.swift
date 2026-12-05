@@ -67,14 +67,14 @@ final class TorrentPeerTests: XCTestCase {
     func testDecodePeersArgumentsEnvelope() {
         let json = """
         {"result":"success","arguments":{"torrents":[
-            {"id":7,"peers":[{"address":"10.0.0.2","port":1},{"address":"10.0.0.3","port":2}]},
-            {"id":9,"peers":[]}]}}
+            {"hashString":"aaa","peers":[{"address":"10.0.0.2","port":1},{"address":"10.0.0.3","port":2}]},
+            {"hashString":"bbb","peers":[]}]}}
         """
         let decoded = try! JSONDecoder().decode(RPCResponse<TorrentPeersArguments>.self,
                                                 from: Data(json.utf8))
         XCTAssertEqual(decoded.result, "success")
         XCTAssertEqual(decoded.arguments?.torrents.count, 2)
-        XCTAssertEqual(decoded.arguments?.torrents[0].id, 7)
+        XCTAssertEqual(decoded.arguments?.torrents[0].hashString, "aaa")
         XCTAssertEqual(decoded.arguments?.torrents[0].peers.map(\.id), ["10.0.0.2:1", "10.0.0.3:2"])
         XCTAssertEqual(decoded.arguments?.torrents[1].peers, [])
     }

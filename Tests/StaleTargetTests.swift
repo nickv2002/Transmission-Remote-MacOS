@@ -81,6 +81,28 @@ struct StaleTargetTests {
         #expect(c.filesTorrentId == nil)
     }
 
+    @Test func thePeersTabFollowsTheHashNotTheNumericID() throws {
+        let c = controller()
+        defer { c.window?.close() }
+        let peersTab = try #require(c.detailTabView.tabViewItems.first { ($0.identifier as? String) == "peers" })
+        c.detailTabView.selectTabViewItem(peersTab)
+        try select("A", in: c)
+        let server = c.refresh.activeServerConfig.id
+        #expect(c.peersTarget == .init(serverID: server, hash: "aaa"))
+        // Never shown, so it retargets but doesn't fetch.
+        #expect(!c.isDetailOnScreen)
+        #expect(c.peersFetchTask == nil)
+
+        // A restarted daemon hands id 1 to another torrent: a new target, rows dropped.
+        c.peers = [TorrentPeer(address: "10.0.0.1", port: 1)]
+        c.refresh.onTorrents?([TorrentFactory.make(["id": 1, "name": "A", "hashString": "ccc"]), b])
+        #expect(c.peersTarget?.hash != "aaa")
+        #expect(c.peers.isEmpty)
+
+        c.detailTabView.selectTabViewItem(at: 0)
+        #expect(c.peersTarget == nil)
+    }
+
     @Test func fileMenuItemsKeepTheFilesTheMenuOpenedOn() throws {
         let c = controller()
         defer { c.window?.close() }

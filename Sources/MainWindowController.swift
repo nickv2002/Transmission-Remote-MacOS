@@ -53,7 +53,7 @@ final class MainWindowController: NSWindowController {
     /// `torrents`/`displayed`.
     var peers: [TorrentPeer] = []
     var displayedPeers: [TorrentPeer] = []
-    var peersTorrentId: Int?
+    var peersTarget: PeerTarget?
     /// In-flight peers fetch, so a new selection can cancel a stale one.
     var peersFetchTask: Task<Void, Never>?
     /// The piece bitfield shown by the Info tab's map, and which torrent it
@@ -808,11 +808,7 @@ final class MainWindowController: NSWindowController {
             restoreSelection(selectedIds)
         }
         updateDetail()
-        loadFilesIfNeeded()
-        loadTrackersIfNeeded()
-        loadPeersIfNeeded()
-        loadPropertiesIfNeeded()
-        loadPiecesIfNeeded()
+        loadDetailTabsIfNeeded()
         updateStatusBar(state: refresh.state)
         window?.toolbar?.validateVisibleItems()
         if detailResponder === filesOutline || detailResponder === trackersTable || detailResponder === peersTable {
@@ -900,11 +896,7 @@ final class MainWindowController: NSWindowController {
         tableView.reloadData()
         restoreSelection(ids)
         updateDetail()
-        loadFilesIfNeeded()
-        loadTrackersIfNeeded()
-        loadPeersIfNeeded()
-        loadPropertiesIfNeeded()
-        loadPiecesIfNeeded()
+        loadDetailTabsIfNeeded()
         updateFreeSpaceTarget()
         updateStatusBar(state: refresh.state)
     }
@@ -1240,6 +1232,29 @@ final class MainWindowController: NSWindowController {
         if let window { alert.beginSheetModal(for: window) }
     }
 
+    // MARK: - Detail tabs
+
+    /// Retarget every on-demand detail tab to the current selection and tab;
+    /// each fetches only what it shows. Called on polls, selection, filter and
+    /// tab changes.
+    func loadDetailTabsIfNeeded() {
+        loadFilesIfNeeded()
+        loadTrackersIfNeeded()
+        loadPeersIfNeeded()
+        loadPropertiesIfNeeded()
+        loadPiecesIfNeeded()
+    }
+
+    /// Whether anyone can see the detail pane.
+    var isDetailOnScreen: Bool {
+        !NSApp.isHidden && window?.isVisible == true && window?.isMiniaturized == false
+    }
+
+    /// The client a detail tab fetches with, or nil while nobody can see it
+    /// (app hidden, window closed or minimized): the tabs still retarget, and
+    /// the next poll or `appUnhid` catches them up.
+    var detailFetchClient: TransmissionClient? { isDetailOnScreen ? refresh.activeClient : nil }
+
     // MARK: - Window observation (pause when hidden)
 
     private func observeWindow() {
@@ -1247,9 +1262,12 @@ final class MainWindowController: NSWindowController {
         nc.addObserver(self, selector: #selector(windowHidden), name: NSWindow.didMiniaturizeNotification, object: window)
         nc.addObserver(self, selector: #selector(windowShown), name: NSWindow.didDeminiaturizeNotification, object: window)
         nc.addObserver(self, selector: #selector(appBecameActive), name: NSApplication.didBecomeActiveNotification, object: nil)
+        nc.addObserver(self, selector: #selector(appUnhid), name: NSApplication.didUnhideNotification, object: nil)
     }
 
     @objc private func windowHidden() { refresh.setPaused(true) }
+    /// Back from ⌘H: the tabs skipped their fetches while hidden (polling went on).
+    @objc private func appUnhid() { loadDetailTabsIfNeeded() }
     @objc private func windowShown() {
         speedHistory.reset()   // no samples while minimized
         refresh.setPaused(false)
@@ -1355,11 +1373,7 @@ extension MainWindowController: NSTableViewDataSource, NSTableViewDelegate {
         updateDetail()
         updateFreeSpaceTarget()
         updateStatusBar(state: refresh.state)
-        loadFilesIfNeeded()
-        loadTrackersIfNeeded()
-        loadPeersIfNeeded()
-        loadPropertiesIfNeeded()
-        loadPiecesIfNeeded()
+        loadDetailTabsIfNeeded()
         window?.toolbar?.validateVisibleItems()
     }
 

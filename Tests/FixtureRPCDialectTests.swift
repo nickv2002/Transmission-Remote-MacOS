@@ -106,7 +106,7 @@ final class FixtureRPCDialectTests: XCTestCase {
         try await client.rename(hash: hash, path: name, name: renamed)
         let renamedFiles = try await client.fetchFiles(id: id)
         XCTAssertEqual(renamedFiles.map(\.name), [renamed])
-        _ = try await client.fetchPeers(id: id)
+        _ = try await client.fetchPeers(hash: hash)
 
         if version != "3.00" {
             let tracker = "http://127.0.0.1:1/announce"

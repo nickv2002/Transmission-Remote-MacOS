@@ -1028,7 +1028,7 @@ struct TorrentPeer: Decodable, Sendable, Equatable, Identifiable {
 
 /// One torrent's `peers` array from a single-torrent `torrent-get`.
 struct TorrentPeersEntry: Decodable, Sendable {
-    let id: Int
+    let hashString: String
     let peers: [TorrentPeer]
 }
 

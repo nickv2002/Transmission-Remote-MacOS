@@ -36,7 +36,7 @@ extension MainWindowController {
             updatePieceMap()
         }
 
-        guard let client = refresh.activeClient else { return }
+        guard let client = detailFetchClient else { return }
         let id = torrent.id
         piecesFetchTask?.cancel()
         piecesFetchTask = Task { @MainActor in
