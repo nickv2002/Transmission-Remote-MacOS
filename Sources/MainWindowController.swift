@@ -102,6 +102,8 @@ final class MainWindowController: NSWindowController {
     var filesFoldersFirst = true
     /// Settings → General: show the Info tab's piece-map row (`+Pieces.swift`).
     var showPieceMap = true
+    /// Down/Up as shown in the list; passes raw rates through unless smoothing is on.
+    private var speedHistory = TorrentSpeedHistory()
     var showPeerCountry = false
     /// Settings: pick up a torrent link copied to the clipboard on activation.
     var addLinksFromClipboard = false
@@ -302,6 +304,7 @@ final class MainWindowController: NSWindowController {
         self.showAddOptions = config.showAddOptions
         self.filesFoldersFirst = config.filesFoldersFirst
         self.showPieceMap = config.showPieceMap
+        self.speedHistory = TorrentSpeedHistory(isEnabled: config.smoothTorrentSpeeds)
         self.showPeerCountry = config.showPeerCountry
         self.addLinksFromClipboard = config.addLinksFromClipboard
 
@@ -359,6 +362,15 @@ final class MainWindowController: NSWindowController {
             showPieceMap = config.showPieceMap
             loadPiecesIfNeeded()
             updatePieceMap()
+        }
+        if speedHistory.isEnabled != config.smoothTorrentSpeeds {
+            // Start over from the current sample, and redraw and re-sort with it.
+            speedHistory = TorrentSpeedHistory(isEnabled: config.smoothTorrentSpeeds)
+            let selectedIds = selectedTorrentIds()
+            sortTorrents()
+            rebuildDisplayed()
+            tableView.reloadData()
+            restoreSelection(selectedIds)
         }
         if showPeerCountry != config.showPeerCountry {
             showPeerCountry = config.showPeerCountry
@@ -708,6 +720,7 @@ final class MainWindowController: NSWindowController {
             self?.applyTorrents(torrents)
         }
         refresh.onState = { [weak self] state in
+            if case .connected = state {} else { self?.speedHistory.reset() }
             self?.resetPropertiesForInactiveServer()
             self?.updateStatusBar(state: state)
             self?.drainPendingAdds()
@@ -749,6 +762,7 @@ final class MainWindowController: NSWindowController {
         let detailResponder = window?.firstResponder
         let previousIds = displayed.map(\.id)
         torrents = incoming
+        speedHistory.observe(incoming)
         sortTorrents()
         sidebar.update(with: torrents)
         rebuildDisplayed()
@@ -959,7 +973,7 @@ final class MainWindowController: NSWindowController {
         let levels: [(ascending: Bool, before: (Torrent, Torrent) -> Bool)] =
             tableView.sortDescriptors.compactMap { descriptor in
                 guard let key = descriptor.key, let column = Column(rawValue: key) else { return nil }
-                return (descriptor.ascending, Self.comparator(for: column))
+                return (descriptor.ascending, Self.comparator(for: column, speeds: speedHistory))
             }
         guard !levels.isEmpty else {
             torrents.sort { $0.addedDate < $1.addedDate }
@@ -968,7 +982,7 @@ final class MainWindowController: NSWindowController {
         torrents = Torrent.ordered(torrents, levels: levels)
     }
 
-    private static func comparator(for column: Column) -> (Torrent, Torrent) -> Bool {
+    private static func comparator(for column: Column, speeds: TorrentSpeedHistory) -> (Torrent, Torrent) -> Bool {
         switch column {
         case .queue: return { $0.queuePosition < $1.queuePosition }
         case .name: return { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
@@ -976,6 +990,8 @@ final class MainWindowController: NSWindowController {
         case .remaining: return { $0.leftUntilDone < $1.leftUntilDone }
         case .status: return { $0.statusSortRank < $1.statusSortRank }
         case .progress: return { $0.displayProgress < $1.displayProgress }
+        case .down where speeds.isEnabled: return { speeds.rates(for: $0).down < speeds.rates(for: $1).down }
+        case .up where speeds.isEnabled: return { speeds.rates(for: $0).up < speeds.rates(for: $1).up }
         case .down: return { $0.rateDownload < $1.rateDownload }
         case .up: return { $0.rateUpload < $1.rateUpload }
         case .eta: return { $0.eta < $1.eta }
@@ -1146,8 +1162,8 @@ final class MainWindowController: NSWindowController {
         case .remaining: return Formatters.size(t.leftUntilDone)
         case .status: return t.statusDisplayName
         case .progress: return ""
-        case .down: return Formatters.speed(t.rateDownload)
-        case .up: return Formatters.speed(t.rateUpload)
+        case .down: return Formatters.speed(speedHistory.rates(for: t).down)
+        case .up: return Formatters.speed(speedHistory.rates(for: t).up)
         case .eta: return t.etaDisplay
         case .ratio: return Formatters.ratio(t.uploadRatio)
         case .uploaded: return Formatters.size(t.uploadedEver)
@@ -1206,7 +1222,11 @@ final class MainWindowController: NSWindowController {
     }
 
     @objc private func windowHidden() { refresh.setPaused(true) }
-    @objc private func windowShown() { refresh.setPaused(false); refresh.refreshNow() }
+    @objc private func windowShown() {
+        speedHistory.reset()   // no samples while minimized
+        refresh.setPaused(false)
+        refresh.refreshNow()
+    }
     @objc private func appBecameActive() { checkClipboardForLink() }
 }
 

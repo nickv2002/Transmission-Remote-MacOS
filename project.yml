@@ -114,6 +114,7 @@ targets:
       - path: Sources/Formatters.swift
       - path: Sources/Filtering.swift
       - path: Sources/Models.swift
+      - path: Sources/TorrentSpeedHistory.swift
       - path: Sources/GeoIPDatabase.swift
       - path: Sources/GeoIPStore.swift
       - path: Sources/AppConfig.swift

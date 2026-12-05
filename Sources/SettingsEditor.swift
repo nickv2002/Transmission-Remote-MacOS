@@ -35,6 +35,7 @@ struct SettingsEditor: Equatable {
                                    filesFoldersFirst: config.filesFoldersFirst,
                                    showPieceMap: config.showPieceMap,
                                    showPeerCountry: config.showPeerCountry,
+                                   smoothTorrentSpeeds: config.smoothTorrentSpeeds,
                                    toolbarLayout: config.toolbarLayout)
         self.working = normalized
         self.savedBaseline = normalized
@@ -54,6 +55,7 @@ struct SettingsEditor: Equatable {
     var filesFoldersFirst: Bool { working.filesFoldersFirst }
     var showPieceMap: Bool { working.showPieceMap }
     var showPeerCountry: Bool { working.showPeerCountry }
+    var smoothTorrentSpeeds: Bool { working.smoothTorrentSpeeds }
     var toolbarLayout: ToolbarLayout { working.toolbarLayout }
 
     func server(at index: Int) -> ServerConfig? {
@@ -72,6 +74,7 @@ struct SettingsEditor: Equatable {
                   filesFoldersFirst: working.filesFoldersFirst,
                   showPieceMap: working.showPieceMap,
                   showPeerCountry: working.showPeerCountry,
+                  smoothTorrentSpeeds: working.smoothTorrentSpeeds,
                   toolbarLayout: working.toolbarLayout)
     }
 
@@ -145,6 +148,7 @@ struct SettingsEditor: Equatable {
                   autoCheckForUpdates: c.autoCheckForUpdates, removeTorrentFileMethod: c.removeTorrentFileMethod,
                   showAddOptions: c.showAddOptions, addLinksFromClipboard: c.addLinksFromClipboard,
                   filesFoldersFirst: c.filesFoldersFirst, showPieceMap: c.showPieceMap, showPeerCountry: c.showPeerCountry,
+                  smoothTorrentSpeeds: c.smoothTorrentSpeeds,
                   toolbarLayout: c.toolbarLayout)
     }
 
@@ -337,6 +341,11 @@ struct SettingsEditor: Equatable {
     @discardableResult
     mutating func setShowPeerCountry(_ enabled: Bool) -> AppConfig {
         applyImmediately(\.showPeerCountry, enabled)
+    }
+
+    @discardableResult
+    mutating func setSmoothTorrentSpeeds(_ enabled: Bool) -> AppConfig {
+        applyImmediately(\.smoothTorrentSpeeds, enabled)
     }
 
     @discardableResult

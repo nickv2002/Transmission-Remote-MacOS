@@ -22,6 +22,7 @@ final class SettingsGeneralPane: NSObject, NSTextFieldDelegate {
     private let foldersFirstBox = NSButton(checkboxWithTitle: String(localized: "List folders before files in the Files tab"), target: nil, action: nil)
     private let pieceMapBox = NSButton(checkboxWithTitle: String(localized: "Show piece map in the Info tab"), target: nil, action: nil)
     private let peerCountryBox = NSButton(checkboxWithTitle: String(localized: "Show peer countries in the Peers tab"), target: nil, action: nil)
+    private let smoothSpeedsBox = NSButton(checkboxWithTitle: String(localized: "Smooth transfer speeds in the torrent list"), target: nil, action: nil)
     private let peerCountryStatus = NSTextField(wrappingLabelWithString: "")
     private let peerCountryButton = NSButton(title: String(localized: "Update Now"), target: nil, action: nil)
     private var geoObserver: NSObjectProtocol?
@@ -81,6 +82,9 @@ final class SettingsGeneralPane: NSObject, NSTextFieldDelegate {
         geoObserver = NotificationCenter.default.addObserver(forName: .geoIPDatabaseDidChange, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.reloadPeerCountryStatus() }
         }
+        smoothSpeedsBox.target = self
+        smoothSpeedsBox.action = #selector(smoothSpeedsChanged)
+        smoothSpeedsBox.toolTip = String(localized: "Show each torrent’s download and upload speeds as the average of the last three refreshes, so the numbers and the speed sort jump around less. The status bar totals stay exact.")
         clipboardBox.target = self
         clipboardBox.action = #selector(clipboardChanged)
         clipboardBox.toolTip = String(localized: "When the app becomes active, add a magnet link, .torrent URL, or info-hash that was newly copied to the clipboard.")
@@ -115,6 +119,7 @@ final class SettingsGeneralPane: NSObject, NSTextFieldDelegate {
             peerCountryBox,
             stack([peerCountryStatus, peerCountryButton]),
             attributionCaption(),
+            smoothSpeedsBox,
         ]
         let separator = NSBox()
         separator.boxType = .separator
@@ -205,6 +210,7 @@ final class SettingsGeneralPane: NSObject, NSTextFieldDelegate {
         showAddOptionsBox.state = editor.showAddOptions ? .on : .off
         foldersFirstBox.state = editor.filesFoldersFirst ? .on : .off
         pieceMapBox.state = editor.showPieceMap ? .on : .off
+        smoothSpeedsBox.state = editor.smoothTorrentSpeeds ? .on : .off
         clipboardBox.state = editor.addLinksFromClipboard ? .on : .off
         peerCountryBox.state = editor.showPeerCountry ? .on : .off
         reloadPeerCountryStatus()
@@ -281,6 +287,7 @@ final class SettingsGeneralPane: NSObject, NSTextFieldDelegate {
 
     @objc private func foldersFirstChanged() { let on = foldersFirstBox.state == .on; apply { $0.setFilesFoldersFirst(on) } }
     @objc private func pieceMapChanged() { let on = pieceMapBox.state == .on; apply { $0.setShowPieceMap(on) } }
+    @objc private func smoothSpeedsChanged() { let on = smoothSpeedsBox.state == .on; apply { $0.setSmoothTorrentSpeeds(on) } }
     @objc private func showAddOptionsChanged() { let on = showAddOptionsBox.state == .on; apply { $0.setShowAddOptions(on) } }
     @objc private func clipboardChanged() { let on = clipboardBox.state == .on; apply { $0.setAddLinksFromClipboard(on) } }
     @objc private func autoCheckChanged() { let on = autoCheckBox.state == .on; apply { $0.setAutoCheckForUpdates(on) } }

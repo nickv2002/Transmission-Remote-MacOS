@@ -25588,6 +25588,59 @@
         }
       }
     },
+    "Show each torrent’s download and upload speeds as the average of the last three refreshes, so the numbers and the speed sort jump around less. The status bar totals stay exact.": {
+      "comment": "Tooltip for the smooth transfer speeds checkbox",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zeigt die Download- und Upload-Rate jedes Torrents als Mittelwert der letzten drei Aktualisierungen, damit die Zahlen und die Sortierung nach Geschwindigkeit weniger springen. Die Summen in der Statusleiste bleiben exakt."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Muestra las velocidades de descarga y subida de cada torrent como la media de las tres últimas actualizaciones, para que los números y el orden por velocidad salten menos. Los totales de la barra de estado siguen siendo exactos."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Affiche les débits de téléchargement et d’envoi de chaque torrent comme la moyenne des trois dernières actualisations, pour que les chiffres et le tri par débit sautent moins. Les totaux de la barre d’état restent exacts."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "各トレントのダウンロード速度とアップロード速度を直近3回の更新の平均で表示し、数値や速度順の並びが飛び跳ねにくくなります。ステータスバーの合計は正確な値のままです。"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostra as velocidades de download e upload de cada torrent como a média das três últimas atualizações, para que os números e a ordenação por velocidade oscilem menos. Os totais da barra de status continuam exatos."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Показывать скорости загрузки и отдачи каждого торрента как среднее за последние три обновления, чтобы числа и сортировка по скорости меньше скакали. Итоги в строке состояния остаются точными."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Показувати швидкості завантаження й віддачі кожного торента як середнє за останні три оновлення, щоб числа й сортування за швидкістю менше стрибали. Підсумки в рядку стану лишаються точними."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "将每个种子的下载和上传速度显示为最近三次刷新的平均值，让数字和按速度排序不再频繁跳动。状态栏中的总计仍为精确值。"
+          }
+        }
+      }
+    },
     "Show options when adding torrents": {
       "localizations": {
         "de": {
@@ -26578,6 +26631,59 @@
           "stringUnit": {
             "state": "translated",
             "value": "跳过（不需要）"
+          }
+        }
+      }
+    },
+    "Smooth transfer speeds in the torrent list": {
+      "comment": "Settings checkbox: average each torrent's speeds over recent refreshes",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Übertragungsraten in der Torrent-Liste glätten"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suavizar las velocidades de transferencia en la lista de torrents"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lisser les débits dans la liste des torrents"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "トレントリストの転送速度を平滑化"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suavizar as velocidades de transferência na lista de torrents"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сглаживать скорости в списке торрентов"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Згладжувати швидкості у списку торентів"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "平滑种子列表中的传输速度"
           }
         }
       }

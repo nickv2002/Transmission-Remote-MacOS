@@ -111,6 +111,18 @@ final class PreferencesTests: XCTestCase {
         XCTAssertFalse(decoded.showPieceMap)
     }
 
+    func testSmoothTorrentSpeedsDefaultsOffAndRoundTrips() throws {
+        let cfg = try JSONDecoder().decode(AppConfig.self, from: Data("{}".utf8))
+        XCTAssertFalse(cfg.smoothTorrentSpeeds)
+        let original = AppConfig(servers: [.localhost], refreshSeconds: 4, smoothTorrentSpeeds: true)
+        let decoded = try PreferencesStore.decode(PreferencesStore.encode(original))
+        XCTAssertEqual(decoded, original)
+        XCTAssertTrue(decoded.smoothTorrentSpeeds)
+        var editor = SettingsEditor(AppConfig.default)
+        XCTAssertTrue(editor.setSmoothTorrentSpeeds(true).smoothTorrentSpeeds)
+        XCTAssertFalse(editor.isDirty)
+    }
+
     func testToolbarLayoutDefaultsToDefault() throws {
         // Configs from before the setting, and unknown values, get the default.
         let old = try JSONDecoder().decode(AppConfig.self, from: Data("{}".utf8))
