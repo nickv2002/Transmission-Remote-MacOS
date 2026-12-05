@@ -14,6 +14,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                                                action: #selector(toggleToolbarLabels(_:)), keyEquivalent: "")
     /// The one Settings window (General + per-server settings), created lazily on first open.
     private var settingsController: SettingsWindowController?
+    private var statisticsController: ServerStatisticsWindowController?
     /// The live app config (servers + poll interval), kept in sync with the
     /// preferences store and the Settings window.
     private(set) var config = AppConfig.default
@@ -582,6 +583,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                                               action: #selector(refreshNow(_:)), keyEquivalent: "r")
         refreshItem.target = self
         refreshItem.isEnabled = true
+        // No ellipsis: it opens a read-only window that asks for nothing.
+        let statisticsItem = serverMenu.addItem(withTitle: String(localized: "Statistics"),
+                                                action: #selector(showServerStatistics(_:)), keyEquivalent: "y")
+        statisticsItem.target = self
         serverMenu.addItem(.separator())
         let speedItem = serverMenu.addItem(withTitle: String(localized: "Speed Limits"), action: nil, keyEquivalent: "")
         speedItem.tag = Self.speedMenuItemTag
@@ -630,6 +635,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         config.toolbarLayout = layout
         persistConfigChange()
         settingsController?.showToolbarLayout(layout)
+    }
+
+    @objc private func showServerStatistics(_ sender: Any?) {
+        guard let refresh = windowController?.refresh else { return }
+        if statisticsController == nil { statisticsController = ServerStatisticsWindowController(refresh: refresh) }
+        statisticsController?.showWindow(sender)
     }
 
     @objc private func refreshNow(_ sender: Any?) {

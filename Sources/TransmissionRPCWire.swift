@@ -9,7 +9,7 @@ enum TransmissionRPCWire {
     }
 
     private enum Method: String {
-        case sessionGet = "session-get", sessionSet = "session-set"
+        case sessionGet = "session-get", sessionSet = "session-set", sessionStats = "session-stats"
         case torrentGet = "torrent-get", torrentSet = "torrent-set", torrentAdd = "torrent-add"
         case torrentRemove = "torrent-remove", torrentRename = "torrent-rename-path", torrentLocation = "torrent-set-location"
         case torrentStart = "torrent-start", torrentStartNow = "torrent-start-now", torrentStop = "torrent-stop"
@@ -260,6 +260,12 @@ enum TransmissionRPCWire {
         "uploadLimit": "upload_limit", "uploadLimited": "upload_limited",
     ]
 
+    private static let statsPeriods = ["current-stats": "current_stats", "cumulative-stats": "cumulative_stats"]
+    private static let statsCounters = [
+        "downloadedBytes": "downloaded_bytes", "uploadedBytes": "uploaded_bytes",
+        "filesAdded": "files_added", "secondsActive": "seconds_active",
+    ]
+
     /// Legacy → modern spelling for a torrent row and its trackers.
     private static let modernRowNames = torrentFields.merging(trackerFields) { first, _ in first }
 
@@ -321,6 +327,12 @@ enum TransmissionRPCWire {
                 response["group"] = groups.map { normalizeSpeedLimits(readFields($0, names: limitFields)) }
             }
             return response
+        case .sessionStats:
+            var stats = readFields(result, names: statsPeriods)
+            for period in statsPeriods.keys {
+                if let totals = stats[period] as? [String: Any] { stats[period] = readFields(totals, names: statsCounters) }
+            }
+            return stats
         case .portTest: return readFields(result, names: ["port-is-open": "port_is_open"])
         case .freeSpace: return readFields(result, names: ["size-bytes": "size_bytes"])
         default: return result

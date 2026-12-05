@@ -95,6 +95,25 @@ struct TransmissionRPCNegotiationTests {
         #expect(try payloads(host).compactMap { $0["method"] as? String } == ["session_get"])
     }
 
+    @Test func serverStatisticsDecodeInBothDialects() async throws {
+        let modernStats = Self.modern(#"{"current_stats":{"downloaded_bytes":9000000000,"uploaded_bytes":5,"files_added":2,"seconds_active":60},"cumulative_stats":{"files_added":7}}"#)
+        let (modern, modernHost) = try client([Self.modernSession, modernStats])
+        let legacyStats = StubURLProtocol.Reply(body: #"{"result":"success","arguments":{"current-stats":{"filesAdded":1,"secondsActive":3}}}"#)
+        let (legacy, legacyHost) = try client([Self.legacyRejection, Self.legacySession, legacyStats])
+
+        let new = try await modern.fetchServerStatistics()
+        #expect(new.current == .init(downloadedBytes: 9_000_000_000, uploadedBytes: 5, filesAdded: 2, secondsActive: 60))
+        // A counter or period the daemon leaves out stays nil (shown as "—").
+        #expect(new.cumulative == .init(downloadedBytes: nil, uploadedBytes: nil, filesAdded: 7, secondsActive: nil))
+        let old = try await legacy.fetchServerStatistics()
+        #expect(old.current?.filesAdded == 1)
+        #expect(old.current?.secondsActive == 3)
+        #expect(old.cumulative == nil)
+
+        #expect(try payloads(modernHost).compactMap { $0["method"] as? String } == ["session_get", "session_stats"])
+        #expect(try payloads(legacyHost).compactMap { $0["method"] as? String } == ["session_get", "session-get", "session-stats"])
+    }
+
     @Test func concurrentCallsShareOneSessionProbeAndOtherEndpointsStayIndependent() async throws {
         let modernSpace = Self.modern(#"{"path":"/tmp","size_bytes":2}"#)
         let (modern, modernHost) = try client([Self.modernSession, modernSpace, modernSpace])

@@ -45,6 +45,9 @@ final class FixtureRPCDialectTests: XCTestCase {
         }
         let options = try await client.fetchServerOptions()
         XCTAssertEqual(options.values[.downloadDir], .string(serverDownloads))
+        let statistics = try await client.fetchServerStatistics()
+        XCTAssertNotNil(statistics.current?.secondsActive)
+        XCTAssertNotNil(statistics.cumulative?.secondsActive)
         let freeBytes = try await client.freeSpace(path: serverDownloads)
         XCTAssertGreaterThan(try XCTUnwrap(freeBytes), 0)
         try await client.setServerOptions([.up: .int(42), .encryption: .string("tolerated")])

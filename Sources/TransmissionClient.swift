@@ -471,6 +471,15 @@ actor TransmissionClient: ServerOptionsService, TorrentPropertiesService {
         return response.arguments?.sizeBytes
     }
 
+    /// Server ▸ Statistics: transfer totals for this daemon run and all time.
+    func fetchServerStatistics() async throws -> ServerStatistics {
+        let response: RPCResponse<ServerStatistics> = try await send(method: "session-stats", arguments: [:])
+        guard let statistics = response.arguments else {
+            throw TransmissionError.decodingFailed(String(localized: "missing server statistics"))
+        }
+        return statistics
+    }
+
     // MARK: - Core
 
     /// A response whose `arguments` we don't need to inspect.

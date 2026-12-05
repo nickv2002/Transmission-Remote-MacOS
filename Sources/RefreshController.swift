@@ -149,6 +149,7 @@ final class RefreshController {
     /// The active server's full config — used by the torrent actions to map a
     /// remote download path to a local one (`pathMappings`).
     var activeServerConfig: ServerConfig { activeServer }
+    var refreshSeconds: Double { config.refreshSeconds }
 
     /// All configured server names, for the Server menu.
     var availableServerNames: [String] { config.serverNames }

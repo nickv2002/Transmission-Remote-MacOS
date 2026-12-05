@@ -708,6 +708,25 @@ struct TransmissionRPCCapabilities: Sendable {
     }
 }
 
+/// Server-wide counters from `session-stats`, for this daemon run and all time.
+/// A daemon may omit a period or a counter; those show as "—".
+struct ServerStatistics: Decodable, Equatable, Sendable {
+    struct Totals: Decodable, Equatable, Sendable {
+        let downloadedBytes: Int64?
+        let uploadedBytes: Int64?
+        let filesAdded: Int?
+        let secondsActive: Int?
+    }
+
+    let current: Totals?
+    let cumulative: Totals?
+
+    private enum CodingKeys: String, CodingKey {
+        case current = "current-stats"
+        case cumulative = "cumulative-stats"
+    }
+}
+
 /// Subset of `session-get` we care about: version, download dir, and the
 /// speed-limit state. Speed fields are optional because older daemons omit them.
 struct SessionInfo: Codable, Sendable {
