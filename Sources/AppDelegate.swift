@@ -37,11 +37,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // background checking is deliberately NOT started yet — the app decides
         // (via the first-run prompt / saved preference below) before any check
         // can fire, so it never races Sparkle's own built-in permission prompt.
+        // Release builds only: an update would replace a locally built Debug
+        // bundle with the published release.
+        #if !DEBUG
         updaterController = SPUStandardUpdaterController(
             startingUpdater: false,
             updaterDelegate: nil,
             userDriverDelegate: nil
         )
+        #endif
 
         NSApp.setActivationPolicy(.regular)
         // Escape macOS 26+'s "squircle jail": a runtime icon set from raw pixels
@@ -70,7 +74,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
 
         let hasPromptedKey = "HasPromptedAutoUpdateCheck"
-        if !TestIsolation.isActive, !UserDefaults.standard.bool(forKey: hasPromptedKey) {
+        if updaterController != nil, !TestIsolation.isActive, !UserDefaults.standard.bool(forKey: hasPromptedKey) {
             config.autoCheckForUpdates = presentAutoUpdatePrompt()
             try? PreferencesStore.save(config)
             UserDefaults.standard.set(true, forKey: hasPromptedKey)
@@ -376,12 +380,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let about = appMenu.addItem(withTitle: String(localized: "About \(appName)"),
                         action: #selector(showAboutPanel(_:)), keyEquivalent: "")
         about.target = self
-        let checkUpdate = appMenu.addItem(
-            withTitle: String(localized: "Check for Update…"),
-            action: #selector(SPUStandardUpdaterController.checkForUpdates(_:)),
-            keyEquivalent: ""
-        )
-        checkUpdate.target = updaterController
+        if let updaterController {
+            let checkUpdate = appMenu.addItem(
+                withTitle: String(localized: "Check for Update…"),
+                action: #selector(SPUStandardUpdaterController.checkForUpdates(_:)),
+                keyEquivalent: ""
+            )
+            checkUpdate.target = updaterController
+        }
         appMenu.addItem(.separator())
         // Standard "Settings…" (⌘,) opens the native preferences window.
         let settings = appMenu.addItem(withTitle: String(localized: "Settings…"),
