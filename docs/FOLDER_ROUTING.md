@@ -78,7 +78,7 @@ From then on it runs without asking each time a file lands in the folder, and sk
 
 ### Hazel
 
-Create a rule on the folder with the condition "Extension is torrent" and the action Run shell script:
+Create a [Hazel](https://www.noodlesoft.com/) rule on the folder with the condition "Extension is torrent" and the action Run shell script:
 
 ```sh
 /opt/homebrew/bin/uv run --script "$HOME/bin/route-torrent/route-torrent.py" "$1"
