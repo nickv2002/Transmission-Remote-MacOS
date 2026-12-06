@@ -153,13 +153,19 @@ enum TransmissionRPCWire {
         }
     }
 
-    /// The exact response observed when an older daemon receives session_get.
+    /// The exact responses observed when an older daemon receives session_get.
     /// The transport has already verified a successful HTTP status.
     static func isLegacyProbeRejection(_ data: Data) -> Bool {
-        guard let reply = object(from: data), reply.count == 2,
-              reply["result"] as? String == "method name not recognized",
-              let arguments = reply["arguments"] as? [String: Any] else { return false }
-        return arguments.isEmpty
+        guard let reply = object(from: data), reply.count == 2 else { return false }
+        switch reply["result"] as? String {
+        case "method name not recognized":
+            return (reply["arguments"] as? [String: Any])?.isEmpty == true
+        case "no method name":
+            // 4.1 betas from before JSON-RPC 2.0 (rpc-version 18) answer this way.
+            return integer(reply["arguments"]) == 0
+        default:
+            return false
+        }
     }
 
     private static func object(from data: Data) -> [String: Any]? {

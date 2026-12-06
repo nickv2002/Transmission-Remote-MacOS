@@ -68,6 +68,18 @@ struct TransmissionRPCNegotiationTests {
         #expect((sent[3]["arguments"] as? [String: Bool]) == ["alt-speed-enabled": true])
     }
 
+    @Test func aPreJSONRPCBetaRejectionSelectsLegacy() async throws {
+        let betaRejection = StubURLProtocol.Reply(body: #"{"arguments":0,"result":"no method name"}"#)
+        let betaSession = StubURLProtocol.Reply(
+            body: #"{"result":"success","arguments":{"version":"4.1.0-beta.2","rpc-version":18,"rpc-version-semver":"5.4.0"}}"#)
+        let (client, host) = try client([Self.challenge, betaRejection, betaSession, .init()])
+        #expect(try await client.fetchSession().version == "4.1.0-beta.2")
+        try await client.stop(ids: [6])
+        #expect(try payloads(host).compactMap { $0["method"] as? String } == [
+            "session_get", "session_get", "session-get", "torrent-stop",
+        ])
+    }
+
     @Test func aLegacyRejectionAloneNeverReleasesAWrite() async throws {
         let (client, host) = try client([Self.legacyRejection, .init()])
         await #expect(throws: TransmissionError.self) { try await client.stop(ids: [6]) }
@@ -83,6 +95,11 @@ struct TransmissionRPCNegotiationTests {
         .init(body: "<html>Sign in</html>"),
         .init(body: #"{"result":"method name not recognized","arguments":[]}"#),
         .init(body: #"{"result":"method name not recognized","arguments":{"version":"4.0.6"}}"#),
+        .init(body: #"{"result":"no method name","arguments":{}}"#),
+        .init(body: #"{"result":"no method name","arguments":1}"#),
+        .init(body: #"{"result":"no method name","arguments":false}"#),
+        .init(body: #"{"result":"no method name","arguments":0.0}"#),
+        .init(body: #"{"result":"no method name","arguments":0,"id":1}"#),
         .init(body: #"{"jsonrpc":"2.0","id":null,"result":{"version":"4.1.4"}}"#),
         .init(body: #"{"jsonrpc":"2.0","result":{"version":"4.1.4"},"error":{"code":-32601,"message":"Method not found"}}"#,
               echoRPCID: true),
