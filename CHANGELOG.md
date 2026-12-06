@@ -1,5 +1,27 @@
 # Changelog
 
+## 2026.12.05.1 — 2026-12-05
+
+- Ask for the notarization key at the start of a release
+- Wait for 1Password instead of failing when the release commit can't be signed
+- Revise macOS version and Hazel information in docs
+- Share a ready-made Route Torrents shortcut for folder routing
+- Target macOS 27 and later in the folder-routing guide and drop the Hazel caveat
+- Link to Hazel in the folder-routing guide
+- Add an Added (Relative) column showing how long ago each torrent was added
+- Add an optional setting to smooth transfer speeds in the torrent list
+- Add Server ▸ Statistics (⌘Y) showing the daemon's transfer totals
+- Add optional notifications when downloads finish, naming each torrent
+- Explain what speed smoothing does under its checkbox in Settings
+- Turn off Sparkle in Debug builds so a local build is never replaced by a release
+- Skip detail-tab fetches while the app is hidden, and load peers by torrent hash
+- Document the newly ported features and Debug-only test hooks in AGENTS.md
+- Add docs/DECISIONS.md explaining which features were skipped or deferred, and why
+
+### Thanks
+
+- Thanks @x-plora for: Add an Added (Relative) column showing how long ago each torrent was added; Add an optional setting to smooth transfer speeds in the torrent list; Add Server ▸ Statistics (⌘Y) showing the daemon's transfer totals; Add optional notifications when downloads finish, naming each torrent; Turn off Sparkle in Debug builds so a local build is never replaced by a release; Skip detail-tab fetches while the app is hidden, and load peers by torrent hash.
+
 ## 2026.12.03.2 — 2026-12-03
 
 - Add Remaining, Seeding Time and Last Activity columns and copy file paths from the Files tab

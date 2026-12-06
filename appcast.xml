@@ -499,5 +499,17 @@
         length="6042577"
         type="application/octet-stream"/>
     </item>
+    <item>
+      <title>2026.12.05.1</title>
+      <sparkle:version>2026.12.05.1</sparkle:version>
+      <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+      <pubDate>Sun, 06 Dec 2026 00:01:41 +0000</pubDate>
+      <description><![CDATA[<p>Adds optional smoothed transfer speeds, a Statistics window (⌘Y) for daemon totals, an Added (Relative) column, and notifications when downloads finish.</p><ul><li>Ask for the notarization key at the start of a release</li><li>Wait for 1Password instead of failing when the release commit can't be signed</li><li>Revise macOS version and Hazel information in docs</li><li>Share a ready-made Route Torrents shortcut for folder routing</li><li>Target macOS 27 and later in the folder-routing guide and drop the Hazel caveat</li><li>Link to Hazel in the folder-routing guide</li><li>Add an Added (Relative) column showing how long ago each torrent was added</li><li>Add an optional setting to smooth transfer speeds in the torrent list</li><li>Add Server ▸ Statistics (⌘Y) showing the daemon's transfer totals</li><li>Add optional notifications when downloads finish, naming each torrent</li><li>Explain what speed smoothing does under its checkbox in Settings</li><li>Turn off Sparkle in Debug builds so a local build is never replaced by a release</li><li>Skip detail-tab fetches while the app is hidden, and load peers by torrent hash</li><li>Document the newly ported features and Debug-only test hooks in AGENTS.md</li><li>Add docs/DECISIONS.md explaining which features were skipped or deferred, and why</li><li>Thanks @x-plora for: Add an Added (Relative) column showing how long ago each torrent was added; Add an optional setting to smooth transfer speeds in the torrent list; Add Server ▸ Statistics (⌘Y) showing the daemon's transfer totals; Add optional notifications when downloads finish, naming each torrent; Turn off Sparkle in Debug builds so a local build is never replaced by a release; Skip detail-tab fetches while the app is hidden, and load peers by torrent hash.</li></ul>]]></description>
+      <enclosure
+        url="https://github.com/nickv2002/Transmission-Remote-MacOS/releases/download/v2026.12.05.1/Transmission.Remote-2026.12.05.1.zip"
+        sparkle:edSignature="bi/8ZFkIo9TfvebVWUB5q5P24/8qRBqEwLt6dp8beZk/LZxBdqyUWfjNVv6sbMxRHm1uFBeYYkd0JrHVMRZWBg=="
+        length="6149067"
+        type="application/octet-stream"/>
+    </item>
   </channel>
 </rss>
