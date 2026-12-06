@@ -42,7 +42,9 @@ enum ConnectionDiagnostics {
         case .decodingFailed:
             return String(localized: """
                 Reached the server, but its response wasn’t valid Transmission RPC. \
-                Check the RPC Path and HTTPS setting.
+                Check the RPC Path and HTTPS setting. \
+                If it is Transmission 4.1.0 beta 3 or older, update it to 4.1.0 or later. \
+                Until then, version 2026.11.29.1 of this app works with it.
                 """)
         case .accessSignInRequired(let reason):
             return accessMessage(reason, server: server)   // handled above; kept for exhaustiveness

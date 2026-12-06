@@ -22550,54 +22550,54 @@
         }
       }
     },
-    "Reached the server, but its response wasn’t valid Transmission RPC. Check the RPC Path and HTTPS setting.": {
+    "Reached the server, but its response wasn’t valid Transmission RPC. Check the RPC Path and HTTPS setting. If it is Transmission 4.1.0 beta 3 or older, update it to 4.1.0 or later. Until then, version 2026.11.29.1 of this app works with it.": {
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Server erreicht, aber seine Antwort war kein gültiges Transmission-RPC. RPC-Pfad und HTTPS-Einstellung prüfen."
+            "value": "Server erreicht, aber seine Antwort war kein gültiges Transmission-RPC. RPC-Pfad und HTTPS-Einstellung prüfen. Bei Transmission 4.1.0 Beta 3 oder älter: auf 4.1.0 oder neuer aktualisieren. Bis dahin funktioniert Version 2026.11.29.1 dieser App."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Se ha llegado al servidor, pero su respuesta no era un RPC de Transmission válido. Comprueba la ruta RPC y el ajuste HTTPS."
+            "value": "Se ha llegado al servidor, pero su respuesta no era un RPC de Transmission válido. Comprueba la ruta RPC y el ajuste HTTPS. Si es Transmission 4.1.0 beta 3 o anterior, actualízalo a 4.1.0 o posterior. Mientras tanto, la versión 2026.11.29.1 de esta app funciona con él."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Serveur joint, mais sa réponse n’était pas un RPC Transmission valide. Vérifiez le chemin RPC et le réglage HTTPS."
+            "value": "Serveur joint, mais sa réponse n’était pas un RPC Transmission valide. Vérifiez le chemin RPC et le réglage HTTPS. Si c’est Transmission 4.1.0 bêta 3 ou antérieur, mettez-le à jour vers 4.1.0 ou plus récent. En attendant, la version 2026.11.29.1 de cette app fonctionne avec lui."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "サーバに到達しましたが、応答が有効なTransmission RPCではありませんでした。RPCパスとHTTPSの設定を確認してください。"
+            "value": "サーバに到達しましたが、応答が有効なTransmission RPCではありませんでした。RPCパスとHTTPSの設定を確認してください。Transmission 4.1.0 beta 3以前の場合は、4.1.0以降に更新してください。それまでは、このアプリのバージョン2026.11.29.1で利用できます。"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "O servidor foi alcançado, mas a resposta não era um RPC válido do Transmission. Verifique o caminho RPC e o ajuste HTTPS."
+            "value": "O servidor foi alcançado, mas a resposta não era um RPC válido do Transmission. Verifique o caminho RPC e o ajuste HTTPS. Se for o Transmission 4.1.0 beta 3 ou anterior, atualize para o 4.1.0 ou posterior. Até lá, a versão 2026.11.29.1 deste app funciona com ele."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Сервер ответил, но ответ не соответствует Transmission RPC. Проверьте путь RPC и настройку HTTPS."
+            "value": "Сервер ответил, но ответ не соответствует Transmission RPC. Проверьте путь RPC и настройку HTTPS. Если это Transmission 4.1.0 beta 3 или старше, обновите его до 4.1.0 или новее. Пока этого не сделано, с ним работает версия 2026.11.29.1 этого приложения."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Сервер доступний, але його відповідь не є коректною відповіддю Transmission RPC. Перевірте шлях RPC і параметр HTTPS."
+            "value": "Сервер доступний, але його відповідь не є коректною відповіддю Transmission RPC. Перевірте шлях RPC і параметр HTTPS. Якщо це Transmission 4.1.0 beta 3 або старіший, оновіть його до 4.1.0 або новішого. Доти з ним працює версія 2026.11.29.1 цього застосунку."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已访问到服务器，但其响应不是有效的 Transmission RPC。请检查 RPC 路径和 HTTPS 设置。"
+            "value": "已访问到服务器，但其响应不是有效的 Transmission RPC。请检查 RPC 路径和 HTTPS 设置。如果是 Transmission 4.1.0 beta 3 或更早版本，请更新到 4.1.0 或更高版本。在此之前，可使用本应用的 2026.11.29.1 版。"
           }
         }
       }

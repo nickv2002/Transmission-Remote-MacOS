@@ -59,6 +59,7 @@ final class ConnectionDiagnosticsTests: XCTestCase {
         let msg = ConnectionDiagnostics.message(
             for: TransmissionError.decodingFailed("bad json"), server: server)
         XCTAssertTrue(msg.contains("RPC"))
+        XCTAssertTrue(msg.contains("4.1.0"), "should point users of pre-JSON-RPC 4.1 betas at an update")
     }
 
     func testNonTransmissionErrorFallsBackToLocalizedDescription() {

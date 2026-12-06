@@ -14,6 +14,7 @@ Contributed work I ported is credited in the commit (`Co-authored-by`) and liste
 | Label filtering, the Labels column and sidebar group | Dropped in the rewrite | Not needed for the daily use this app is built around. Transmission stores labels itself (RPC version 16, Transmission 3.00 and later), so they can come back without changing the daemon; [#45](https://github.com/nickv2002/Transmission-Remote-MacOS/pull/45)'s label UI is parked, not rejected. |
 | Tracker editing from the Trackers tab ([#45](https://github.com/nickv2002/Transmission-Remote-MacOS/pull/45)) | Skipped | The Properties tab (⌘I) already edits a torrent's tracker list, with tiers and validation. A second editor would mean two places to keep correct. |
 | Watch folder ([#43](https://github.com/nickv2002/Transmission-Remote-MacOS/pull/43)) | Not built in | A folder watcher plus a small script does the job and lets you route torrents by your own rules. See [docs/FOLDER_ROUTING.md](FOLDER_ROUTING.md) and the [examples](../examples/folder-routing/). |
+| Transmission 4.1.0 betas 1–3 ([#51](https://github.com/nickv2002/Transmission-Remote-MacOS/pull/51)) | Skipped | Those betas report rpc-version 18 but predate JSON-RPC 2.0, which arrived in beta 4. They answer the probe with a reply only they send, so supporting them means a fallback for builds that are over a year old and were replaced by 4.1.0 (2026-01-27). Update the daemon to 4.1.0 or later, or use app version 2026.11.29.1, the last without the JSON-RPC probe, until then; Test Connection says so. |
 
 ## Deferred
 
