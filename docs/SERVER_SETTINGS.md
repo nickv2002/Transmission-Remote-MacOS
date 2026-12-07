@@ -2,7 +2,7 @@
 
 Server settings live in the one **Settings** window (⌘,), under each server in the sidebar. Open the active server's settings with the **Server Settings** toolbar button (after Speed Limits) or **Server → Server Settings…** (⌥⌘,); both open the tab you used last for that server. **Server → Manage Servers…** opens its Connection tab, and **Edit Presets…** in the speed menus opens its Speed tab with the presets focused. Any server can be edited, not only the active one; a server other than the active one connects with its own client and is labelled "Not the active server".
 
-The server tabs expose 50 writable session fields in Transmission 4.1.4, including the deprecated µTP fallback. Blocklist management is deliberately excluded because RPC cannot remove downloaded rules. Older servers keep supported controls; missing capabilities are disabled.
+The server tabs expose 52 writable session fields in Transmission 4.1.4, including the deprecated µTP fallback. Older servers keep supported controls; missing capabilities are disabled.
 
 | Tab | Stored | Controls |
 | --- | --- | --- |
@@ -10,13 +10,15 @@ The server tabs expose 50 writable session fields in Transmission 4.1.4, includi
 | Transfers | server | Default folder and automatic start; seeding ratio and idle limits; download/seeding queues. Collapsed: incomplete-files folder, `.part` naming, sequential download, stalled torrents |
 | Speed | server + this Mac | Regular limits and turtle-mode limits; **Menu presets** (this Mac). Collapsed: schedule, bandwidth groups (**Manage Groups…**) |
 | Network | server | Peer port, random port, port forwarding, **Test Incoming Port**. Collapsed: encryption, peer limits |
-| Advanced | server | Peer discovery (PEX, DHT, LPD, transports/µTP), deleting added .torrent files, cache and request queue, RPC brute-force protection. Collapsed: default trackers, server scripts |
+| Advanced | server | Peer discovery (PEX, DHT, LPD, transports/µTP), deleting added .torrent files, cache and request queue, RPC brute-force protection. Collapsed: default trackers, server scripts, blocklist |
 
-Every group heading is tagged **Stored on the server** (shared by every client of that daemon) or **Stored on this Mac**. Essential settings sit at the top of each tab; common groups below them start collapsed, as do Default trackers and Server scripts on the Advanced tab. Groups remember whether they're open. A setting always shares its group with the setting it depends on.
+Every group heading is tagged **Stored on the server** (shared by every client of that daemon) or **Stored on this Mac**. Essential settings sit at the top of each tab; common groups below them start collapsed, as do Default trackers, Server scripts and Blocklist on the Advanced tab. Groups remember whether they're open. A setting always shares its group with the setting it depends on.
 
 Paths refer to the server's filesystem. Changing the download folder does not move torrents. Script paths refer to existing server files; the app neither uploads nor executes scripts. Default trackers use one URL per line and blank lines between tiers. Schedules follow the server's time zone and support overnight intervals. Speeds use decimal kB/s; cache uses MiB.
 
 The per-add Start choice overrides the server's automatic-start default (a caption cross-references General ▸ "Show options when adding torrents"). **Delete .torrent files after they are added** (`trash-original-torrent-files`) makes the server delete a torrent's .torrent file once added, including files from its watch folder; it is distinct from this Mac's local .torrent removal setting, and the captions say so. The watch folder itself (`watch-dir`, `watch-dir-enabled`) is not in the 4.1 RPC spec's session parameters at all (neither readable via `session-get` nor settable via `session-set`), so the caption points to the server's settings.json instead. Modern transport preferences replace the deprecated µTP checkbox when available; the two setters are never sent together by the editor.
+
+**Blocklist** (Advanced tab, collapsed) is for people who already have a list they trust, and always shows a warning that it is not privacy or legal protection: the server's address stays visible, and a VPN on the machine running Transmission is what hides it. **Update Blocklist** asks the server to download the list from its saved HTTP or HTTPS URL (apply edits first) and shows how many rules are loaded. Turning the blocklist off stops the server using the rules; RPC has no way to delete them.
 
 ## Editing and saving
 

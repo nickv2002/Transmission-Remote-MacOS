@@ -189,6 +189,19 @@ actor TransmissionClient: ServerOptionsService, TorrentPropertiesService {
         try await sendIgnoringResult(method: "session-set", arguments: arguments)
     }
 
+    func updateBlocklist() async throws -> Int {
+        struct Result: Decodable {
+            let size: Int
+            enum CodingKeys: String, CodingKey { case size = "blocklist-size" }
+        }
+        // The daemon answers only after downloading and parsing the whole list.
+        let response: RPCResponse<Result> = try await send(method: "blocklist-update", arguments: [:], timeout: 180)
+        guard let size = response.arguments?.size, size >= 0 else {
+            throw TransmissionError.decodingFailed(String(localized: "missing or invalid blocklist size"))
+        }
+        return size
+    }
+
     func testPeerPort() async throws -> Bool {
         try await testPeerPort(protocol: .automatic).isOpen
     }

@@ -16,6 +16,7 @@ enum TransmissionRPCWire {
         case torrentVerify = "torrent-verify", torrentReannounce = "torrent-reannounce"
         case queueTop = "queue-move-top", queueUp = "queue-move-up", queueDown = "queue-move-down", queueBottom = "queue-move-bottom"
         case freeSpace = "free-space", portTest = "port-test"
+        case blocklistUpdate = "blocklist-update"
         case groupGet = "group-get", groupSet = "group-set"
 
         // Every supported method uses this spelling rule. Field names have
@@ -333,6 +334,7 @@ enum TransmissionRPCWire {
                 if let totals = stats[period] as? [String: Any] { stats[period] = readFields(totals, names: statsCounters) }
             }
             return stats
+        case .blocklistUpdate: return readFields(result, names: ["blocklist-size": "blocklist_size"])
         case .portTest: return readFields(result, names: ["port-is-open": "port_is_open"])
         case .freeSpace: return readFields(result, names: ["size-bytes": "size_bytes"])
         default: return result

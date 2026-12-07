@@ -21,6 +21,7 @@ final class ServerSettingsFormController: NSObject, NSTextFieldDelegate {
     /// Called after any draft edit (to refresh dirty state, Apply, the row dot).
     var onEdit: (() -> Void)?
     var onTestPort: ((PeerPortProtocol) -> Void)?
+    var onUpdateBlocklist: (() -> Void)?
     var onManageGroups: (() -> Void)?
     var onRetry: (() -> Void)?
     var onTestConnection: (() -> Void)?
@@ -37,6 +38,8 @@ final class ServerSettingsFormController: NSObject, NSTextFieldDelegate {
     let portButton = NSButton(title: String(localized: "Test Incoming Port"), target: nil, action: nil)
     let portProtocol = NSPopUpButton()
     let groupsButton = NSButton(title: String(localized: "Manage Groups…"), target: nil, action: nil)
+    let blocklistButton = NSButton(title: String(localized: "Update Blocklist"), target: nil, action: nil)
+    let blocklistCount = NSTextField(labelWithString: "")
     private var working = false
     private(set) var availability: ServerSettingsScope.Availability = .connecting
 
@@ -91,6 +94,7 @@ final class ServerSettingsFormController: NSObject, NSTextFieldDelegate {
             let view = SettingsGroupView(title: group.id.title, identifier: group.name, storage: .server, collapsible: group.isCollapsible,
                                          expanded: expansion[group.name] ?? group.isExpandedByDefault)
             view.onToggle = { [weak self] expanded in self?.setExpanded(group.name, expanded) }
+            if group.id == .blocklist { view.addRow(Self.blocklistWarning()) }
             if let caption = Self.caption(for: group.id) { view.addCaption(caption) }
             for key in group.keys {
                 let row = buildField(key.definition)
@@ -106,6 +110,15 @@ final class ServerSettingsFormController: NSObject, NSTextFieldDelegate {
                 let tests = NSStackView(views: [portProtocol, portButton])
                 tests.spacing = 12
                 view.addRow(tests, fullWidth: false)
+            }
+            if group.id == .blocklist {
+                configureAction(blocklistButton, #selector(updateBlocklist(_:)), "server-options-update-blocklist")
+                blocklistButton.toolTip = String(localized: "Downloads the list from the URL saved on the server. Apply changes first.")
+                blocklistCount.textColor = .secondaryLabelColor
+                blocklistCount.setAccessibilityIdentifier("server-options-blocklist-count")
+                let update = NSStackView(views: [blocklistButton, blocklistCount])
+                update.spacing = 12
+                view.addRow(update, fullWidth: false)
             }
             groupViews[group.name] = view
             add(view)
@@ -150,8 +163,36 @@ final class ServerSettingsFormController: NSObject, NSTextFieldDelegate {
         case .authentication: String(localized: "Failures from all clients count together. Exceeding the threshold locks out RPC authentication until the server restarts.")
         case .defaultTrackers: String(localized: "One tracker URL per line; blank lines separate tiers.")
         case .serverScripts: String(localized: "Paths to existing executable files on the server. This app neither uploads nor runs scripts.")
+        case .blocklist:
+            String(localized: "Only for a list you already trust. Turning it off stops the server using it but doesn’t delete downloaded rules.")
         case .seeding, .incompleteDownloads, .stalledTorrents, .speedLimits, .incomingPort, .peers, .peerDiscovery, .performance: nil
         }
+    }
+
+    /// Always shown with the blocklist controls: they are easy to mistake for privacy.
+    private static func blocklistWarning() -> NSView {
+        let icon = NSImageView()
+        icon.image = NSImage(systemSymbolName: "exclamationmark.triangle.fill", accessibilityDescription: String(localized: "Warning"))
+        icon.contentTintColor = .systemOrange
+        icon.setContentHuggingPriority(.required, for: .horizontal)
+        icon.setContentCompressionResistancePriority(.required, for: .horizontal)
+        let title = NSTextField(wrappingLabelWithString: String(localized: "A blocklist is not privacy or legal protection."))
+        title.font = .systemFont(ofSize: NSFont.systemFontSize, weight: .semibold)
+        title.setAccessibilityIdentifier("server-options-blocklist-warning")
+        let detail = NSTextField(wrappingLabelWithString: String(localized: "It only refuses connections with addresses on the list. Your server’s IP address stays visible to trackers, other peers and your internet provider, so governments, copyright-monitoring firms and others can still find it, and it won’t prevent legal notices or other action. To hide that address, use a VPN on the machine running Transmission. A VPN on this Mac doesn’t cover a server running elsewhere."))
+        detail.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
+        let text = NSStackView(views: [title, detail])
+        text.orientation = .vertical
+        text.alignment = .leading
+        text.spacing = 4
+        for label in [title, detail] {
+            label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+            label.widthAnchor.constraint(equalTo: text.widthAnchor).isActive = true
+        }
+        let row = NSStackView(views: [icon, text])
+        row.alignment = .top
+        row.spacing = 8
+        return row
     }
 
     private static func footnote(for pane: ServerOption.Pane) -> String? {
@@ -256,7 +297,7 @@ final class ServerSettingsFormController: NSObject, NSTextFieldDelegate {
             row.heightAnchor.constraint(greaterThanOrEqualToConstant: 24),
         ])
         switch field.kind {
-        case .directory, .scriptPath, .trackers:
+        case .directory, .scriptPath, .trackers, .webURL:
             input.trailingAnchor.constraint(equalTo: row.trailingAnchor).isActive = true
         case .encryption, .transports:
             input.widthAnchor.constraint(equalToConstant: 220).isActive = true
@@ -369,6 +410,10 @@ final class ServerSettingsFormController: NSObject, NSTextFieldDelegate {
         portButton.isEnabled = !working && editor?.supports(.peerPort) == true
         portProtocol.isEnabled = !working && editor?.baseline.supportsPortProtocol == true
         groupsButton.isEnabled = !working && editor?.baseline.supportsGroups == true
+        blocklistButton.isEnabled = !working && session?.needsReload == false && editor?.canUpdateBlocklist == true
+        let rules = editor?.baseline.blocklistSize
+        blocklistCount.stringValue = rules.map { String(localized: "\($0) rules loaded") } ?? ""
+        blocklistCount.isHidden = rules == nil
     }
 
     // MARK: - Editing
@@ -405,6 +450,7 @@ final class ServerSettingsFormController: NSObject, NSTextFieldDelegate {
         onTestPort?(portProtocol.selectedCase(default: PeerPortProtocol.automatic))
     }
 
+    @objc private func updateBlocklist(_ sender: Any?) { onUpdateBlocklist?() }
     @objc private func manageGroups(_ sender: Any?) { onManageGroups?() }
     @objc private func retry(_ sender: Any?) { onRetry?() }
     @objc private func testConnection(_ sender: Any?) { onTestConnection?() }

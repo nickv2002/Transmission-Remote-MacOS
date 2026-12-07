@@ -73,6 +73,16 @@ struct ServerOptionsRPCTests {
         #expect(request.value(forHTTPHeaderField: "Authorization") == "Basic dGVzdDp0ZXN0")
     }
 
+    @Test func blocklistUpdateWaitsLongEnoughAndRejectsABadSize() async throws {
+        let c = try client([.init(body: #"{"result":"success","arguments":{"blocklist-size":0}}"#),
+                            .init(body: #"{"result":"success","arguments":{"blocklist-size":-1}}"#)])
+        #expect(try await c.updateBlocklist() == 0)
+        let request = try #require(OptionsURLProtocol.requests.first)
+        #expect(try body(request)["method"] as? String == "blocklist-update")
+        #expect(request.timeoutInterval == 180)
+        await #expect(throws: TransmissionError.self) { try await c.updateBlocklist() }
+    }
+
     @Test func saveSendsOnlyTypedEditsAndDoesNotToggleTurtleMode() async throws {
         let c = try client([.init()])
         try await c.setServerOptions([.down: .int(250), .ratio: .decimal(2.5), .incompleteEnabled: .bool(false)])

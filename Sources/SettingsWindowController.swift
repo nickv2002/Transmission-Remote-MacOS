@@ -382,6 +382,7 @@ final class SettingsWindowController: NSWindowController {
     private func wireForm() {
         form.onEdit = { [weak self] in self?.updateDirtyState() }
         form.onTestPort = { [weak self] choice in self?.runPortTest(choice) }
+        form.onUpdateBlocklist = { [weak self] in self?.runBlocklistUpdate() }
         form.onManageGroups = { [weak self] in self?.manageGroups() }
         form.onRetry = { [weak self] in
             guard let self, case .server(let id) = selection else { return }
@@ -996,6 +997,21 @@ final class SettingsWindowController: NSWindowController {
             let result = try await session.testPort(protocol: choice)
             let port = current.values[.peerPort]?.text(for: .peerPort) ?? String(localized: "unknown")
             return String(localized: "Port \(port) — \(result.description(requested: choice))")
+        }
+    }
+
+    private func runBlocklistUpdate() {
+        guard let id = selectedServerID, let session = remote[id]?.session else { return }
+        let name = editor.servers.first { $0.id == id }?.name ?? ""
+        perform(message: String(localized: "Updating the blocklist on “\(name)”…"), completion: nil) {
+            do {
+                try await session.updateBlocklist()
+                return String(localized: "Blocklist updated on “\(name)”.")
+            } catch TransmissionError.rpcError(let detail) {
+                throw ServerOptionsError(message: String(localized: "Couldn’t update the blocklist on “\(name)”. The server said: \(detail)"))
+            } catch is BlocklistUpdateUnverified {
+                throw ServerOptionsError(message: String(localized: "Couldn’t verify whether the blocklist on “\(name)” was updated. Click Revert to load the server’s current values."))
+            }
         }
     }
 

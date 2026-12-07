@@ -18,7 +18,7 @@ struct ServerSettingsScopeTests {
         let counts = Dictionary(grouping: ServerOption.definitions, by: \.tier).mapValues(\.count)
         #expect(counts[.essential] == 20)
         #expect(counts[.common] == 13)
-        #expect(counts[.advanced] == 17)
+        #expect(counts[.advanced] == 19)
         // Advanced settings live only on the Advanced tab, and only there.
         #expect(ServerOption.definitions.allSatisfy { ($0.tier == .advanced) == ($0.pane == .advanced) })
     }
@@ -49,7 +49,7 @@ struct ServerSettingsScopeTests {
                 #expect(!group.isExpandedByDefault)
             case .advanced:
                 #expect(group.isCollapsible)
-                #expect(group.isExpandedByDefault == !["Default trackers", "Server scripts"].contains(group.name))
+                #expect(group.isExpandedByDefault == !["Default trackers", "Server scripts", "Blocklist"].contains(group.name))
             }
         }
         // Group names are unique, so they can key the remembered expansion state.

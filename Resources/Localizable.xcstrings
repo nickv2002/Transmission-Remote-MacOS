@@ -1286,6 +1286,202 @@
         }
       }
     },
+    "%lld rules loaded": {
+      "localizations": {
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld Regel geladen"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld Regeln geladen"
+                }
+              }
+            }
+          }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld rule loaded"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld rules loaded"
+                }
+              }
+            }
+          }
+        },
+        "es": {
+          "variations": {
+            "plural": {
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld reglas cargadas"
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld regla cargada"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld reglas cargadas"
+                }
+              }
+            }
+          }
+        },
+        "fr": {
+          "variations": {
+            "plural": {
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld règles chargées"
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld règle chargée"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld règles chargées"
+                }
+              }
+            }
+          }
+        },
+        "ja": {
+          "variations": {
+            "plural": {
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld 件のルールを読み込み済み"
+                }
+              }
+            }
+          }
+        },
+        "pt-BR": {
+          "variations": {
+            "plural": {
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld regras carregadas"
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld regra carregada"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld regras carregadas"
+                }
+              }
+            }
+          }
+        },
+        "ru": {
+          "variations": {
+            "plural": {
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Загружено %lld правила"
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Загружено %lld правил"
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Загружено %lld правило"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Загружено %lld правил"
+                }
+              }
+            }
+          }
+        },
+        "uk": {
+          "variations": {
+            "plural": {
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Завантажено: %lld правила"
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Завантажено: %lld правил"
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Завантажено: %lld правило"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Завантажено: %lld правил"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans": {
+          "variations": {
+            "plural": {
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "已载入 %lld 条规则"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld selected": {
       "localizations": {
         "de": {
@@ -2108,6 +2304,64 @@
           "stringUnit": {
             "state": "translated",
             "value": "1 kB/s = 每秒 1,000 字节。"
+          }
+        }
+      }
+    },
+    "A blocklist is not privacy or legal protection.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eine Sperrliste schützt weder deine Privatsphäre noch rechtlich."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "A blocklist is not privacy or legal protection."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Una lista de bloqueo no protege tu privacidad ni te protege legalmente."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Une liste de blocage ne protège ni votre vie privée ni votre situation juridique."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ブロックリストはプライバシー保護にも法的な保護にもなりません。"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uma lista de bloqueio não protege sua privacidade nem oferece proteção legal."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Список блокировки не защищает ни вашу конфиденциальность, ни от юридических последствий."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Список блокування не захищає ні вашу приватність, ні від юридичних наслідків."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "屏蔽列表不能保护隐私，也不能提供法律保护。"
           }
         }
       }
@@ -4183,6 +4437,64 @@
         }
       }
     },
+    "Apply or revert your changes before updating the blocklist.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wende deine Änderungen an oder verwirf sie, bevor du die Sperrliste aktualisierst."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Apply or revert your changes before updating the blocklist."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aplica o revierte los cambios antes de actualizar la lista de bloqueo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Appliquez ou annulez vos modifications avant de mettre à jour la liste de blocage."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ブロックリストを更新する前に、変更を適用するか元に戻してください。"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aplique ou reverta as alterações antes de atualizar a lista de bloqueio."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Примените или отмените изменения перед обновлением списка блокировки."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Застосуйте або скасуйте зміни перед оновленням списку блокування."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更新屏蔽列表前，请先应用或还原更改。"
+          }
+        }
+      }
+    },
     "Apply the connection first. Server settings appear once this server is saved and reachable.": {
       "localizations": {
         "de": {
@@ -5520,6 +5832,296 @@
           "stringUnit": {
             "state": "translated",
             "value": "带宽组需要 Transmission 4.0 或更高版本。"
+          }
+        }
+      }
+    },
+    "Blocklist": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sperrliste"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Blocklist"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lista de bloqueo"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Liste de blocage"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ブロックリスト"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lista de bloqueio"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Список блокировки"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Список блокування"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "屏蔽列表"
+          }
+        }
+      }
+    },
+    "Blocklist settings changed on the server. Click Revert to load the current values before updating.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Sperrlisten-Einstellungen wurden auf dem Server geändert. Klicke vor dem Aktualisieren auf „Zurücksetzen“, um die aktuellen Werte zu laden."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Blocklist settings changed on the server. Click Revert to load the current values before updating."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los ajustes de la lista de bloqueo han cambiado en el servidor. Haz clic en Revertir para cargar los valores actuales antes de actualizar."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les réglages de la liste de blocage ont changé sur le serveur. Cliquez sur Revenir pour charger les valeurs actuelles avant la mise à jour."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "サーバー上でブロックリストの設定が変更されました。更新する前に「元に戻す」をクリックして現在の値を読み込んでください。"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Os ajustes da lista de bloqueio mudaram no servidor. Clique em Reverter para carregar os valores atuais antes de atualizar."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Настройки списка блокировки изменились на сервере. Перед обновлением нажмите «Вернуть», чтобы загрузить текущие значения."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Налаштування списку блокування змінилися на сервері. Перед оновленням натисніть «Повернути», щоб завантажити поточні значення."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "服务器上的屏蔽列表设置已更改。更新前请点按“还原”以载入当前值。"
+          }
+        }
+      }
+    },
+    "Blocklist updated on “%@”.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sperrliste auf „%@“ aktualisiert."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Blocklist updated on “%@”."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lista de bloqueo actualizada en «%@»."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Liste de blocage mise à jour sur « %@ »."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%@」のブロックリストを更新しました。"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lista de bloqueio atualizada em “%@”."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Список блокировки на «%@» обновлён."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Список блокування на «%@» оновлено."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已更新“%@”上的屏蔽列表。"
+          }
+        }
+      }
+    },
+    "Blocklist updates are unavailable on this server.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auf diesem Server kann die Sperrliste nicht aktualisiert werden."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Blocklist updates are unavailable on this server."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La actualización de la lista de bloqueo no está disponible en este servidor."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La mise à jour de la liste de blocage n’est pas disponible sur ce serveur."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このサーバーではブロックリストを更新できません。"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A atualização da lista de bloqueio não está disponível neste servidor."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Обновление списка блокировки недоступно на этом сервере."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Оновлення списку блокування недоступне на цьому сервері."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此服务器无法更新屏蔽列表。"
+          }
+        }
+      }
+    },
+    "Blocklist URL": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "URL der Sperrliste"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Blocklist URL"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "URL de la lista de bloqueo"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "URL de la liste de blocage"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ブロックリストの URL"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "URL da lista de bloqueio"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "URL списка блокировки"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "URL списку блокування"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "屏蔽列表网址"
           }
         }
       }
@@ -9188,6 +9790,122 @@
         }
       }
     },
+    "Couldn’t update the blocklist on “%@”. The server said: %@": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Sperrliste auf „%1$@“ konnte nicht aktualisiert werden. Der Server meldet: %2$@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Couldn’t update the blocklist on “%1$@”. The server said: %2$@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudo actualizar la lista de bloqueo en «%1$@». El servidor respondió: %2$@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossible de mettre à jour la liste de blocage sur « %1$@ ». Réponse du serveur : %2$@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%1$@」のブロックリストを更新できませんでした。サーバーの応答: %2$@"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível atualizar a lista de bloqueio em “%1$@”. O servidor respondeu: %2$@"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось обновить список блокировки на «%1$@». Ответ сервера: %2$@"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не вдалося оновити список блокування на «%1$@». Відповідь сервера: %2$@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法更新“%1$@”上的屏蔽列表。服务器返回：%2$@"
+          }
+        }
+      }
+    },
+    "Couldn’t verify whether the blocklist on “%@” was updated. Click Revert to load the server’s current values.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Es konnte nicht geprüft werden, ob die Sperrliste auf „%@“ aktualisiert wurde. Klicke auf „Zurücksetzen“, um die aktuellen Werte des Servers zu laden."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Couldn’t verify whether the blocklist on “%@” was updated. Click Revert to load the server’s current values."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudo comprobar si se actualizó la lista de bloqueo en «%@». Haz clic en Revertir para cargar los valores actuales del servidor."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossible de vérifier si la liste de blocage a été mise à jour sur « %@ ». Cliquez sur Revenir pour charger les valeurs actuelles du serveur."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%@」のブロックリストが更新されたか確認できませんでした。「元に戻す」をクリックしてサーバーの現在の値を読み込んでください。"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível confirmar se a lista de bloqueio em “%@” foi atualizada. Clique em Reverter para carregar os valores atuais do servidor."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось проверить, обновился ли список блокировки на «%@». Нажмите «Вернуть», чтобы загрузить текущие значения сервера."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не вдалося перевірити, чи оновився список блокування на «%@». Натисніть «Повернути», щоб завантажити поточні значення сервера."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法确认“%@”上的屏蔽列表是否已更新。请点按“还原”以载入服务器的当前值。"
+          }
+        }
+      }
+    },
     "Country": {
       "localizations": {
         "de": {
@@ -11958,6 +12676,180 @@
           "stringUnit": {
             "state": "translated",
             "value": "从 DB-IP.com 下载免费的国家/地区数据库（约 5 MB），并在“节点”标签页添加“国家/地区”列。关闭此项会删除下载的数据。"
+          }
+        }
+      }
+    },
+    "Downloads the list from the URL saved on the server. Apply changes first.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lädt die Liste von der auf dem Server gespeicherten URL. Zuerst Änderungen anwenden."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Downloads the list from the URL saved on the server. Apply changes first."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Descarga la lista desde la URL guardada en el servidor. Aplica antes los cambios."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Télécharge la liste depuis l’URL enregistrée sur le serveur. Appliquez d’abord les modifications."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "サーバーに保存された URL からリストをダウンロードします。先に変更を適用してください。"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Baixa a lista do URL salvo no servidor. Aplique as alterações antes."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Загружает список по URL, сохранённому на сервере. Сначала примените изменения."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Завантажує список за URL, збереженим на сервері. Спочатку застосуйте зміни."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "从服务器上保存的网址下载列表。请先应用更改。"
+          }
+        }
+      }
+    },
+    "Enable blocklist": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sperrliste aktivieren"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Enable blocklist"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Activar la lista de bloqueo"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Activer la liste de blocage"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ブロックリストを有効にする"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ativar lista de bloqueio"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Включить список блокировки"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Увімкнути список блокування"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "启用屏蔽列表"
+          }
+        }
+      }
+    },
+    "enter an HTTP or HTTPS URL.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "eine HTTP- oder HTTPS-URL eingeben."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "enter an HTTP or HTTPS URL."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "introduce una URL HTTP o HTTPS."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "saisissez une URL HTTP ou HTTPS."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "HTTP または HTTPS の URL を入力してください。"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "insira um URL HTTP ou HTTPS."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "введите URL с HTTP или HTTPS."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "введіть URL з HTTP або HTTPS."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请输入 HTTP 或 HTTPS 网址。"
           }
         }
       }
@@ -16227,6 +17119,64 @@
         }
       }
     },
+    "It only refuses connections with addresses on the list. Your server’s IP address stays visible to trackers, other peers and your internet provider, so governments, copyright-monitoring firms and others can still find it, and it won’t prevent legal notices or other action. To hide that address, use a VPN on the machine running Transmission. A VPN on this Mac doesn’t cover a server running elsewhere.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sie lehnt nur Verbindungen mit Adressen auf der Liste ab. Die IP-Adresse deines Servers bleibt für Tracker, andere Peers und deinen Internetanbieter sichtbar. Behörden, Urheberrechts-Überwachungsfirmen und andere können sie also weiterhin finden, und Abmahnungen oder andere Schritte werden nicht verhindert. Um diese Adresse zu verbergen, nutze ein VPN auf dem Rechner, auf dem Transmission läuft. Ein VPN auf diesem Mac schützt keinen Server, der woanders läuft."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "It only refuses connections with addresses on the list. Your server’s IP address stays visible to trackers, other peers and your internet provider, so governments, copyright-monitoring firms and others can still find it, and it won’t prevent legal notices or other action. To hide that address, use a VPN on the machine running Transmission. A VPN on this Mac doesn’t cover a server running elsewhere."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solo rechaza las conexiones con direcciones que están en la lista. La dirección IP de tu servidor sigue visible para los rastreadores, otros pares y tu proveedor de internet, así que gobiernos, empresas que vigilan derechos de autor y otros pueden encontrarla, y no evitará avisos legales ni otras acciones. Para ocultar esa dirección, usa una VPN en el equipo donde se ejecuta Transmission. Una VPN en este Mac no protege un servidor que está en otro equipo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elle refuse seulement les connexions avec les adresses de la liste. L’adresse IP de votre serveur reste visible par les trackers, les autres pairs et votre fournisseur d’accès : les gouvernements, les sociétés de surveillance du droit d’auteur et d’autres peuvent toujours la trouver, et elle n’empêchera ni mises en demeure ni autres poursuites. Pour masquer cette adresse, utilisez un VPN sur la machine qui exécute Transmission. Un VPN sur ce Mac ne couvre pas un serveur installé ailleurs."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "リストにあるアドレスとの接続を拒否するだけです。サーバーの IP アドレスはトラッカー、ほかのピア、インターネットプロバイダから見えたままなので、政府機関や著作権監視会社などに知られる可能性があり、法的な通知やその他の措置は防げません。アドレスを隠すには、Transmission を実行しているマシンで VPN を使ってください。この Mac の VPN は、別の場所で動くサーバーには適用されません。"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ela apenas recusa conexões com endereços que estão na lista. O endereço IP do seu servidor continua visível para rastreadores, outros pares e seu provedor de internet; portanto, governos, empresas de monitoramento de direitos autorais e outros ainda podem encontrá-lo, e ela não impede notificações legais nem outras medidas. Para ocultar esse endereço, use uma VPN na máquina que executa o Transmission. Uma VPN neste Mac não cobre um servidor que está em outro lugar."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Он лишь отклоняет соединения с адресами из списка. IP-адрес вашего сервера по-прежнему виден трекерам, другим пирам и интернет-провайдеру, поэтому государственные органы, фирмы по защите авторских прав и другие могут его найти; он не предотвратит юридические претензии и иные меры. Чтобы скрыть адрес, используйте VPN на компьютере, где работает Transmission. VPN на этом Mac не защищает сервер, работающий в другом месте."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Він лише відхиляє з’єднання з адресами зі списку. IP-адресу вашого сервера й далі бачать трекери, інші піри та інтернет-провайдер, тому державні органи, фірми із захисту авторських прав та інші можуть її знайти; він не запобіжить юридичним претензіям чи іншим заходам. Щоб приховати адресу, використовуйте VPN на комп’ютері, де працює Transmission. VPN на цьому Mac не захищає сервер, що працює деінде."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "它只会拒绝与列表中地址的连接。您服务器的 IP 地址对 Tracker、其他用户和网络服务提供商仍然可见，因此政府、版权监测公司及其他方依然可以发现它，它也无法阻止法律通知或其他行动。要隐藏该地址，请在运行 Transmission 的机器上使用 VPN。本机 Mac 上的 VPN 无法保护运行在别处的服务器。"
+          }
+        }
+      }
+    },
     "Keep Editing": {
       "localizations": {
         "de": {
@@ -17367,6 +18317,64 @@
           "stringUnit": {
             "state": "translated",
             "value": "菜单预设"
+          }
+        }
+      }
+    },
+    "missing or invalid blocklist size": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sperrlistengröße fehlt oder ist ungültig"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "missing or invalid blocklist size"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "falta el tamaño de la lista de bloqueo o no es válido"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "taille de la liste de blocage absente ou non valide"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ブロックリストのサイズがないか無効です"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "tamanho da lista de bloqueio ausente ou inválido"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "размер списка блокировки отсутствует или неверен"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "розмір списку блокування відсутній або неправильний"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "屏蔽列表大小缺失或无效"
           }
         }
       }
@@ -19991,6 +20999,64 @@
           "stringUnit": {
             "state": "translated",
             "value": "每行一个 Tracker URL；空行用于分隔层级。"
+          }
+        }
+      }
+    },
+    "Only for a list you already trust. Turning it off stops the server using it but doesn’t delete downloaded rules.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nur für eine Liste, der du bereits vertraust. Beim Ausschalten nutzt der Server sie nicht mehr, heruntergeladene Regeln werden aber nicht gelöscht."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Only for a list you already trust. Turning it off stops the server using it but doesn’t delete downloaded rules."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solo para una lista en la que ya confíes. Al desactivarla, el servidor deja de usarla, pero no se eliminan las reglas descargadas."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uniquement pour une liste à laquelle vous faites déjà confiance. La désactiver empêche le serveur de l’utiliser, mais ne supprime pas les règles téléchargées."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "すでに信頼しているリストがある場合のみ使用してください。オフにするとサーバーはリストを使わなくなりますが、ダウンロード済みのルールは削除されません。"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apenas para uma lista na qual você já confia. Desativá-la faz o servidor parar de usá-la, mas não apaga as regras baixadas."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Только для списка, которому вы уже доверяете. Если выключить, сервер перестанет его использовать, но загруженные правила не удаляются."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Лише для списку, якому ви вже довіряєте. Якщо вимкнути, сервер перестане його використовувати, але завантажені правила не видаляються."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仅用于您已信任的列表。关闭后服务器将停止使用它，但不会删除已下载的规则。"
           }
         }
       }
@@ -33753,6 +34819,64 @@
         }
       }
     },
+    "Update Blocklist": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sperrliste aktualisieren"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Update Blocklist"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Actualizar lista de bloqueo"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mettre à jour la liste"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ブロックリストを更新"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Atualizar lista de bloqueio"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Обновить список блокировки"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Оновити список блокування"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更新屏蔽列表"
+          }
+        }
+      }
+    },
     "Update In": {
       "localizations": {
         "de": {
@@ -33905,6 +35029,64 @@
           "stringUnit": {
             "state": "translated",
             "value": "正在更新"
+          }
+        }
+      }
+    },
+    "Updating the blocklist on “%@”…": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sperrliste auf „%@“ wird aktualisiert …"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Updating the blocklist on “%@”…"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Actualizando la lista de bloqueo en «%@»…"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mise à jour de la liste de blocage sur « %@ »…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%@」のブロックリストを更新中…"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Atualizando a lista de bloqueio em “%@”…"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Обновление списка блокировки на «%@»…"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Оновлення списку блокування на «%@»…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在更新“%@”上的屏蔽列表…"
           }
         }
       }
@@ -34945,6 +36127,64 @@
           "stringUnit": {
             "state": "translated",
             "value": "正在等待你在浏览器中登录…"
+          }
+        }
+      }
+    },
+    "Warning": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Warnung"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Warning"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Advertencia"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Avertissement"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "警告"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aviso"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Предупреждение"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Попередження"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "警告"
           }
         }
       }

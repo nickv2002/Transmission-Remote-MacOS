@@ -39,7 +39,12 @@ struct ServerSettingsWindowTests {
         let c = try await controller()
         #expect(c.tabView.tabViewItems.map(\.label) == ["Connection", "Transfers", "Speed", "Network", "Advanced"])
         #expect(Set(c.form.controls.keys) == Set(ServerOption.allCases))
-        #expect(c.form.controls.keys.allSatisfy { !$0.rawValue.hasPrefix("blocklist") })
+        let blocklist = try #require(c.form.groupViews["Blocklist"])
+        #expect(!blocklist.isExpanded)
+        func labels(in view: NSView) -> [String] {
+            view.subviews.flatMap { [($0 as? NSTextField)?.stringValue].compactMap { $0 } + labels(in: $0) }
+        }
+        #expect(labels(in: blocklist).contains("A blocklist is not privacy or legal protection."))
         #expect(c.form.controls[.scheduleDays]?.count == 7)
         #expect(c.form.controls[.encryption]?.first is NSPopUpButton)
         #expect(c.form.controls[.downloadDir]?.first is NSTextField)
