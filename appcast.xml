@@ -511,5 +511,17 @@
         length="6149067"
         type="application/octet-stream"/>
     </item>
+    <item>
+      <title>2026.12.07.1</title>
+      <sparkle:version>2026.12.07.1</sparkle:version>
+      <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+      <pubDate>Tue, 08 Dec 2026 00:03:56 +0000</pubDate>
+      <description><![CDATA[<p>Adds server blocklist settings and an Update Blocklist button, with a warning that blocklists are not protection; pre-JSON-RPC 4.1 beta users are asked to update.</p><ul><li>Remove the Span coding-hooks write-up</li><li>Tell users of pre-JSON-RPC 4.1 betas to update, and record why I don't support them</li><li>Add server blocklist settings and Update Blocklist, with a warning that they are not protection</li><li>Thanks @x-plora for: Add server blocklist settings and Update Blocklist, with a warning that they are not protection.</li></ul>]]></description>
+      <enclosure
+        url="https://github.com/nickv2002/Transmission-Remote-MacOS/releases/download/v2026.12.07.1/Transmission.Remote-2026.12.07.1.zip"
+        sparkle:edSignature="cGiKTbrWxt0xytYtd1HGcLozYHNnxKb0NHpAbmxShTUIN6q+ZymysJ2AD+naCwHnyxy2oE5ArA153JMQzPzvDQ=="
+        length="6179230"
+        type="application/octet-stream"/>
+    </item>
   </channel>
 </rss>

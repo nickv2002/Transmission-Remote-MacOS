@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026.12.07.1 — 2026-12-07
+
+- Remove the Span coding-hooks write-up
+- Tell users of pre-JSON-RPC 4.1 betas to update, and record why I don't support them
+- Add server blocklist settings and Update Blocklist, with a warning that they are not protection
+
+### Thanks
+
+- Thanks @x-plora for: Add server blocklist settings and Update Blocklist, with a warning that they are not protection.
+
 ## 2026.12.05.1 — 2026-12-05
 
 - Ask for the notarization key at the start of a release
