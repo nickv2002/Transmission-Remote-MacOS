@@ -18,6 +18,7 @@ cask "transmission-remote" do
   app "Transmission Remote.app"
 
   zap trash: [
+    "~/Library/Application Support/Transmission Remote",
     "~/Library/Caches/com.nickvance.transmission-remote-mac",
     "~/Library/HTTPStorages/com.nickvance.transmission-remote-mac",
     "~/Library/Preferences/com.nickvance.transmission-remote-mac.plist",
