@@ -37,6 +37,9 @@ final class MainWindowController: NSWindowController {
     let searchEmptyState = NSStackView()
     /// The active sidebar filter applied before the search filter.
     private var activeFilter: SidebarFilter = .all
+    /// True while `applyTorrents` is updating the list, so a sidebar prune
+    /// updates `activeFilter` without triggering a redundant table reload.
+    private var isApplyingTorrents = false
     /// Lowercased hashes `reveal(hashes:)` is still waiting to select.
     private var pendingReveal: Set<String> = []
 
@@ -798,8 +801,10 @@ final class MainWindowController: NSWindowController {
         torrents = incoming
         speedHistory.observe(incoming)
         sortTorrents()
+        isApplyingTorrents = true
         sidebar.setShowsLabels(labelsAvailable)
         sidebar.update(with: torrents)
+        isApplyingTorrents = false
         rebuildDisplayed()
         if displayed.map(\.id) == previousIds {
             // Same rows in the same order: refresh cell content in place.
@@ -899,22 +904,27 @@ final class MainWindowController: NSWindowController {
     private func applyFilter(_ filter: SidebarFilter) {
         guard filter != activeFilter else { return }
         activeFilter = filter
+        updateFreeSpaceTarget()
+        // During a torrent refresh, `applyTorrents` finishes rebuilding the
+        // table, selection, detail pane, and status bar in one pass.
+        if isApplyingTorrents {
+            refresh.fieldGroups = requiredFieldGroups()
+            return
+        }
+        applyFieldGroups()
         let ids = selectedTorrentIds()
         rebuildDisplayed()
         tableView.reloadData()
         restoreSelection(ids)
         updateDetail()
         loadDetailTabsIfNeeded()
-        updateFreeSpaceTarget()
         updateStatusBar(state: refresh.state)
     }
 
     /// Point the free-space figure at the folder in view (issue #20).
     private func updateFreeSpaceTarget() {
-        var sidebarFolder: String?
-        if case .folder(let dir) = activeFilter { sidebarFolder = dir }
         let selection = selectedTorrentIds().compactMap { id in torrents.first { $0.id == id } }
-        let path = FreeSpaceTarget.path(selection: selection, sidebarFolder: sidebarFolder, defaultDir: nil)
+        let path = FreeSpaceTarget.path(selection: selection, sidebarFolder: activeFilter.singleFolder, defaultDir: nil)
         refresh.freeSpacePath = path
     }
 
