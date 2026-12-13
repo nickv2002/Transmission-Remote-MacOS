@@ -3,9 +3,9 @@ import XCTest
 
 @MainActor
 final class ToolbarLayoutTests: XCTestCase {
-    func testDefaultLayoutShowsTitleAndLabelRowWithoutTooltips() {
+    func testDefaultLayoutHidesTitleAndShowsLabelRowWithoutTooltips() {
         let l = ToolbarLayout.default
-        XCTAssertTrue(l.showsTitle)
+        XCTAssertFalse(l.showsTitle)
         XCTAssertFalse(l.showsToolTips)
     }
 

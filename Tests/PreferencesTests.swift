@@ -144,18 +144,18 @@ final class PreferencesTests: XCTestCase {
     }
 
     func testToolbarLayoutRoundTrip() throws {
-        let layout = ToolbarLayout(titleBar: .hidden, showsLabels: false)
+        let layout = ToolbarLayout(titleBar: .full, showsLabels: false)
         let original = AppConfig(servers: [.localhost], refreshSeconds: 4, toolbarLayout: layout)
         let decoded = try PreferencesStore.decode(PreferencesStore.encode(original))
         XCTAssertEqual(decoded.toolbarLayout, layout)
     }
 
-    func testLegacyCompactToolbarLayoutMeansLabelsOffButTitleKept() throws {
+    func testLegacyCompactToolbarLayoutMeansLabelsOffWithDefaultTitleBar() throws {
         let compact = try JSONDecoder().decode(AppConfig.self, from: Data(#"{"toolbarLayout":"compact"}"#.utf8))
-        XCTAssertEqual(compact.toolbarLayout, ToolbarLayout(titleBar: .full, showsLabels: false))
+        XCTAssertEqual(compact.toolbarLayout, ToolbarLayout(titleBar: .hidden, showsLabels: false))
         let mixed = try JSONDecoder().decode(
-            AppConfig.self, from: Data(#"{"toolbarLayout":"compact","titleBar":"hidden","toolbarLabels":true}"#.utf8))
-        XCTAssertEqual(mixed.toolbarLayout, ToolbarLayout(titleBar: .hidden, showsLabels: true))
+            AppConfig.self, from: Data(#"{"toolbarLayout":"compact","titleBar":"full","toolbarLabels":true}"#.utf8))
+        XCTAssertEqual(mixed.toolbarLayout, ToolbarLayout(titleBar: .full, showsLabels: true))
     }
 
     func testServerLookupAndNames() {

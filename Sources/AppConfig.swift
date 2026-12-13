@@ -151,7 +151,7 @@ enum TitleBarStyle: String, Codable, Sendable, CaseIterable {
 /// Main-window title bar + toolbar layout: two independent choices, whether the
 /// title bar is shown and whether toolbar buttons carry text labels.
 struct ToolbarLayout: Equatable, Sendable {
-    var titleBar: TitleBarStyle = .full
+    var titleBar: TitleBarStyle = .hidden
     var showsLabels = true
 
     static let `default` = ToolbarLayout()
@@ -308,8 +308,8 @@ struct AppConfig: Codable, Sendable, Equatable {
         smoothTorrentSpeeds = try c.decodeIfPresent(Bool.self, forKey: .smoothTorrentSpeeds) ?? false
         notifyOnDownloadCompletion = try c.decodeIfPresent(Bool.self, forKey: .notifyOnDownloadCompletion) ?? false
         // Raw string, like `removeTorrentFileMethod`: unknown values fall back.
-        // The legacy `toolbarLayout` ("compact") only ever meant icon-only buttons
-        // (and, wrongly, a hidden title), so it now maps to labels off.
+        // The legacy `toolbarLayout` ("compact") maps to icon-only buttons while
+        // inheriting the default title bar style.
         var layout = ToolbarLayout.default
         if try c.decodeIfPresent(String.self, forKey: .toolbarLayout) == "compact" {
             layout.showsLabels = false

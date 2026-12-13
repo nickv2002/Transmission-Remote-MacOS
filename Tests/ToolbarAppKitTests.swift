@@ -53,12 +53,21 @@ final class ToolbarAppKitTests: XCTestCase {
         XCTAssertEqual(toolbar.displayMode, .iconAndLabel)
     }
 
-    func testDefaultShowsTitleAndLabels() {
+    func testFullTitleWithLabelsUsesExpandedStyle() {
         let (window, toolbar) = makeWindow()
         window.apply(toolbarLayout: slim)
-        window.apply(toolbarLayout: .default)
+        window.apply(toolbarLayout: ToolbarLayout(titleBar: .full, showsLabels: true))
         XCTAssertEqual(window.titleVisibility, .visible)
         XCTAssertEqual(window.toolbarStyle, .expanded)
+        XCTAssertEqual(toolbar.displayMode, .iconAndLabel)
+    }
+
+    func testDefaultHidesTitleAndShowsLabels() {
+        let (window, toolbar) = makeWindow()
+        window.apply(toolbarLayout: iconOnly)
+        window.apply(toolbarLayout: .default)
+        XCTAssertEqual(window.titleVisibility, .hidden)
+        XCTAssertEqual(window.toolbarStyle, .unified)
         XCTAssertEqual(toolbar.displayMode, .iconAndLabel)
     }
 
