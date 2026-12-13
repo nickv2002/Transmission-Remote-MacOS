@@ -1056,7 +1056,7 @@ final class MainWindowController: NSWindowController {
             switch column {
             case .seeds, .peers: groups.insert(.seedsAndPeers)
             case .uploaded: groups.insert(.uploaded)
-            case .ratioLimit: groups.insert(.ratioLimit)
+            case .progress, .ratioLimit: groups.insert(.ratioLimit)
             case .added, .addedRelative: groups.insert(.added)
             case .completed: groups.insert(.completed)
             case .seedingTime: groups.insert(.seedingTime)
@@ -1215,15 +1215,14 @@ final class MainWindowController: NSWindowController {
         }
     }
 
-    /// Colour the progress bar by torrent state (native polish).
+    /// Colour the progress bar by torrent state, matching the status icon colorway.
     func progressColor(for t: Torrent) -> NSColor {
         if t.hasError { return .systemRed }
         switch t.status {
-        case .stopped: return .systemGray
-        case .checking, .checkWait: return .systemOrange
+        case .downloading: return .controlAccentColor
+        case .checking: return .systemOrange
         case .seeding: return .systemGreen
-        default:
-            return t.percentDone >= 1 ? .systemGreen : .controlAccentColor
+        case .stopped, .downloadWait, .checkWait, .seedWait: return .systemGray
         }
     }
 
@@ -1433,7 +1432,9 @@ extension MainWindowController: NSTableViewDataSource, NSTableViewDelegate {
                     c.identifier = ProgressCellView.reuseIdentifier
                     return c
                 }()
-            cell.configure(fraction: t.displayProgress, color: progressColor(for: t))
+            cell.configure(fraction: t.displayProgress,
+                           color: progressColor(for: t),
+                           ratioProgress: t.seedingRatioProgress(session: refresh.session))
             return cell
         }
 

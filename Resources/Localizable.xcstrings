@@ -1,6 +1,59 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "%@, seeding ratio %@": {
+      "comment": "VoiceOver value for a completed torrent's progress bar showing progress toward its seed ratio limit",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@, Seed-Verhältnis %2$@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@, relación de compartición %2$@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@, ratio de partage %2$@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@、シード比率 %2$@"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@, taxa de envio %2$@"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@, рейтинг раздачи %2$@"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@, рейтинг роздачі %2$@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@，做种分享率 %2$@"
+          }
+        }
+      }
+    },
     "%@ (want %@)": {
       "localizations": {
         "de": {

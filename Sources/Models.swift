@@ -190,7 +190,8 @@ struct Torrent: Codable, Sendable, Identifiable, Equatable {
     let metadataPercentComplete: Double?
     let uploadedEver: Int64
     let seedRatioLimit: Double
-    let seedRatioModeRaw: Int
+    /// Nil when omitted from a slim first poll (`firstFetchFields`).
+    let seedRatioModeRaw: Int?
     let recheckProgress: Double
     /// Only in the `.labels` group; empty when not requested or the daemon has none.
     let labels: [String]
@@ -274,7 +275,7 @@ struct Torrent: Codable, Sendable, Identifiable, Equatable {
         metadataPercentComplete = try c.decodeIfPresent(Double.self, forKey: .metadataPercentComplete)
         uploadedEver = try c.decodeIfPresent(Int64.self, forKey: .uploadedEver) ?? 0
         seedRatioLimit = try c.decodeIfPresent(Double.self, forKey: .seedRatioLimit) ?? 0
-        seedRatioModeRaw = try c.decodeIfPresent(Int.self, forKey: .seedRatioModeRaw) ?? 0
+        seedRatioModeRaw = try c.decodeIfPresent(Int.self, forKey: .seedRatioModeRaw)
         recheckProgress = try c.decodeIfPresent(Double.self, forKey: .recheckProgress) ?? 0
         labels = (try? c.decodeIfPresent([String].self, forKey: .labels)) ?? []
     }
@@ -308,6 +309,29 @@ struct Torrent: Codable, Sendable, Identifiable, Equatable {
 
     /// Tooltip and accessibility description for the status icon.
     var statusIconDescription: String { errorDescription ?? statusDisplayName }
+
+    /// Progress (0...1) toward the effective seed ratio limit while actively
+    /// seeding, or `nil` when not seeding, when the ratio mode hasn't arrived yet
+    /// (slim first poll), or when no positive limit applies.
+    func seedingRatioProgress(session: SessionInfo?) -> Double? {
+        guard status == .seeding, !hasError,
+              let mode = seedRatioModeRaw.flatMap(SeedRatioMode.init(rawValue:)) else { return nil }
+        let limit: Double?
+        switch mode {
+        case .single:
+            limit = seedRatioLimit > 0 ? seedRatioLimit : nil
+        case .global:
+            if session?.seedRatioLimited == true, let global = session?.seedRatioLimit, global > 0 {
+                limit = global
+            } else {
+                limit = nil
+            }
+        case .unlimited:
+            limit = nil
+        }
+        guard let limit else { return nil }
+        return min(max(uploadRatio / limit, 0), 1)
+    }
 
     /// The fraction to show in the progress bar: verify progress while checking,
     /// download progress otherwise (`percentDone` reflects download completion and
@@ -428,7 +452,7 @@ struct Torrent: Codable, Sendable, Identifiable, Equatable {
     }
 
     var seedRatioMode: SeedRatioMode {
-        SeedRatioMode(rawValue: seedRatioModeRaw) ?? .global
+        seedRatioModeRaw.flatMap(SeedRatioMode.init(rawValue:)) ?? .global
     }
 
     /// Display string for the torrent's seed-ratio limit: the global default,
@@ -830,13 +854,17 @@ struct SessionInfo: Codable, Sendable {
     let speedBytes: Int?
     let rpcVersion: Int?
     let rpcSemver: String?
+    /// Global seed ratio limit (`seedRatioLimited` / `seedRatioLimit`).
+    let seedRatioLimit: Double?
+    let seedRatioLimited: Bool?
 
     init(
         version: String, downloadDir: String? = nil,
         speedLimitDown: Int? = nil, speedLimitDownEnabled: Bool? = nil,
         speedLimitUp: Int? = nil, speedLimitUpEnabled: Bool? = nil,
         altSpeedEnabled: Bool? = nil, altSpeedDown: Int? = nil, altSpeedUp: Int? = nil,
-        speedBytes: Int? = nil, rpcVersion: Int? = nil, rpcSemver: String? = nil
+        speedBytes: Int? = nil, rpcVersion: Int? = nil, rpcSemver: String? = nil,
+        seedRatioLimit: Double? = nil, seedRatioLimited: Bool? = nil
     ) {
         self.version = version
         self.downloadDir = downloadDir
@@ -850,6 +878,8 @@ struct SessionInfo: Codable, Sendable {
         self.speedBytes = speedBytes
         self.rpcVersion = rpcVersion
         self.rpcSemver = rpcSemver
+        self.seedRatioLimit = seedRatioLimit
+        self.seedRatioLimited = seedRatioLimited
     }
 
     enum CodingKeys: String, CodingKey {
@@ -865,6 +895,8 @@ struct SessionInfo: Codable, Sendable {
         case units
         case rpcVersion = "rpc-version"
         case rpcSemver = "rpc-version-semver"
+        case seedRatioLimit
+        case seedRatioLimited
     }
 
     private struct Units: Codable {
@@ -886,6 +918,8 @@ struct SessionInfo: Codable, Sendable {
         speedBytes = try c.decodeIfPresent(Units.self, forKey: .units)?.speedBytes
         rpcVersion = try c.decodeIfPresent(Int.self, forKey: .rpcVersion)
         rpcSemver = try? c.decode(String.self, forKey: .rpcSemver)
+        seedRatioLimit = try c.decodeIfPresent(Double.self, forKey: .seedRatioLimit)
+        seedRatioLimited = try c.decodeIfPresent(Bool.self, forKey: .seedRatioLimited)
     }
 
     func encode(to encoder: Encoder) throws {
@@ -902,6 +936,8 @@ struct SessionInfo: Codable, Sendable {
         try c.encodeIfPresent(speedBytes.map { Units(speedBytes: $0) }, forKey: .units)
         try c.encodeIfPresent(rpcVersion, forKey: .rpcVersion)
         try c.encodeIfPresent(rpcSemver, forKey: .rpcSemver)
+        try c.encodeIfPresent(seedRatioLimit, forKey: .seedRatioLimit)
+        try c.encodeIfPresent(seedRatioLimited, forKey: .seedRatioLimited)
     }
 
     /// Torrent labels need Transmission 3.00 (RPC 16) or later.
