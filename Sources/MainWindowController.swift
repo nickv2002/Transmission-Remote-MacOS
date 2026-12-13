@@ -12,11 +12,14 @@ final class MainWindowController: NSWindowController {
     private let infoGrid = InfoGridView()
     /// The Info tab's piece-map row above the grid (`+Pieces.swift`).
     let pieceMap = PieceMapView()
-    private let statusLabel = NSTextField(labelWithString: "")
+    let splitViewController = NSSplitViewController()
+    let contentPane = DropView()
+    let connectionLabel = NSTextField(labelWithString: "")
+    let statusLabel = NSTextField(labelWithString: "")
     /// Whole-server speed sparkline at the status bar's right edge.
     private let rateSparkline = RateSparklineView()
 
-    /// Bottom-left fetch indicator: an animated spinner while a poll is in flight,
+    /// Sidebar-footer fetch indicator: an animated spinner while a poll is in flight,
     /// a static dot (tinted by connection state) when idle.
     private let fetchSpinner = NSProgressIndicator()
     private let idleDot = NSImageView()
@@ -340,7 +343,7 @@ final class MainWindowController: NSWindowController {
 
         let window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 980, height: 620),
-            styleMask: [.titled, .closable, .miniaturizable, .resizable],
+            styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
             backing: .buffered,
             defer: false
         )
@@ -348,19 +351,20 @@ final class MainWindowController: NSWindowController {
         // The proxy icon puts the app icon beside the title. It only appears
         // with a `representedURL`; AppKit draws it from the bundle's own icon.
         window.representedURL = Bundle.main.bundleURL
-        // Restore the saved frame if one exists; otherwise center on first launch.
-        // The frame is also saved explicitly on terminate (see AppDelegate) —
-        // relying on setFrameAutosaveName alone is unreliable under this app's
-        // manual `main.swift` run loop, so changes weren't persisting.
-        window.setFrameAutosaveName("MainWindow")
-        if !window.setFrameUsingName("MainWindow") {
-            window.center()
-        }
         super.init(window: window)
 
+        buildLayout()
         buildToolbar()
         applyToolbarLayout(config.toolbarLayout)
-        buildLayout()
+        // Restore the saved frame after installing contentViewController and toolbar
+        // so NSSplitViewController's initial layout cannot shrink the window; otherwise
+        // set the default content size and center on first launch. The frame is also
+        // saved explicitly on terminate (see AppDelegate).
+        window.setFrameAutosaveName("MainWindow")
+        if !window.setFrameUsingName("MainWindow") {
+            window.setContentSize(NSSize(width: 980, height: 620))
+            window.center()
+        }
         wireRefresh()
         propertiesPane.onApplied = { [weak self] in self?.refresh.refreshNow() }
         propertiesPane.onKeepEditing = { [weak self] hashes in self?.reselect(hashes: hashes) }
@@ -557,7 +561,7 @@ final class MainWindowController: NSWindowController {
         split.translatesAutoresizingMaskIntoConstraints = false
         split.autosaveName = "DetailSplit"
 
-        // Sidebar filter groups, then the table/detail split, side by side.
+        // Sidebar filter groups + quiet connection footer, spanning full window height.
         sidebar.onFilterChange = { [weak self] filter in self?.applyFilter(filter) }
         sidebar.onLabelsExpansionChange = { [weak self] in self?.applyFieldGroups() }
         refresh.onSessionChanged = { [weak self] in
@@ -570,81 +574,24 @@ final class MainWindowController: NSWindowController {
             guard let self else { return }
             self.updateStatusBar(state: self.refresh.state)
         }
-        let mainSplit = NSSplitView()
-        mainSplit.isVertical = true
-        mainSplit.dividerStyle = .thin
-        mainSplit.addArrangedSubview(sidebar.scrollView)
-        mainSplit.addArrangedSubview(split)
-        mainSplit.setHoldingPriority(.defaultLow, forSubviewAt: 0)
-        mainSplit.translatesAutoresizingMaskIntoConstraints = false
-        mainSplit.autosaveName = "MainSplit"
-        sidebar.scrollView.widthAnchor.constraint(greaterThanOrEqualToConstant: 150).isActive = true
 
-        // Status bar.
-        statusLabel.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
-        statusLabel.textColor = .secondaryLabelColor
-        statusLabel.stringValue = String(localized: "Connecting…")
-
-        // Fetch indicator (spinner) + idle dot, occupying the same far-left slot.
-        fetchSpinner.style = .spinning
-        fetchSpinner.controlSize = .small
-        fetchSpinner.isDisplayedWhenStopped = false
-        fetchSpinner.translatesAutoresizingMaskIntoConstraints = false
-        idleDot.image = NSImage(systemSymbolName: "circle.fill", accessibilityDescription: String(localized: "Idle"))
-        idleDot.contentTintColor = .systemGray
-        idleDot.symbolConfiguration = .init(pointSize: 8, weight: .regular)
-        idleDot.translatesAutoresizingMaskIntoConstraints = false
-        idleDot.addGestureRecognizer(NSClickGestureRecognizer(target: self, action: #selector(dotClicked(_:))))
-
-        let statusBar = NSView()
-        statusBar.addSubview(fetchSpinner)
-        statusBar.addSubview(idleDot)
-        statusBar.addSubview(statusLabel)
-        statusBar.addSubview(rateSparkline)
-        statusLabel.translatesAutoresizingMaskIntoConstraints = false
-        rateSparkline.translatesAutoresizingMaskIntoConstraints = false
-        rateSparkline.menuProvider = { [weak self] in self?.makeSpeedLimitsMenu() ?? NSMenu() }
-        NSLayoutConstraint.activate([
-            fetchSpinner.leadingAnchor.constraint(equalTo: statusBar.leadingAnchor, constant: 10),
-            fetchSpinner.centerYAnchor.constraint(equalTo: statusBar.centerYAnchor),
-            fetchSpinner.widthAnchor.constraint(equalToConstant: 12),
-            fetchSpinner.heightAnchor.constraint(equalToConstant: 12),
-            idleDot.centerXAnchor.constraint(equalTo: fetchSpinner.centerXAnchor),
-            idleDot.centerYAnchor.constraint(equalTo: statusBar.centerYAnchor),
-            idleDot.widthAnchor.constraint(equalToConstant: 12),
-            statusLabel.leadingAnchor.constraint(equalTo: fetchSpinner.trailingAnchor, constant: 8),
-            rateSparkline.trailingAnchor.constraint(equalTo: statusBar.trailingAnchor, constant: -10),
-            rateSparkline.centerYAnchor.constraint(equalTo: statusBar.centerYAnchor),
-            rateSparkline.widthAnchor.constraint(equalToConstant: 110),
-            rateSparkline.heightAnchor.constraint(equalToConstant: 16),
-            statusLabel.trailingAnchor.constraint(lessThanOrEqualTo: rateSparkline.leadingAnchor, constant: -10),
-            statusLabel.centerYAnchor.constraint(equalTo: statusBar.centerYAnchor),
-        ])
-        statusBar.translatesAutoresizingMaskIntoConstraints = false
-        statusBar.heightAnchor.constraint(equalToConstant: 24).isActive = true
-
-        // Explicit constraints: split fills the window above a fixed-height status
-        // bar. (An NSStackView here collapsed the split — and the table inside it —
-        // to zero height because the split view has no intrinsic content size.)
-        let content = DropView()
-        content.onDropFiles = { [weak self] urls in self?.addFiles(urls) }
-        content.onDropText = { [weak self] text in self?.addDroppedText(text) }
-        content.addSubview(mainSplit)
-        content.addSubview(statusBar)
-        NSLayoutConstraint.activate([
-            mainSplit.topAnchor.constraint(equalTo: content.topAnchor),
-            mainSplit.leadingAnchor.constraint(equalTo: content.leadingAnchor),
-            mainSplit.trailingAnchor.constraint(equalTo: content.trailingAnchor),
-            mainSplit.bottomAnchor.constraint(equalTo: statusBar.topAnchor),
-
-            statusBar.leadingAnchor.constraint(equalTo: content.leadingAnchor),
-            statusBar.trailingAnchor.constraint(equalTo: content.trailingAnchor),
-            statusBar.bottomAnchor.constraint(equalTo: content.bottomAnchor),
-        ])
-        window.contentView = content
+        splitViewController.splitView.isVertical = true
+        splitViewController.splitView.dividerStyle = .thin
+        splitViewController.splitView.autosaveName = "MainSplit"
+        let sidebarItem = NSSplitViewItem(sidebarWithViewController: buildSidebarPane())
+        sidebarItem.minimumThickness = 150
+        sidebarItem.maximumThickness = 420
+        sidebarItem.canCollapse = false
+        let contentItem = NSSplitViewItem(viewController: buildContentPane(around: split))
+        contentItem.minimumThickness = 400
+        splitViewController.addSplitViewItem(sidebarItem)
+        splitViewController.addSplitViewItem(contentItem)
+        splitViewController.view.frame = NSRect(x: 0, y: 0, width: 980, height: 620)
+        window.contentViewController = splitViewController
 
         // Give the detail pane and sidebar sensible starting sizes once laid out —
         // but only when there's no autosaved divider position to restore.
+        let mainSplit = splitViewController.splitView
         DispatchQueue.main.async {
             let defaults = UserDefaults.standard
             if defaults.object(forKey: "NSSplitView Subview Frames DetailSplit") == nil {
@@ -882,6 +829,102 @@ final class MainWindowController: NSWindowController {
         return pane
     }
 
+    private func buildSidebarPane() -> NSViewController {
+        fetchSpinner.style = .spinning
+        fetchSpinner.controlSize = .small
+        fetchSpinner.isDisplayedWhenStopped = false
+        fetchSpinner.translatesAutoresizingMaskIntoConstraints = false
+        idleDot.image = NSImage(systemSymbolName: "circle.fill", accessibilityDescription: String(localized: "Idle"))
+        idleDot.contentTintColor = .systemGray
+        idleDot.symbolConfiguration = .init(pointSize: 8, weight: .regular)
+        idleDot.translatesAutoresizingMaskIntoConstraints = false
+        idleDot.addGestureRecognizer(NSClickGestureRecognizer(target: self, action: #selector(dotClicked(_:))))
+
+        configureFooterLabel(connectionLabel)
+        connectionLabel.stringValue = String(localized: "Connecting…")
+        connectionLabel.toolTip = connectionLabel.stringValue
+
+        let footer = NSView()
+        footer.addSubview(fetchSpinner)
+        footer.addSubview(idleDot)
+        footer.addSubview(connectionLabel)
+        NSLayoutConstraint.activate([
+            fetchSpinner.leadingAnchor.constraint(equalTo: footer.leadingAnchor, constant: 10),
+            fetchSpinner.centerYAnchor.constraint(equalTo: footer.centerYAnchor),
+            fetchSpinner.widthAnchor.constraint(equalToConstant: 12),
+            fetchSpinner.heightAnchor.constraint(equalToConstant: 12),
+            idleDot.centerXAnchor.constraint(equalTo: fetchSpinner.centerXAnchor),
+            idleDot.centerYAnchor.constraint(equalTo: footer.centerYAnchor),
+            idleDot.widthAnchor.constraint(equalToConstant: 12),
+            connectionLabel.leadingAnchor.constraint(equalTo: fetchSpinner.trailingAnchor, constant: 6),
+            connectionLabel.trailingAnchor.constraint(lessThanOrEqualTo: footer.trailingAnchor, constant: -10),
+            connectionLabel.centerYAnchor.constraint(equalTo: footer.centerYAnchor),
+            footer.heightAnchor.constraint(equalToConstant: 24),
+        ])
+        return wrapSplitPane(DropView(), body: sidebar.scrollView, respectsTopSafeArea: false, footer: footer)
+    }
+
+    private func buildContentPane(around detailSplit: NSSplitView) -> NSViewController {
+        configureFooterLabel(statusLabel)
+        rateSparkline.translatesAutoresizingMaskIntoConstraints = false
+        rateSparkline.menuProvider = { [weak self] in self?.makeSpeedLimitsMenu() ?? NSMenu() }
+
+        let statusBar = NSView()
+        statusBar.addSubview(statusLabel)
+        statusBar.addSubview(rateSparkline)
+        NSLayoutConstraint.activate([
+            statusLabel.leadingAnchor.constraint(equalTo: statusBar.leadingAnchor, constant: 10),
+            rateSparkline.trailingAnchor.constraint(equalTo: statusBar.trailingAnchor, constant: -10),
+            rateSparkline.centerYAnchor.constraint(equalTo: statusBar.centerYAnchor),
+            rateSparkline.widthAnchor.constraint(equalToConstant: 110),
+            rateSparkline.heightAnchor.constraint(equalToConstant: 16),
+            statusLabel.trailingAnchor.constraint(lessThanOrEqualTo: rateSparkline.leadingAnchor, constant: -10),
+            statusLabel.centerYAnchor.constraint(equalTo: statusBar.centerYAnchor),
+            statusBar.heightAnchor.constraint(equalToConstant: 24),
+        ])
+        return wrapSplitPane(contentPane, body: detailSplit, respectsTopSafeArea: true, footer: statusBar)
+    }
+
+    private func configureFooterLabel(_ label: NSTextField) {
+        label.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
+        label.textColor = .secondaryLabelColor
+        label.lineBreakMode = .byTruncatingTail
+        label.translatesAutoresizingMaskIntoConstraints = false
+        label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        // Low hugging so the label's text width never fights the split divider drag.
+        label.setContentHuggingPriority(.init(1), for: .horizontal)
+    }
+
+    /// Explicit constraints (never `NSStackView`, which collapses split views to
+    /// zero height): `body` fills the pane above a hairline separator and `footer`.
+    private func wrapSplitPane(_ pane: DropView, body: NSView,
+                               respectsTopSafeArea: Bool, footer: NSView) -> NSViewController {
+        pane.onDropFiles = { [weak self] urls in self?.addFiles(urls) }
+        pane.onDropText = { [weak self] text in self?.addDroppedText(text) }
+        let separator = NSBox()
+        separator.boxType = .separator
+        for view in [body, separator, footer] {
+            view.translatesAutoresizingMaskIntoConstraints = false
+            pane.addSubview(view)
+        }
+        let topAnchor = respectsTopSafeArea ? pane.safeAreaLayoutGuide.topAnchor : pane.topAnchor
+        NSLayoutConstraint.activate([
+            body.topAnchor.constraint(equalTo: topAnchor),
+            body.leadingAnchor.constraint(equalTo: pane.leadingAnchor),
+            body.trailingAnchor.constraint(equalTo: pane.trailingAnchor),
+            body.bottomAnchor.constraint(equalTo: separator.topAnchor),
+            separator.leadingAnchor.constraint(equalTo: pane.leadingAnchor),
+            separator.trailingAnchor.constraint(equalTo: pane.trailingAnchor),
+            separator.bottomAnchor.constraint(equalTo: footer.topAnchor),
+            footer.leadingAnchor.constraint(equalTo: pane.leadingAnchor),
+            footer.trailingAnchor.constraint(equalTo: pane.trailingAnchor),
+            footer.bottomAnchor.constraint(equalTo: pane.bottomAnchor),
+        ])
+        let controller = NSViewController()
+        controller.view = pane
+        return controller
+    }
+
     @objc private func clearSearchFromList() {
         setSearchText("")
         window?.makeFirstResponder(tableView)
@@ -930,15 +973,24 @@ final class MainWindowController: NSWindowController {
         window?.toolbar?.validateVisibleItems()
     }
 
-    private func updateStatusBar(state: RefreshController.State) {
+    func updateStatusBar(state: RefreshController.State) {
         idleDot.contentTintColor = connectionDotColor(for: state)
-        let connection: String
+        let connectionText: String
+        let connectionTooltip: String
         switch state {
-        case .idle: connection = String(localized: "Connecting…")
-        case .connecting: connection = String(localized: "Connecting…")
-        case .connected(let version): connection = String(localized: "Connected — Transmission \(version)")
-        case .failed(let message): connection = "⚠︎ \(message)"
+        case .idle, .connecting:
+            connectionText = String(localized: "Connecting…")
+            connectionTooltip = connectionText
+        case .connected(let version):
+            connectionText = String(localized: "Transmission \(version)")
+            connectionTooltip = String(localized: "Connected — Transmission \(version)")
+        case .failed(let message):
+            connectionText = "⚠︎ \(message)"
+            connectionTooltip = message
         }
+        connectionLabel.stringValue = connectionText
+        connectionLabel.toolTip = connectionTooltip
+        idleDot.toolTip = connectionTooltip
 
         let totalDown = torrents.reduce(Int64(0)) { $0 + $1.rateDownload }
         let totalUp = torrents.reduce(Int64(0)) { $0 + $1.rateUpload }
@@ -989,7 +1041,6 @@ final class MainWindowController: NSWindowController {
             }
             parts.append(text)
         }
-        parts.append(connection)
         statusLabel.stringValue = parts.joined(separator: "      ")
     }
 
@@ -1107,7 +1158,7 @@ final class MainWindowController: NSWindowController {
     /// are given, a button appears alongside the message (e.g. "Open Share" to hand
     /// an unmounted `smb://` reference off to Finder's mount flow).
     func showToast(_ message: String, actionTitle: String? = nil, action: (() -> Void)? = nil) {
-        guard let content = window?.contentView else { return }
+        let content = contentPane
 
         // Replace any visible toast immediately (e.g. copying a second value) rather
         // than letting the old one linger through its fade.

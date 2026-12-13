@@ -48,7 +48,7 @@ extension MainWindowController: NSToolbarDelegate, NSToolbarItemValidation, NSMe
         case ToolbarID.server:
             item.toolTip = refresh.currentServerName
         case ToolbarID.speedLimits: item.toolTip = tips ? speedSummary(refresh.session) : nil
-        case ToolbarID.search: break   // its placeholder already explains it
+        case ToolbarID.search, .sidebarTrackingSeparator: break   // native separator / placeholder
         default: item.toolTip = tips && !item.label.isEmpty ? item.label : nil
         }
     }
@@ -64,7 +64,8 @@ extension MainWindowController: NSToolbarDelegate, NSToolbarItemValidation, NSMe
     }
 
     func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
-        [ToolbarID.transferControls, ToolbarID.torrentControls, ToolbarID.serverControls,
+        [.sidebarTrackingSeparator,
+         ToolbarID.transferControls, ToolbarID.torrentControls, ToolbarID.serverControls,
          ToolbarID.add, ToolbarID.start, ToolbarID.stop, ToolbarID.forceStart,
          ToolbarID.rename, ToolbarID.move, ToolbarID.verify, ToolbarID.remove,
          ToolbarID.search, ToolbarID.server, ToolbarID.serverOptions, ToolbarID.speedLimits, .space, .flexibleSpace]

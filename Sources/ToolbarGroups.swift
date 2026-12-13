@@ -25,6 +25,7 @@ enum ToolbarID {
     ]
 
     static let defaultItems: [NSToolbarItem.Identifier] = [
+        .sidebarTrackingSeparator,
         add, .space, transferControls, torrentControls, remove,
         .flexibleSpace, serverControls, .flexibleSpace, search,
     ]
@@ -33,16 +34,32 @@ enum ToolbarID {
 /// Native groups keep actions together during customization and in overflow.
 @MainActor
 enum ToolbarGroups {
-    static let autosaveIdentifier = "MainToolbar5Grouped"
+    static let autosaveIdentifier = "MainToolbar6Tracking"
 
     static func migrateConfiguration(defaults: UserDefaults = .standard) {
         let key = "NSToolbar Configuration " + autosaveIdentifier
-        let classicKey = "NSToolbar Configuration MainToolbar4"
-        guard defaults.object(forKey: key) == nil,
-              var configuration = defaults.dictionary(forKey: classicKey),
-              let identifiers = configuration["TB Item Identifiers"] as? [String] else { return }
-        configuration["TB Item Identifiers"] = ToolbarGroups.migrated(
-            identifiers.map { NSToolbarItem.Identifier($0) }).map(\.rawValue)
+        guard defaults.object(forKey: key) == nil else { return }
+        let source: [String: Any]
+        let needsGrouping: Bool
+        if let grouped = defaults.dictionary(forKey: "NSToolbar Configuration MainToolbar5Grouped") {
+            // Version 5 already ran the v4 grouping pass, so any standalone buttons
+            // are intentional user customizations and must be kept verbatim.
+            source = grouped
+            needsGrouping = false
+        } else if let classic = defaults.dictionary(forKey: "NSToolbar Configuration MainToolbar4") {
+            source = classic
+            needsGrouping = true
+        } else {
+            return
+        }
+        guard let identifiers = source["TB Item Identifiers"] as? [String] else { return }
+        var configuration = source
+        var migrated = identifiers.map { NSToolbarItem.Identifier($0) }
+        if needsGrouping { migrated = ToolbarGroups.migrated(migrated) }
+        if !migrated.contains(.sidebarTrackingSeparator) {
+            migrated.insert(.sidebarTrackingSeparator, at: 0)
+        }
+        configuration["TB Item Identifiers"] = migrated.map(\.rawValue)
         defaults.set(configuration, forKey: key)
     }
 
