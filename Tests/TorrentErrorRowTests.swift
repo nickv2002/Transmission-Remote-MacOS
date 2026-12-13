@@ -7,11 +7,12 @@ import Testing
 struct TorrentErrorRowTests {
     @Test func reusedNameCellClearsTheWarning() {
         let cell = TorrentNameCellView()
-        cell.configure(name: "Broken", error: "Disk unavailable")
-        #expect(cell.imageView?.isHidden == false)
+        cell.configure(name: "Broken", icon: .error, description: "Disk unavailable")
+        #expect(cell.iconTintColor == .systemRed)
         #expect(cell.imageView?.toolTip == "Disk unavailable")
-        cell.configure(name: "Ordinary", error: nil)
-        #expect(cell.imageView?.isHidden == true)
+        cell.configure(name: "Ordinary", icon: .seeding, description: "Seeding")
+        #expect(cell.iconTintColor == .systemGreen)
+        #expect(cell.imageView?.toolTip == "Seeding")
         #expect(cell.textField?.stringValue == "Ordinary")
     }
 

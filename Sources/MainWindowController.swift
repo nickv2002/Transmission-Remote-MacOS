@@ -740,7 +740,7 @@ final class MainWindowController: NSWindowController {
             for t in displayed {
                 let text = cellText(for: column, torrent: t)
                 var w = (text as NSString).size(withAttributes: attrs).width + 16
-                if column == .name && t.hasError { w += TorrentNameCellView.warningWidth }
+                if column == .name { w += TorrentNameCellView.iconWidth }
                 if w > maxWidth { maxWidth = w }
             }
             col.width = min(max(maxWidth, col.minWidth), 600)
@@ -1290,30 +1290,41 @@ final class MainWindowController: NSWindowController {
     @objc private func appBecameActive() { checkClipboardForLink() }
 }
 
-/// The Name column: an errored torrent also carries a warning shape, so the state
-/// doesn't rest on the red progress bar alone. No stack view, and no image view
-/// until a row errs: the list is long and reloads on polls.
+/// The Name column: a leading status icon (error taking precedence over the
+/// raw status) followed by the torrent's name. No stack view — the list is long
+/// and reloads on polls.
 final class TorrentNameCellView: NSTableCellView {
     static let reuseIdentifier = NSUserInterfaceItemIdentifier("TorrentNameCell")
-    private static let warningSize: CGFloat = 14
-    static let warningWidth = warningSize + 4
-    private static let warningImage = NSImage(systemSymbolName: "exclamationmark.triangle.fill",
-                                              accessibilityDescription: String(localized: "Error"))
-    private var labelLeading: NSLayoutConstraint?
+    private static let iconSize: CGFloat = 16
+    private static let iconGap: CGFloat = 5
+    static let iconWidth = iconSize + iconGap
+
+    private var statusIcon: TorrentStatusIcon = .stopped
+    private(set) var iconTintColor: NSColor = TorrentStatusIcon.stopped.color
 
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
         identifier = Self.reuseIdentifier
+
+        let iconView = NSImageView()
+        iconView.translatesAutoresizingMaskIntoConstraints = false
+        iconView.imageScaling = .scaleProportionallyDown
+        imageView = iconView
+        addSubview(iconView)
+
         let label = NSTextField(labelWithString: "")
         label.translatesAutoresizingMaskIntoConstraints = false
         label.font = .systemFont(ofSize: NSFont.systemFontSize)
         label.lineBreakMode = .byTruncatingTail
         textField = label
         addSubview(label)
-        let leading = label.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 4)
-        labelLeading = leading
+
         NSLayoutConstraint.activate([
-            leading,
+            iconView.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 2),
+            iconView.widthAnchor.constraint(equalToConstant: Self.iconSize),
+            iconView.heightAnchor.constraint(equalToConstant: Self.iconSize),
+            iconView.centerYAnchor.constraint(equalTo: centerYAnchor),
+            label.leadingAnchor.constraint(equalTo: iconView.trailingAnchor, constant: Self.iconGap),
             label.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -4),
             label.centerYAnchor.constraint(equalTo: centerYAnchor),
         ])
@@ -1322,26 +1333,36 @@ final class TorrentNameCellView: NSTableCellView {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
-    func configure(name: String, error: String?) {
-        textField?.stringValue = name
-        if error != nil, imageView == nil { addWarning() }
-        imageView?.isHidden = error == nil
-        imageView?.toolTip = error
-        labelLeading?.constant = error == nil ? 4 : 4 + Self.warningWidth
+    override var backgroundStyle: NSView.BackgroundStyle {
+        didSet {
+            guard backgroundStyle != oldValue else { return }
+            applySymbolConfiguration()
+        }
     }
 
-    private func addWarning() {
-        let warning = NSImageView()
-        warning.translatesAutoresizingMaskIntoConstraints = false
-        warning.image = Self.warningImage
-        warning.contentTintColor = .systemOrange
-        imageView = warning
-        addSubview(warning)
-        NSLayoutConstraint.activate([
-            warning.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 4),
-            warning.widthAnchor.constraint(equalToConstant: Self.warningSize),
-            warning.centerYAnchor.constraint(equalTo: centerYAnchor),
-        ])
+    func configure(name: String, icon: TorrentStatusIcon, description: String) {
+        textField?.stringValue = name
+        statusIcon = icon
+        imageView?.image = NSImage(systemSymbolName: icon.symbolName,
+                                   accessibilityDescription: description)
+        imageView?.toolTip = description
+        applySymbolConfiguration()
+    }
+
+    private func applySymbolConfiguration() {
+        let base = NSImage.SymbolConfiguration(pointSize: statusIcon.symbolPointSize,
+                                               weight: statusIcon.symbolWeight)
+        let emphasized = backgroundStyle == .emphasized
+        iconTintColor = emphasized ? .alternateSelectedControlTextColor : statusIcon.color
+        let colorConfig: NSImage.SymbolConfiguration
+        if statusIcon == .error {
+            colorConfig = emphasized
+                ? .init(hierarchicalColor: .alternateSelectedControlTextColor)
+                : .init(paletteColors: [.white, .systemRed])
+        } else {
+            colorConfig = .init(paletteColors: [iconTintColor])
+        }
+        imageView?.symbolConfiguration = base.applying(colorConfig)
     }
 }
 
@@ -1440,7 +1461,7 @@ extension MainWindowController: NSTableViewDataSource, NSTableViewDelegate {
         if column == .name {
             let cell = (tableView.makeView(withIdentifier: TorrentNameCellView.reuseIdentifier, owner: self) as? TorrentNameCellView)
                 ?? TorrentNameCellView()
-            cell.configure(name: t.name, error: t.errorDescription)
+            cell.configure(name: t.name, icon: t.statusIcon, description: t.statusIconDescription)
             return cell
         }
 

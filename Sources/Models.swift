@@ -41,6 +41,58 @@ enum TorrentStatus: Int, Sendable {
     var isActive: Bool { self != .stopped }
 }
 
+/// Status icon displayed before each torrent's name in the main list. Active
+/// states use solid geometric symbols; idle states drop to quiet strokes.
+enum TorrentStatusIcon: CaseIterable, Sendable {
+    case error
+    case downloading
+    case checking
+    case seeding
+    case finished
+    case queued
+    case stopped
+
+    var symbolName: String {
+        switch self {
+        case .error:       return "exclamationmark.triangle.fill"
+        case .downloading: return "arrowshape.down.fill"
+        case .checking:    return "arrow.trianglehead.2.clockwise"
+        case .seeding:     return "arrowshape.up.fill"
+        case .finished:    return "checkmark"
+        case .queued:      return "clock"
+        case .stopped:     return "pause"
+        }
+    }
+
+    var symbolPointSize: CGFloat {
+        switch self {
+        case .error:                       return 13.5
+        case .checking, .finished:         return 13
+        case .downloading, .seeding, .queued: return 12.5
+        case .stopped:                     return 11.5
+        }
+    }
+
+    var symbolWeight: NSFont.Weight {
+        switch self {
+        case .error:                       return .medium
+        case .downloading, .seeding, .queued: return .regular
+        case .checking:                    return .bold
+        case .finished, .stopped:          return .semibold
+        }
+    }
+
+    var color: NSColor {
+        switch self {
+        case .error:       return .systemRed
+        case .downloading: return .controlAccentColor
+        case .checking:    return .systemOrange
+        case .seeding:     return .systemGreen
+        case .finished, .queued, .stopped: return .secondaryLabelColor
+        }
+    }
+}
+
 /// Transmission `bandwidthPriority` values (RPC spec): -1 low, 0 normal, 1 high.
 enum BandwidthPriority: Int, Sendable, CaseIterable {
     case low = -1
@@ -239,6 +291,23 @@ struct Torrent: Codable, Sendable, Identifiable, Equatable {
     /// Status column sort key: the raw status, except finished torrents rank after
     /// every other status so they sink to the bottom of an ascending sort.
     var statusSortRank: Int { isFinishedStopped ? TorrentStatus.seeding.rawValue + 1 : statusRaw }
+
+    /// Leading status icon for the Name column; errors take precedence over
+    /// the raw status so broken torrents stand out immediately.
+    var statusIcon: TorrentStatusIcon {
+        if hasError { return .error }
+        if isFinishedStopped { return .finished }
+        switch status {
+        case .downloading: return .downloading
+        case .checking:    return .checking
+        case .seeding:     return .seeding
+        case .downloadWait, .checkWait, .seedWait: return .queued
+        case .stopped:     return .stopped
+        }
+    }
+
+    /// Tooltip and accessibility description for the status icon.
+    var statusIconDescription: String { errorDescription ?? statusDisplayName }
 
     /// The fraction to show in the progress bar: verify progress while checking,
     /// download progress otherwise (`percentDone` reflects download completion and
