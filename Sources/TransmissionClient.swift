@@ -391,6 +391,21 @@ actor TransmissionClient: ServerOptionsService, TorrentPropertiesService {
         try await sendIgnoringResult(method: move.rawValue, arguments: ["ids": ids])
     }
 
+    /// Every torrent's labels by hash, or just those of `hashes`. The list poll doesn't carry
+    /// labels unless something on screen shows them, so editing reads them fresh.
+    func fetchLabels(hashes: [String]? = nil) async throws -> [String: [String]] {
+        struct Row: Decodable { let hashString: String; let labels: [String]? }
+        struct Result: Decodable { let torrents: [Row] }
+        if hashes?.isEmpty == true { return [:] }
+        var arguments: [String: Any] = ["fields": ["hashString", "labels"]]
+        if let hashes { arguments["ids"] = hashes }
+        let response: RPCResponse<Result> = try await send(method: "torrent-get", arguments: arguments)
+        guard let rows = response.arguments?.torrents else {
+            throw TransmissionError.decodingFailed(String(localized: "missing torrent labels"))
+        }
+        return Dictionary(rows.map { ($0.hashString, $0.labels ?? []) }, uniquingKeysWith: { first, _ in first })
+    }
+
     /// Replace the labels of the torrents named by `hashes` (stable across numeric-id reuse).
     func setLabels(_ labels: [String], hashes: [String]) async throws {
         guard !hashes.isEmpty else { return }

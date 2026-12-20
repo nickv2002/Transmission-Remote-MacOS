@@ -340,7 +340,7 @@ extension MainWindowController: NSToolbarDelegate, NSToolbarItemValidation, NSMe
             return true
         }
         if menuItem.action == #selector(addLabelSelected(_:)) || menuItem.action == #selector(removeLabelSelected(_:)) {
-            menuItem.isHidden = !showLabels   // labels are opt-in: no trace while off
+            menuItem.isHidden = !labelsAvailable   // only on a daemon that has labels
         }
         return validate(action: menuItem.action, sender: menuItem)
     }
@@ -385,7 +385,7 @@ extension MainWindowController: NSToolbarDelegate, NSToolbarItemValidation, NSMe
         case #selector(addLabelSelected(_:)):
             return labelsAvailable
         case #selector(removeLabelSelected(_:)):
-            return labelsAvailable && selection.contains { !$0.labels.isEmpty }
+            return labelsAvailable
         case #selector(verifySelected(_:)), #selector(reannounceSelected(_:)),
              #selector(queueMoveSelected(_:)), #selector(setPrioritySelected(_:)):
             return true

@@ -107,8 +107,6 @@ final class MainWindowController: NSWindowController {
     /// Down/Up as shown in the list; passes raw rates through unless smoothing is on.
     private var speedHistory = TorrentSpeedHistory()
     var showPeerCountry = false
-    /// `AppConfig.showLabels`: every label control and the `labels` field are off without it.
-    private(set) var showLabels = false
     /// Settings: pick up a torrent link copied to the clipboard on activation.
     var addLinksFromClipboard = false
 
@@ -337,8 +335,7 @@ final class MainWindowController: NSWindowController {
         self.showPieceMap = config.showPieceMap
         self.speedHistory = TorrentSpeedHistory(isEnabled: config.smoothTorrentSpeeds)
         self.showPeerCountry = config.showPeerCountry
-        self.showLabels = config.showLabels
-        self.sidebar = SidebarController(showsLabels: config.showLabels)
+        self.sidebar = SidebarController()
         self.addLinksFromClipboard = config.addLinksFromClipboard
 
         let window = NSWindow(
@@ -404,10 +401,6 @@ final class MainWindowController: NSWindowController {
             rebuildDisplayed()
             tableView.reloadData()
             restoreSelection(selectedIds)
-        }
-        if showLabels != config.showLabels {
-            showLabels = config.showLabels
-            applyLabelsSetting()
         }
         if showPeerCountry != config.showPeerCountry {
             showPeerCountry = config.showPeerCountry
@@ -566,6 +559,7 @@ final class MainWindowController: NSWindowController {
 
         // Sidebar filter groups, then the table/detail split, side by side.
         sidebar.onFilterChange = { [weak self] filter in self?.applyFilter(filter) }
+        sidebar.onLabelsExpansionChange = { [weak self] in self?.applyFieldGroups() }
         refresh.onSessionChanged = { [weak self] in
             guard let self else { return }
             self.updateSpeedLimitsItem()
@@ -670,7 +664,7 @@ final class MainWindowController: NSWindowController {
             col.title = column.title
             col.fitWidth(atLeast: column.width)
             col.minWidth = 36
-            col.isHidden = column.hiddenByDefault || (column == .labels && !showLabels)
+            col.isHidden = column.hiddenByDefault
             col.sortDescriptorPrototype = NSSortDescriptor(key: column.rawValue, ascending: true)
             tableView.addTableColumn(col)
         }
@@ -683,8 +677,6 @@ final class MainWindowController: NSWindowController {
         // Persist column order / width / visibility across launches.
         tableView.autosaveName = "TorrentTable"
         tableView.autosaveTableColumns = true
-        // Restored visibility must not show an empty Labels column while labels are off.
-        if !showLabels { tableView.tableColumn(withIdentifier: Column.labels.identifier)?.isHidden = true }
         tableView.headerView?.menu = columnHeaderMenu()
 
         // Restore the saved sort order, if any.
@@ -729,7 +721,7 @@ final class MainWindowController: NSWindowController {
         if menu === filesOutline.menu { pinFiles(in: menu) }
         for item in menu.items {
             if item.action == #selector(toggleColumn(_:)), item.representedObject as? String == Column.labels.rawValue {
-                item.isHidden = !showLabels
+                item.isHidden = !labelsAvailable
             }
             guard let key = item.representedObject as? String,
                   let col = tableView.tableColumns.first(where: { $0.identifier.rawValue == key }) else { continue }
@@ -806,6 +798,7 @@ final class MainWindowController: NSWindowController {
         torrents = incoming
         speedHistory.observe(incoming)
         sortTorrents()
+        sidebar.setShowsLabels(labelsAvailable)
         sidebar.update(with: torrents)
         rebuildDisplayed()
         if displayed.map(\.id) == previousIds {
@@ -1067,21 +1060,16 @@ final class MainWindowController: NSWindowController {
             case .added, .addedRelative: groups.insert(.added)
             case .completed: groups.insert(.completed)
             case .seedingTime: groups.insert(.seedingTime)
+            case .labels: groups.insert(.labels)
             case .lastActivity: groups.insert(.lastActivity)
             default: break
             }
         }
-        if showLabels { groups.insert(.labels) }   // the sidebar group needs them too
-        if detailTabView.selectedTabViewItem?.identifier as? String == "info" { groups.insert(.info) }
+        // Labels cost a field on every row, so ask only when something on screen shows them:
+        // the Labels column (above), an open sidebar section or label filter, or the Info tab.
+        if sidebar.needsLabels { groups.insert(.labels) }
+        if detailTabView.selectedTabViewItem?.identifier as? String == "info" { groups.formUnion([.info, .labels]) }
         return groups
-    }
-
-    /// Labels switched on or off in Settings: the sidebar group, the column and the
-    /// `labels` field follow. The column stays hidden until chosen in the header menu.
-    func applyLabelsSetting() {
-        sidebar.setShowsLabels(showLabels)
-        if !showLabels { tableView.tableColumn(withIdentifier: Column.labels.identifier)?.isHidden = true }
-        applyFieldGroups()
     }
 
     /// Re-reads which field groups the UI needs and triggers a poll straight away

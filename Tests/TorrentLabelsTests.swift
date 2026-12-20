@@ -5,6 +5,8 @@ import XCTest
 /// nothing about them reaches the wire, the sidebar, the column or the menus.
 @MainActor
 final class TorrentLabelsTests: XCTestCase {
+    private func item(_ id: Int, _ labels: [String]) -> (hash: String, labels: [String]) { ("hash\(id)", labels) }
+
     private func torrent(_ id: Int, _ labels: [String]) -> Torrent {
         TorrentFactory.make(["id": id, "hashString": "hash\(id)", "labels": labels])
     }
@@ -25,7 +27,7 @@ final class TorrentLabelsTests: XCTestCase {
     }
 
     func testAddPlansOneWritePerDistinctResultAndSkipsTorrentsThatHaveIt() {
-        let torrents = [torrent(1, []), torrent(2, []), torrent(3, ["x"]), torrent(4, ["new"])]
+        let torrents = [item(1, []), item(2, []), item(3, ["x"]), item(4, ["new"])]
         XCTAssertEqual(TorrentLabels.plan(.add("new"), for: torrents), [
             .init(labels: ["new"], hashes: ["hash1", "hash2"]),
             .init(labels: ["x", "new"], hashes: ["hash3"]),
@@ -33,7 +35,7 @@ final class TorrentLabelsTests: XCTestCase {
     }
 
     func testRemoveKeepsTheOtherLabelsInOrder() {
-        let torrents = [torrent(1, ["a", "b", "c"]), torrent(2, ["b"]), torrent(3, ["a"])]
+        let torrents = [item(1, ["a", "b", "c"]), item(2, ["b"]), item(3, ["a"])]
         XCTAssertEqual(TorrentLabels.plan(.remove("b"), for: torrents), [
             .init(labels: ["a", "c"], hashes: ["hash1"]),
             .init(labels: [], hashes: ["hash2"]),
@@ -41,8 +43,8 @@ final class TorrentLabelsTests: XCTestCase {
     }
 
     func testPlanIsEmptyWhenNothingChanges() {
-        XCTAssertTrue(TorrentLabels.plan(.add("a"), for: [torrent(1, ["a"])]).isEmpty)
-        XCTAssertTrue(TorrentLabels.plan(.remove("z"), for: [torrent(1, ["a"])]).isEmpty)
+        XCTAssertTrue(TorrentLabels.plan(.add("a"), for: [item(1, ["a"])]).isEmpty)
+        XCTAssertTrue(TorrentLabels.plan(.remove("z"), for: [item(1, ["a"])]).isEmpty)
     }
 
     // MARK: Wire
@@ -65,24 +67,6 @@ final class TorrentLabelsTests: XCTestCase {
         XCTAssertFalse(SessionInfo(version: "?").supportsLabels)
     }
 
-    // MARK: Setting
-
-    func testSettingDefaultsOffAndRoundTrips() throws {
-        XCTAssertFalse(AppConfig.default.showLabels)
-        let on = AppConfig(servers: [.localhost], refreshSeconds: 4, showLabels: true)
-        let decoded = try JSONDecoder().decode(AppConfig.self, from: JSONEncoder().encode(on))
-        XCTAssertTrue(decoded.showLabels)
-        let legacy = try JSONDecoder().decode(AppConfig.self, from: Data(#"{"servers":[],"refreshSeconds":4}"#.utf8))
-        XCTAssertFalse(legacy.showLabels)
-    }
-
-    func testSettingsEditorAppliesTheCheckboxImmediately() {
-        var editor = SettingsEditor(.default)
-        XCTAssertFalse(editor.showLabels)
-        XCTAssertTrue(editor.setShowLabels(true).showLabels)
-        XCTAssertTrue(editor.showLabels)
-    }
-
     // MARK: Filter and sidebar
 
     func testLabelFilterMatchesOnlyTorrentsCarryingIt() {
@@ -98,10 +82,10 @@ final class TorrentLabelsTests: XCTestCase {
         }
     }
 
-    func testSidebarHasNoLabelsGroupUntilEnabled() {
+    func testSidebarShowsLabelsOnlyForADaemonThatHasThem() {
         let sidebar = SidebarController()
         sidebar.update(with: [torrent(1, ["a"])])
-        XCTAssertFalse(groupTitles(sidebar).contains("Labels"))
+        XCTAssertFalse(groupTitles(sidebar).contains("Labels"), "an unsupported daemon has no Labels section")
         sidebar.setShowsLabels(true)
         XCTAssertEqual(groupTitles(sidebar).last, "Labels")
         sidebar.setShowsLabels(false)
@@ -109,7 +93,8 @@ final class TorrentLabelsTests: XCTestCase {
     }
 
     func testNewLabelKeepsCollapsedSectionsCollapsed() {
-        let sidebar = SidebarController(showsLabels: true)
+        let sidebar = SidebarController()
+        sidebar.setShowsLabels(true)
         sidebar.update(with: [torrent(1, ["a"])])
         sidebar.outlineView.expandItem(nil, expandChildren: true)
         let status = (0..<sidebar.outlineView.numberOfRows)
@@ -126,8 +111,9 @@ final class TorrentLabelsTests: XCTestCase {
         XCTAssertEqual(labelsAfter?.children.count, 2)
     }
 
-    func testSelectedLabelFallsBackToAllWhenLabelsAreSwitchedOff() {
-        let sidebar = SidebarController(showsLabels: true)
+    func testSelectedLabelFallsBackToAllWhenTheDaemonLosesLabels() {
+        let sidebar = SidebarController()
+        sidebar.setShowsLabels(true)
         sidebar.update(with: [torrent(1, ["a"])])
         sidebar.select(.label("a"))
         XCTAssertEqual(sidebar.selectedFilter, .label("a"))
@@ -144,34 +130,58 @@ final class TorrentLabelsTests: XCTestCase {
         XCTAssertEqual(TorrentLabels.normalized(field.stringValue), "brand new")
     }
 
-    // MARK: Main window
+    func testLabelsAreOnlyFetchedWhileSomethingShowsThem() {
+        let sidebar = SidebarController()
+        UserDefaults.standard.removeObject(forKey: "SidebarLabelsExpanded")
+        XCTAssertFalse(sidebar.needsLabels, "unsupported daemon")
+        sidebar.setShowsLabels(true)
+        var changes = 0
+        sidebar.onLabelsExpansionChange = { changes += 1 }
+        sidebar.update(with: [torrent(1, ["a"])])
+        XCTAssertFalse(sidebar.needsLabels, "the section starts collapsed")
+        let labels = (0..<sidebar.outlineView.numberOfRows)
+            .compactMap { sidebar.outlineView.item(atRow: $0) as? SidebarController.Node }.first { $0.group == .labels }
+        sidebar.outlineView.expandItem(labels)
+        XCTAssertTrue(sidebar.needsLabels)
+        XCTAssertEqual(changes, 1)
+        sidebar.outlineView.collapseItem(labels)
+        XCTAssertFalse(sidebar.needsLabels)
+        XCTAssertEqual(changes, 2)
+        UserDefaults.standard.removeObject(forKey: "SidebarLabelsExpanded")
+    }
 
-    func testLabelControlsStayOutOfSightWhileOff() throws {
+    func testLabelFilterKeepsLabelsFlowingEvenIfTheSectionIsCollapsed() {
+        let sidebar = SidebarController()
+        sidebar.setShowsLabels(true)
+        sidebar.update(with: [torrent(1, ["a"])])
+        sidebar.select(.label("a"))
+        XCTAssertTrue(sidebar.needsLabels)
+    }
+
+    func testFieldGroupsAskForLabelsOnlyWhereTheyShow() throws {
         let c = MainWindowController(config: .default)
         defer { c.window?.close() }
-        let column = try XCTUnwrap(c.tableView.tableColumn(withIdentifier: .init("labels")))
-        XCTAssertTrue(column.isHidden)
+        XCTAssertFalse(c.refresh.fieldGroups.contains(.labels), "nothing on screen shows labels")
+    }
+
+    func testLabelsAppearInTheInfoPaneOnlyWhenPresent() {
+        let with = InfoGridView.fields(for: torrent(1, ["a", "b"]))
+        XCTAssertTrue(with.contains { $0.caption == "Labels" && $0.value == "a, b" })
+        XCTAssertFalse(InfoGridView.fields(for: torrent(2, [])).contains { $0.caption == "Labels" })
+    }
+
+    func testLabelMenuItemsAreHiddenWithoutDaemonSupport() throws {
+        let c = MainWindowController(config: .default)
+        defer { c.window?.close() }
+        XCTAssertFalse(c.labelsAvailable)
         let headerMenu = try XCTUnwrap(c.tableView.headerView?.menu)
         c.menuNeedsUpdate(headerMenu)
         XCTAssertEqual(headerMenu.items.first { $0.representedObject as? String == "labels" }?.isHidden, true)
-        let rowMenu = c.rowContextMenu()
         for title in ["Add Label…", "Remove Label…"] {
-            let item = try XCTUnwrap(rowMenu.items.first { $0.title == title })
+            let item = try XCTUnwrap(c.rowContextMenu().items.first { $0.title == title })
             _ = c.validateMenuItem(item)
             XCTAssertTrue(item.isHidden, title)
-            XCTAssertFalse(c.labelsAvailable)
         }
-    }
-
-    func testTurningLabelsOnShowsTheMenuItemsAndColumnChoice() throws {
-        let c = MainWindowController(config: AppConfig(servers: [.localhost], refreshSeconds: 4, showLabels: true))
-        defer { c.window?.close() }
-        let headerMenu = try XCTUnwrap(c.tableView.headerView?.menu)
-        c.menuNeedsUpdate(headerMenu)
-        XCTAssertEqual(headerMenu.items.first { $0.representedObject as? String == "labels" }?.isHidden, false)
-        XCTAssertTrue(try XCTUnwrap(c.tableView.tableColumn(withIdentifier: .init("labels"))).isHidden, "opt-in column stays hidden")
-        let add = try XCTUnwrap(c.rowContextMenu().items.first { $0.title == "Add Label…" })
-        _ = c.validateMenuItem(add)
-        XCTAssertFalse(add.isHidden)
+        XCTAssertTrue(try XCTUnwrap(c.tableView.tableColumn(withIdentifier: .init("labels"))).isHidden)
     }
 }

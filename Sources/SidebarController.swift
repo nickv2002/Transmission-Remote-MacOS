@@ -4,7 +4,8 @@ import AppKit
 /// stable identifiers persisted in `UserDefaults` for the user's chosen order.
 enum SidebarGroup: String, CaseIterable, Sendable {
     case status, trackers, folders
-    /// Only present while labels are switched on (`AppConfig.showLabels`).
+    /// Only present on a daemon that supports labels; collapsed until opened, because
+    /// the poll asks for labels only while it is open.
     case labels
 }
 
@@ -53,8 +54,19 @@ final class SidebarController: NSObject {
 
     /// The persisted top-level section order.
     private var groupOrder: [SidebarGroup]
-    /// Labels are opt-in: the section exists only while this is on.
-    private(set) var showsLabels: Bool
+    /// True when the connected daemon supports labels; the section exists only then.
+    private(set) var showsLabels = false
+    /// Sections the user has collapsed. Labels starts (and, once chosen, stays) collapsed.
+    private var collapsedGroups: Set<SidebarGroup>
+    private static let labelsExpandedKey = "SidebarLabelsExpanded"
+    /// Fired when the Labels section is opened or closed, so the poll can start or stop asking.
+    var onLabelsExpansionChange: (() -> Void)?
+    /// Label data is needed: the section is open, or a label filter is active (it can't match without them).
+    var needsLabels: Bool {
+        guard showsLabels else { return false }
+        if case .label = selectedFilter { return true }
+        return !collapsedGroups.contains(.labels)
+    }
     /// The most recent torrents, retained so a reorder can rebuild without a poll.
     private var lastTorrents: [Torrent] = []
     /// Structural fingerprint of the last-built outline. When it's unchanged we
@@ -65,9 +77,9 @@ final class SidebarController: NSObject {
     private static let dragType =
         NSPasteboard.PasteboardType("com.nickvance.transmission-remote-mac.sidebarGroup")
 
-    init(showsLabels: Bool = false) {
-        self.showsLabels = showsLabels
-        groupOrder = Self.loadGroupOrder(showsLabels: showsLabels)
+    override init() {
+        groupOrder = Self.loadGroupOrder()
+        collapsedGroups = UserDefaults.standard.bool(forKey: Self.labelsExpandedKey) ? [] : [.labels]
         super.init()
         buildOutline()
     }
@@ -103,15 +115,15 @@ final class SidebarController: NSObject {
 
     // MARK: - Group order persistence
 
-    private static func loadGroupOrder(showsLabels: Bool) -> [SidebarGroup] {
-        let fallback: [SidebarGroup] = showsLabels ? [.status, .trackers, .folders, .labels] : [.status, .trackers, .folders]
+    private static func loadGroupOrder() -> [SidebarGroup] {
+        let fallback: [SidebarGroup] = [.status, .trackers, .folders, .labels]
         guard let raw = UserDefaults.standard.array(forKey: groupOrderKey) as? [String]
         else { return fallback }
         // Parse, dedupe, then append any missing sections so the result always
         // contains every group exactly once even if the stored value is stale.
         var seen = Set<SidebarGroup>()
         var result: [SidebarGroup] = []
-        for g in raw.compactMap({ SidebarGroup(rawValue: $0) }) where !seen.contains(g) && (showsLabels || g != .labels) {
+        for g in raw.compactMap({ SidebarGroup(rawValue: $0) }) where !seen.contains(g) {
             seen.insert(g); result.append(g)
         }
         for g in fallback where !seen.contains(g) { result.append(g) }
@@ -119,17 +131,11 @@ final class SidebarController: NSObject {
     }
 
 
-    /// Show or hide the Labels section. It joins at the end the first time and keeps
-    /// its saved position after that; hiding drops it from the visible order.
-    func setShowsLabels(_ enabled: Bool) {
-        guard enabled != showsLabels else { return }
-        showsLabels = enabled
-        if enabled {
-            if !groupOrder.contains(.labels) { groupOrder.append(.labels) }
-        } else {
-            groupOrder.removeAll { $0 == .labels }
-            if case .label = selectedFilter { selectedFilter = .all; onFilterChange?(.all) }
-        }
+    /// Show or hide the Labels section as the connected daemon does or doesn't support them.
+    func setShowsLabels(_ supported: Bool) {
+        guard supported != showsLabels else { return }
+        showsLabels = supported
+        if !supported, case .label = selectedFilter { selectedFilter = .all; onFilterChange?(.all) }
         currentSignature = ""
         rebuild()
     }
@@ -221,12 +227,11 @@ final class SidebarController: NSObject {
         // Structure changed (folders/trackers added/removed, or reordered): full
         // reload, but capture and restore the scroll offset around it.
         let savedOrigin = scrollView.contentView.bounds.origin
-        // The nodes are replaced, so remember which sections the user collapsed.
-        let collapsed = Set(groups.filter { !outlineView.isItemExpanded($0) }.compactMap(\.group))
         groups = newGroups
         currentSignature = signature
         outlineView.reloadData()
-        for group in groups where !outlineView.isItemExpanded(group) && !(group.group.map(collapsed.contains) ?? false) {
+        // The nodes are replaced, so reopen exactly the sections the user hasn't collapsed.
+        for group in groups where !outlineView.isItemExpanded(group) && !(group.group.map(collapsedGroups.contains) ?? false) {
             outlineView.expandItem(group)
         }
         reselectActive()
@@ -432,6 +437,18 @@ extension SidebarController: NSMenuDelegate {
 extension SidebarController: NSOutlineViewDelegate {
     func outlineView(_ outlineView: NSOutlineView, isGroupItem item: Any) -> Bool {
         (item as? Node)?.isGroup ?? false
+    }
+
+    func outlineViewItemDidExpand(_ notification: Notification) { sectionToggled(notification, expanded: true) }
+    func outlineViewItemDidCollapse(_ notification: Notification) { sectionToggled(notification, expanded: false) }
+
+    private func sectionToggled(_ notification: Notification, expanded: Bool) {
+        guard let group = (notification.userInfo?["NSObject"] as? Node)?.group else { return }
+        let wasCollapsed = collapsedGroups.contains(group)
+        if expanded { collapsedGroups.remove(group) } else { collapsedGroups.insert(group) }
+        guard group == .labels, wasCollapsed == expanded else { return }
+        UserDefaults.standard.set(expanded, forKey: Self.labelsExpandedKey)
+        onLabelsExpansionChange?()
     }
 
     func outlineView(_ outlineView: NSOutlineView, shouldSelectItem item: Any) -> Bool {

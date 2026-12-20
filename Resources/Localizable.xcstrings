@@ -44048,180 +44048,6 @@
         }
       }
     },
-    "Show torrent labels": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Torrent-Labels anzeigen"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "new",
-            "value": "Show torrent labels"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mostrar etiquetas de torrents"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Afficher les étiquettes des torrents"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "トレントのラベルを表示"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mostrar rótulos dos torrents"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Показывать метки торрентов"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Показувати мітки торентів"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "显示种子标签"
-          }
-        }
-      }
-    },
-    "Adds a Labels group to the sidebar, an optional Labels column, and Add Label… / Remove Label… to the torrent menus. Needs Transmission 3.00 or later.": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fügt der Seitenleiste eine Gruppe „Labels“, eine optionale Spalte „Labels“ und in den Torrent-Menüs „Label hinzufügen …“ / „Label entfernen …“ hinzu. Erfordert Transmission 3.00 oder neuer."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "new",
-            "value": "Adds a Labels group to the sidebar, an optional Labels column, and Add Label… / Remove Label… to the torrent menus. Needs Transmission 3.00 or later."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Añade un grupo Etiquetas a la barra lateral, una columna Etiquetas opcional y Añadir etiqueta… / Quitar etiqueta… a los menús de torrents. Requiere Transmission 3.00 o posterior."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ajoute un groupe Étiquettes à la barre latérale, une colonne Étiquettes facultative et Ajouter une étiquette… / Retirer une étiquette… aux menus des torrents. Nécessite Transmission 3.00 ou ultérieur."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "サイドバーに「ラベル」グループ、任意の「ラベル」列、トレントのメニューに「ラベルを追加…」/「ラベルを削除…」を追加します。Transmission 3.00 以降が必要です。"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Adiciona um grupo Rótulos à barra lateral, uma coluna Rótulos opcional e Adicionar rótulo… / Remover rótulo… aos menus de torrents. Requer o Transmission 3.00 ou posterior."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Добавляет в боковую панель группу «Метки», необязательный столбец «Метки» и пункты «Добавить метку…» / «Удалить метку…» в меню торрентов. Требуется Transmission 3.00 или новее."
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Додає до бічної панелі групу «Мітки», необов’язковий стовпець «Мітки» та пункти «Додати мітку…» / «Вилучити мітку…» до меню торентів. Потрібен Transmission 3.00 або новіший."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "在边栏中添加“标签”分组，添加可选的“标签”列，并在种子菜单中添加“添加标签…”/“移除标签…”。需要 Transmission 3.00 或更高版本。"
-          }
-        }
-      }
-    },
-    "Labels are tags stored on the server. Off hides every label control and stops fetching them.": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Labels sind auf dem Server gespeicherte Markierungen. Wenn deaktiviert, werden alle Label-Bedienelemente ausgeblendet und nicht mehr abgerufen."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "new",
-            "value": "Labels are tags stored on the server. Off hides every label control and stops fetching them."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Las etiquetas se guardan en el servidor. Si se desactiva, se ocultan todos los controles de etiquetas y se dejan de solicitar."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Les étiquettes sont enregistrées sur le serveur. Désactivé, tous les contrôles d’étiquettes sont masqués et elles ne sont plus demandées."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ラベルはサーバに保存されるタグです。オフにすると、ラベル関連の操作がすべて非表示になり、取得も行いません。"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Rótulos são marcadores guardados no servidor. Desativado, todos os controles de rótulos ficam ocultos e deixam de ser buscados."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Метки — это теги, которые хранятся на сервере. Если выключить, все элементы управления метками скрываются, а сами метки не запрашиваются."
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Мітки — це теги, що зберігаються на сервері. Якщо вимкнути, усі елементи керування мітками приховуються, а самі мітки не запитуються."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "标签是保存在服务器上的标记。关闭后会隐藏所有标签控件，并停止获取标签。"
-          }
-        }
-      }
-    },
     "Labels": {
       "localizations": {
         "de": {
@@ -44972,6 +44798,64 @@
           "stringUnit": {
             "state": "translated",
             "value": "所选 %2$lld 个中的 %1$lld 个"
+          }
+        }
+      }
+    },
+    "missing torrent labels": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Torrent-Labels fehlen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "missing torrent labels"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "faltan las etiquetas de los torrents"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "étiquettes des torrents manquantes"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "トレントのラベルがありません"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "rótulos dos torrents ausentes"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "отсутствуют метки торрентов"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "відсутні мітки торентів"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "缺少种子标签"
           }
         }
       }

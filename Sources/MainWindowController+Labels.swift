@@ -1,18 +1,41 @@
 import AppKit
 
-/// Add / Remove Label… for the selected torrents. Only reachable while labels are on
-/// (`showLabels`) and the daemon supports them.
+/// Add / Remove Label… for the selected torrents, on a daemon that supports labels.
+/// The poll carries labels only while something on screen shows them, so editing reads
+/// them fresh from the server instead of trusting the list.
 extension MainWindowController {
-    var labelsAvailable: Bool { showLabels && refresh.session?.supportsLabels == true }
+    var labelsAvailable: Bool { refresh.session?.supportsLabels == true }
 
     @objc func addLabelSelected(_ sender: Any?) { editLabels(sender, removing: false) }
     @objc func removeLabelSelected(_ sender: Any?) { editLabels(sender, removing: true) }
 
     private func editLabels(_ sender: Any?, removing: Bool) {
         let selected = selectionForAction(sender)
-        guard labelsAvailable, !selected.isEmpty, let window, window.attachedSheet == nil else { return }
-        let hashes = Set(selected.map(\.hashString))
+        guard labelsAvailable, !selected.isEmpty, let window, window.attachedSheet == nil,
+              let client = refresh.activeClient else { return }
+        let hashes = selected.map(\.hashString).filter { !$0.isEmpty }
         let server = refresh.activeServerConfig
+        Task { @MainActor in
+            do {
+                let all = try await client.fetchLabels()
+                guard isStillActive(server, otherwise: String(localized: "The server changed, so no labels were changed.")),
+                      window.attachedSheet == nil else { return }
+                presentLabelSheet(removing: removing, hashes: hashes, all: all, server: server, on: window)
+            } catch {
+                showError(error)
+            }
+        }
+    }
+
+    private func presentLabelSheet(removing: Bool, hashes: [String], all: [String: [String]],
+                                   server: ServerConfig, on window: NSWindow) {
+        let count = hashes.count
+        let counts = TorrentLabels.counts(in: hashes.map { all[$0] ?? [] })
+        let existing = counts.keys.sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+        if removing && existing.isEmpty {
+            showToast(String(localized: "The selected torrents have no labels to remove."))
+            return
+        }
 
         let alert = NSAlert()
         alert.messageText = removing ? String(localized: "Remove Label") : String(localized: "Add Label")
@@ -20,15 +43,12 @@ extension MainWindowController {
         alert.addButton(withTitle: removing ? String(localized: "Remove") : String(localized: "Add"))
         alert.addButton(withTitle: String(localized: "Cancel"))
 
-        let field = Self.makeLabelField(suggestions: TorrentLabels.counts(in: torrents).keys.sorted {
+        let popup = NSPopUpButton(frame: NSRect(x: 0, y: 0, width: 300, height: 26))
+        // Suggestions are every label in use on this server, not only the selection's.
+        let field = Self.makeLabelField(suggestions: TorrentLabels.counts(in: all.values).keys.sorted {
             $0.localizedStandardCompare($1) == .orderedAscending
         })
-        let popup = NSPopUpButton(frame: NSRect(x: 0, y: 0, width: 300, height: 26))
-        let counts = TorrentLabels.counts(in: selected)
-        let count = selected.count
-        let existing = counts.keys.sorted { $0.localizedStandardCompare($1) == .orderedAscending }
         if removing {
-            guard !existing.isEmpty else { showToast(String(localized: "The selected torrents have no labels to remove.")); return }
             // Quoted so a count never reads as part of the name; counts only matter for several torrents.
             for label in existing {
                 var title = "“\(label)”"
@@ -38,7 +58,6 @@ extension MainWindowController {
             popup.setAccessibilityLabel(String(localized: "Label to remove"))
             alert.accessoryView = popup
         } else {
-            // Suggest every label in use on this server, not only the selection's.
             alert.accessoryView = field
             alert.window.initialFirstResponder = field
         }
@@ -71,24 +90,24 @@ extension MainWindowController {
         return field
     }
 
-    /// Plans from the torrents' labels as they are now, since a poll may have changed them
-    /// while the sheet was open, then writes one `torrent-set` per distinct result.
-    private func applyLabelChange(_ change: TorrentLabels.Change, hashes: Set<String>, server: ServerConfig) {
+    /// Plans from the labels as they are now, since they may have changed while the sheet was
+    /// open, then writes one `torrent-set` per distinct result.
+    private func applyLabelChange(_ change: TorrentLabels.Change, hashes: [String], server: ServerConfig) {
         guard isStillActive(server, otherwise: String(localized: "The server changed, so no labels were changed.")),
               let client = refresh.activeClient else { return }
-        let writes = TorrentLabels.plan(change, for: torrents.filter { hashes.contains($0.hashString) })
-        guard !writes.isEmpty else {
-            if case .add = change { showToast(String(localized: "The selected torrents already have this label.")) }
-            return
-        }
         Task { @MainActor in
             do {
+                let current = try await client.fetchLabels(hashes: hashes)
+                let writes = TorrentLabels.plan(change, for: hashes.compactMap { hash in current[hash].map { (hash, $0) } })
+                guard !writes.isEmpty else {
+                    if case .add = change { showToast(String(localized: "The selected torrents already have this label.")) }
+                    return
+                }
                 for write in writes { try await client.setLabels(write.labels, hashes: write.hashes) }
-                refresh.refreshNow()
             } catch {
                 showError(error)
-                refresh.refreshNow()
             }
+            refresh.refreshNow()
         }
     }
 }

@@ -35,7 +35,6 @@ struct SettingsEditor: Equatable {
                                    filesFoldersFirst: config.filesFoldersFirst,
                                    showPieceMap: config.showPieceMap,
                                    showPeerCountry: config.showPeerCountry,
-                                   showLabels: config.showLabels,
                                    smoothTorrentSpeeds: config.smoothTorrentSpeeds,
                                    notifyOnDownloadCompletion: config.notifyOnDownloadCompletion,
                                    toolbarLayout: config.toolbarLayout)
@@ -57,7 +56,6 @@ struct SettingsEditor: Equatable {
     var filesFoldersFirst: Bool { working.filesFoldersFirst }
     var showPieceMap: Bool { working.showPieceMap }
     var showPeerCountry: Bool { working.showPeerCountry }
-    var showLabels: Bool { working.showLabels }
     var smoothTorrentSpeeds: Bool { working.smoothTorrentSpeeds }
     var notifyOnDownloadCompletion: Bool { working.notifyOnDownloadCompletion }
     var toolbarLayout: ToolbarLayout { working.toolbarLayout }
@@ -78,7 +76,6 @@ struct SettingsEditor: Equatable {
                   filesFoldersFirst: working.filesFoldersFirst,
                   showPieceMap: working.showPieceMap,
                   showPeerCountry: working.showPeerCountry,
-                  showLabels: working.showLabels,
                   smoothTorrentSpeeds: working.smoothTorrentSpeeds,
                   notifyOnDownloadCompletion: working.notifyOnDownloadCompletion,
                   toolbarLayout: working.toolbarLayout)
@@ -154,7 +151,6 @@ struct SettingsEditor: Equatable {
                   autoCheckForUpdates: c.autoCheckForUpdates, removeTorrentFileMethod: c.removeTorrentFileMethod,
                   showAddOptions: c.showAddOptions, addLinksFromClipboard: c.addLinksFromClipboard,
                   filesFoldersFirst: c.filesFoldersFirst, showPieceMap: c.showPieceMap, showPeerCountry: c.showPeerCountry,
-                  showLabels: c.showLabels,
                   smoothTorrentSpeeds: c.smoothTorrentSpeeds,
                   notifyOnDownloadCompletion: c.notifyOnDownloadCompletion,
                   toolbarLayout: c.toolbarLayout)
@@ -349,11 +345,6 @@ struct SettingsEditor: Equatable {
     @discardableResult
     mutating func setShowPeerCountry(_ enabled: Bool) -> AppConfig {
         applyImmediately(\.showPeerCountry, enabled)
-    }
-
-    @discardableResult
-    mutating func setShowLabels(_ enabled: Bool) -> AppConfig {
-        applyImmediately(\.showLabels, enabled)
     }
 
     @discardableResult

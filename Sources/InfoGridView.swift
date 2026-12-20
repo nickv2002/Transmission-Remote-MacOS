@@ -490,6 +490,7 @@ final class InfoGridView: NSView {
         short(String(localized: "ETA"), dash(t.etaDisplay))
         short(String(localized: "Peers"), String(localized: "\(t.peersConnected) connected (↓\(t.peersSendingToUs) ↑\(t.peersGettingFromUs))"))
         if let host = t.trackerHost { short(String(localized: "Tracker"), host) }
+        if !t.labels.isEmpty { short(String(localized: "Labels"), t.labels.joined(separator: ", ")) }
         short(String(localized: "Added"), Formatters.dateTime(t.addedDate))
         if t.doneDate > 0 { short(String(localized: "Completed"), Formatters.dateTime(t.doneDate)) }
         short(String(localized: "Last activity"), Formatters.dateTime(t.activityDate))

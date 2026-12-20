@@ -25,25 +25,27 @@ enum TorrentLabels {
     }
 
     /// How many torrents carry each label.
-    static func counts(in torrents: [Torrent]) -> [String: Int] {
+    static func counts(in lists: some Sequence<[String]>) -> [String: Int] {
         var counts: [String: Int] = [:]
-        for torrent in torrents { for label in Set(torrent.labels) { counts[label, default: 0] += 1 } }
+        for labels in lists { for label in Set(labels) { counts[label, default: 0] += 1 } }
         return counts
     }
 
+    static func counts(in torrents: [Torrent]) -> [String: Int] { counts(in: torrents.lazy.map(\.labels)) }
+
     /// The writes that apply `change`, one per distinct resulting list, skipping torrents
     /// that already match. Order inside a list is kept; an added label goes last.
-    static func plan(_ change: Change, for torrents: [Torrent]) -> [Write] {
+    static func plan(_ change: Change, for torrents: [(hash: String, labels: [String])]) -> [Write] {
         var writes: [[String]: [String]] = [:]
         var order: [[String]] = []
-        for torrent in torrents where !torrent.hashString.isEmpty {
-            var labels = torrent.labels
+        for (hash, current) in torrents where !hash.isEmpty {
+            var labels = current
             switch change {
             case .add(let label): if labels.contains(label) { continue } else { labels.append(label) }
             case .remove(let label): if !labels.contains(label) { continue } else { labels.removeAll { $0 == label } }
             }
             if writes[labels] == nil { order.append(labels) }
-            writes[labels, default: []].append(torrent.hashString)
+            writes[labels, default: []].append(hash)
         }
         return order.map { Write(labels: $0, hashes: writes[$0] ?? []) }
     }
