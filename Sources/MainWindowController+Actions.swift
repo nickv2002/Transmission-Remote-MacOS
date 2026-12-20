@@ -451,13 +451,28 @@ extension MainWindowController: NSToolbarDelegate, NSToolbarItemValidation, NSMe
     @objc func renameSelected(_ sender: Any?) {
         guard let t = selectionForAction(sender).first else { return }
         let server = refresh.activeServerConfig
-        promptText(title: String(localized: "Rename Torrent"),
-                   message: String(localized: "New name for “\(t.name)”:"),
-                   defaultValue: t.name) { [weak self] newName in
-            guard let newName, newName != t.name, !newName.isEmpty else { return }
+        let torrent = t
+        Task { @MainActor in
+            let isFolder = await self.torrentIsFolder(torrent)
+            self.promptText(title: String(localized: "Rename Torrent"),
+                       message: String(localized: "New name for “\(torrent.name)”:"),
+                       defaultValue: torrent.name, selectNameOnly: !isFolder) { [weak self] newName in
+            guard let newName, newName != torrent.name, !newName.isEmpty else { return }
             guard let self, isStillActive(server, otherwise: renameOrMoveDropped) else { return }
-            runRPC { try await $0.rename(hash: t.hashString, path: t.name, name: newName) }
+            self.runRPC { try await $0.rename(hash: torrent.hashString, path: torrent.name, name: newName) }
         }
+        }
+    }
+
+    /// Whether this torrent is a folder torrent: its file tree's root node is a
+    /// folder matching the torrent name, or (when the tree isn't loaded yet) any
+    /// fetched file path starts with "name/". Single-file torrents return false.
+    private func torrentIsFolder(_ t: Torrent) async -> Bool {
+        if let root = filesTopLevel.first(where: { $0.displayName == t.name }), root.isFolder { return true }
+        guard let client = refresh.activeClient else { return false }
+        guard let files = try? await client.fetchFiles(id: t.id) else { return false }
+        let prefix = t.name + "/"
+        return files.contains { $0.name.hasPrefix(prefix) }
     }
 
     @objc func moveSelected(_ sender: Any?) {
@@ -869,9 +884,12 @@ extension MainWindowController: NSToolbarDelegate, NSToolbarItemValidation, NSMe
     }
 
     /// A modal text-entry sheet. Calls `completion` with the entered string, or
-    /// nil if cancelled.
+    /// nil if cancelled. When `selectNameOnly` is true, the field starts editing
+    /// with only the name part selected (the extension is left unselected),
+    /// matching Finder's rename behaviour.
     func promptText(title: String, message: String, defaultValue: String,
-                            completion: @escaping (String?) -> Void) {
+                    selectNameOnly: Bool = false,
+                    completion: @escaping (String?) -> Void) {
         guard let window else { return }
         let alert = NSAlert()
         alert.messageText = title
@@ -879,7 +897,12 @@ extension MainWindowController: NSToolbarDelegate, NSToolbarItemValidation, NSMe
         alert.addButton(withTitle: String(localized: "OK"))
         alert.addButton(withTitle: String(localized: "Cancel"))
 
-        let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 320, height: 24))
+        let field: NSTextField
+        if selectNameOnly {
+            field = RenameField(frame: NSRect(x: 0, y: 0, width: 320, height: 24))
+        } else {
+            field = NSTextField(frame: NSRect(x: 0, y: 0, width: 320, height: 24))
+        }
         field.stringValue = defaultValue
         field.lineBreakMode = .byTruncatingHead
         alert.accessoryView = field
@@ -888,5 +911,29 @@ extension MainWindowController: NSToolbarDelegate, NSToolbarItemValidation, NSMe
         alert.beginSheetModal(for: window) { response in
             completion(response == .alertFirstButtonReturn ? field.stringValue : nil)
         }
+    }
+}
+
+/// A text field for rename sheets: on edit start only the name part is
+/// selected — the extension (everything after the last dot) is left
+/// unselected, so typing replaces the name but keeps the extension.
+final class RenameField: NSTextField {
+    override func becomeFirstResponder() -> Bool {
+        let ok = super.becomeFirstResponder()
+        if ok {
+            // The field editor is created by the cell during editing start,
+            // so set the range on the next runloop pass once it exists;
+            // writing last overrides AppKit's default select-all.
+            DispatchQueue.main.async { [weak self] in self?.selectNameOnly() }
+        }
+        return ok
+    }
+
+    private func selectNameOnly() {
+        guard let editor = currentEditor() else { return }
+        let full = stringValue as NSString
+        let ext = full.pathExtension as NSString
+        let nameLen = ext.length > 0 ? full.length - ext.length - 1 : full.length
+        editor.selectedRange = NSRange(location: 0, length: max(nameLen, 0))
     }
 }

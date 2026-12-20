@@ -193,7 +193,7 @@ extension MainWindowController {
         let oldName = node.displayName
         promptText(title: node.isFolder ? String(localized: "Rename Folder") : String(localized: "Rename File"),
                    message: String(localized: "New name for \u{201C}\(oldName)\u{201D}:"),
-                   defaultValue: oldName) { [weak self] newName in
+                   defaultValue: oldName, selectNameOnly: !node.isFolder) { [weak self] newName in
             guard let newName, newName != oldName, !newName.isEmpty else { return }
             guard let self, isStillActive(server, otherwise: renameOrMoveDropped) else { return }
             runFilesRPC { try await $0.rename(hash: hash, path: oldPath, name: newName) }
