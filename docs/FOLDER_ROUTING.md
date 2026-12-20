@@ -1,14 +1,18 @@
+---
+title: Folder routing recipe
+---
+
 # Pick a download folder automatically
 
 Transmission Remote doesn't have folder rules and won't get them. You can get the same result with a small script that runs whenever a `.torrent` file lands in a folder: it reads the names of the files inside the torrent, picks a download folder by your rules and adds the torrent to your server.
 
 ## What's here
 
-Both files are in [`examples/folder-routing`](../examples/folder-routing):
+Both files are in [`examples/folder-routing`](https://github.com/nickv2002/Transmission-Remote-MacOS/tree/main/examples/folder-routing):
 
-- [`route-torrent.py`](../examples/folder-routing/route-torrent.py): the script. You don't need to edit it.
-- [`rules.toml`](../examples/folder-routing/rules.toml): your server and rules. Edit this one.
-- [`Route Torrents.shortcut`](../examples/folder-routing/Route%20Torrents.shortcut): a ready-made Shortcuts automation that runs the script.
+- [`route-torrent.py`](https://github.com/nickv2002/Transmission-Remote-MacOS/blob/main/examples/folder-routing/route-torrent.py): the script. You don't need to edit it.
+- [`rules.toml`](https://github.com/nickv2002/Transmission-Remote-MacOS/blob/main/examples/folder-routing/rules.toml): your server and rules. Edit this one.
+- [`Route Torrents.shortcut`](https://github.com/nickv2002/Transmission-Remote-MacOS/blob/main/examples/folder-routing/Route%20Torrents.shortcut): a ready-made Shortcuts automation that runs the script.
 
 ## Set it up
 
@@ -43,7 +47,7 @@ In Shortcuts, choose Shortcuts ▸ Settings ▸ Advanced and turn on Allow Runni
 
 #### Import the ready-made shortcut
 
-1. Download [`Route Torrents.shortcut`](../examples/folder-routing/Route%20Torrents.shortcut) and open it, then click Add Shortcut.
+1. Download [`Route Torrents.shortcut`](https://github.com/nickv2002/Transmission-Remote-MacOS/blob/main/examples/folder-routing/Route%20Torrents.shortcut) and open it, then click Add Shortcut.
 2. Imported automations arrive unset and turned off. Open the shortcut, and in the trigger at the top click Choose Folder… and pick Downloads, then tick **Added**.
 3. Click the arrow next to "When items are changed in folder" and tick **Automation** to turn it on.
 

@@ -1,3 +1,7 @@
+---
+title: Cloudflare Access
+---
+
 # Cloudflare Access sign-in
 
 A server behind [Cloudflare Access](https://developers.cloudflare.com/cloudflare-one/access-controls/) can be reached by signing in through the browser, with any login method the Access application offers (Google, an emailed one-time PIN, other identity providers, passkeys). Turn it on in **Settings ▸ <server> ▸ Connection ▸ Cloudflare Access**, click **Apply**, then **Sign In…**.

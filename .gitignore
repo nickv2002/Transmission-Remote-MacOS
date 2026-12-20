@@ -11,3 +11,5 @@ scripts/fixture/.data/
 
 # Per-developer signing settings (see Makefile)
 Local.xcconfig
+docs/_site/
+docs/.jekyll-cache/

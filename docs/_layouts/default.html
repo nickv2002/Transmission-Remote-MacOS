@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% if page.title and page.url != "/" %}{{ page.title }} · {% endif %}{{ site.title }}</title>
+  <meta name="description" content="{{ page.description | default: site.description }}">
+  <link rel="icon" href="{{ site.baseurl }}/assets/favicon.png">
+  {%- assign og_title = site.title -%}
+  {%- if page.title and page.url != "/" %}{% assign og_title = page.title | append: " · " | append: site.title %}{% endif %}
+  {%- assign og_desc = page.description | default: site.description %}
+  <link rel="canonical" href="{{ page.url | absolute_url }}">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="{{ site.title }}">
+  <meta property="og:title" content="{{ og_title | escape }}">
+  <meta property="og:description" content="{{ og_desc | escape }}">
+  <meta property="og:url" content="{{ page.url | absolute_url }}">
+  <meta property="og:image" content="{{ '/assets/social-card.png' | absolute_url }}">
+  <meta property="og:image:type" content="image/png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Transmission Remote: the main window listing Linux distro torrents with progress bars and the Info tab open.">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="stylesheet" href="{{ site.baseurl }}/assets/site.css">
+</head>
+<body class="{% if page.url == '/' %}home{% else %}doc{% endif %}">
+  <header class="top">
+    <a class="brand" href="{{ site.baseurl }}/"><img src="{{ site.baseurl }}/assets/icon.png" alt="" width="28" height="28">Transmission Remote</a>
+    <nav aria-label="Site">
+      {%- assign header = "Get started|/getting-started/,List|/torrent-list/,Details|/details/,Servers|/servers/,Settings|/settings/,Automation|/automation/" | split: "," -%}
+      {%- for item in header -%}
+        {%- assign parts = item | split: "|" %}
+      <a href="{{ site.baseurl }}{{ parts[1] }}"{% if page.url == parts[1] %} aria-current="page"{% endif %}>{{ parts[0] }}</a>
+      {%- endfor %}
+      <a class="gh" href="{{ site.repo }}" title="Star on GitHub"><svg aria-hidden="true" viewBox="0 0 16 16" width="14" height="14"><path fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" d="M8 1.6l1.95 3.95 4.36.63-3.15 3.08.74 4.34L8 11.55l-3.9 2.05.74-4.34L1.7 6.18l4.36-.63z"/></svg>GitHub</a>
+    </nav>
+  </header>
+  {% if page.url == '/' %}
+  {{ content }}
+  {% else %}
+  <div class="docs{% if page.wide %} wide{% endif %}">
+    <details class="side" id="side">
+      <summary>Contents</summary>
+      <nav aria-label="Documentation">
+        <ul>
+          {%- for p in site.data.nav %}
+          <li{% if page.url == p.url %} class="current"{% endif %}><a href="{{ site.baseurl }}{{ p.url }}"{% if page.url == p.url %} aria-current="page"{% endif %}>{{ p.title }}</a>
+            {%- if page.url == p.url %}<ul class="toc" id="toc"></ul>{% endif %}</li>
+          {%- endfor %}
+        </ul>
+      </nav>
+    </details>
+    <main class="prose">
+      {{ content }}
+    </main>
+  </div>
+  <script>
+    // Open the sidebar on wide screens, and list this page's sections under its entry.
+    (function () {
+      var side = document.getElementById("side");
+      var wide = window.matchMedia("(min-width: 900px)");
+      function sync() { side.open = wide.matches && !side.parentNode.classList.contains("wide"); }
+      sync();
+      if (wide.addEventListener) wide.addEventListener("change", sync);
+      var toc = document.getElementById("toc");
+      if (!toc) return;
+      document.querySelectorAll(".prose h2[id]").forEach(function (h) {
+        var li = document.createElement("li");
+        var a = document.createElement("a");
+        a.href = "#" + h.id;
+        a.textContent = h.textContent;
+        a.addEventListener("click", function () { if (!wide.matches) side.open = false; });
+        li.appendChild(a);
+        toc.appendChild(li);
+      });
+    })();
+  </script>
+  {% endif %}
+  <footer class="bottom">
+    <p>
+      {%- for p in site.data.nav %}
+      <a href="{{ site.baseurl }}{{ p.url }}">{{ p.title }}</a> ·
+      {%- endfor %}
+      <a href="{{ site.repo }}/issues">Report an issue</a>
+    </p>
+    <p class="star">If this saves you some clicks, a <a href="{{ site.repo }}">star on GitHub</a> helps other people find it.</p>
+    <p class="fine">Transmission Remote for macOS is free software under the GNU GPL v2. The screenshots show official Linux distribution torrents.</p>
+  </footer>
+</body>
+</html>

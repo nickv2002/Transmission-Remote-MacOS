@@ -1,0 +1,16 @@
+# GitHub Pages (Deploy from a branch: main, /docs). Jekyll renders the Markdown pages with _layouts/default.html.
+# appcast.xml-style files without front matter are served as-is.
+title: Transmission Remote for macOS
+description: A native Mac app for controlling a Transmission daemon. Fast, small, signed and notarized.
+url: https://nickv2002.github.io
+baseurl: /Transmission-Remote-MacOS
+repo: https://github.com/nickv2002/Transmission-Remote-MacOS
+markdown: kramdown
+kramdown:
+  input: GFM
+  auto_ids: true
+exclude:
+  - RELEASING.md
+defaults:
+  - scope: { path: "" }
+    values: { layout: default }

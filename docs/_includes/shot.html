@@ -1,0 +1,9 @@
+{%- comment -%}
+A screenshot. Usage: {% include shot.html src="main" w=1030 h=721 alt="…" caption="…" %}
+Images live in assets/shots/, made by scripts/screenshots/capture.sh. NAME-dark.png is shown in dark mode.
+{%- endcomment -%}
+<figure class="shot-fig{% if include.class %} {{ include.class }}{% endif %}">
+  <picture><source media="(prefers-color-scheme: dark)" srcset="{{ site.baseurl }}/assets/shots/{{ include.src }}-dark.png">
+  <img src="{{ site.baseurl }}/assets/shots/{{ include.src }}.png" width="{{ include.w }}" height="{{ include.h }}" alt="{{ include.alt }}"{% unless include.eager %} loading="lazy"{% endunless %} decoding="async"></picture>
+  {%- if include.caption %}<figcaption>{{ include.caption }}</figcaption>{% endif %}
+</figure>

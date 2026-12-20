@@ -1,3 +1,7 @@
+---
+title: Server settings reference
+---
+
 # Server Settings
 
 Server settings live in the one **Settings** window (⌘,), under each server in the sidebar. Open the active server's settings with the **Server Settings** toolbar button (after Speed Limits) or **Server → Server Settings…** (⌥⌘,); both open the tab you used last for that server. **Server → Manage Servers…** opens its Connection tab, and **Edit Presets…** in the speed menus opens its Speed tab with the presets focused. Any server can be edited, not only the active one; a server other than the active one connects with its own client and is labelled "Not the active server".

@@ -1,4 +1,4 @@
-.PHONY: help release release-quiet build notarize install test generate dev run clean fixture-up fixture-down fixture-test rpc-matrix
+.PHONY: help screenshots release release-quiet build notarize install test generate dev run clean fixture-up fixture-down fixture-test rpc-matrix
 
 VERSION ?= $(shell scripts/next_version.sh)
 
@@ -16,6 +16,7 @@ help:
 	@echo "    test       Run unit tests"
 	@echo "    generate   Regenerate the Xcode project from project.yml"
 	@echo "    clean      Remove DerivedData for this project"
+	@echo "    screenshots   Regenerate README/docs screenshots (Docker fixture + Debug build)"
 	@echo "    fixture-up    Bring up the disposable Docker Transmission fixture (port 19091)"
 	@echo "    fixture-down  Tear down the fixture and wipe its scratch data"
 	@echo "    fixture-test  Up, run FixtureTransmissionTests, then down (always, even on failure)"
@@ -98,3 +99,11 @@ rpc-matrix:
 # Up, run FixtureTransmissionTests, then down — unconditionally, even on failure
 fixture-test:
 	scripts/fixture/run-tests.sh
+
+# README and docs screenshots: seed the Docker fixture with Linux distro torrents, then capture the Debug app.
+screenshots:
+	scripts/fixture/up.sh
+	scripts/screenshots/seed.sh
+	@echo "Letting the downloads progress for 90 seconds..." && sleep 90
+	scripts/screenshots/capture.sh
+	scripts/fixture/down.sh

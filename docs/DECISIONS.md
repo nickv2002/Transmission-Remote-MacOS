@@ -1,8 +1,12 @@
+---
+title: What I chose not to build
+---
+
 # Feature decisions
 
 What I chose not to build (yet), and why. This app is deliberately small: a native Mac client for daily use against a Transmission daemon, not a feature-for-feature copy of the old Transmission Remote GUI. A "no" here usually means "not without a concrete use case", not "never": open an issue with yours.
 
-Contributed work I ported is credited in the commit (`Co-authored-by`) and listed in the [changelog](../CHANGELOG.md).
+Contributed work I ported is credited in the commit (`Co-authored-by`) and listed in the [changelog](https://github.com/nickv2002/Transmission-Remote-MacOS/blob/main/CHANGELOG.md).
 
 ## Not planned
 

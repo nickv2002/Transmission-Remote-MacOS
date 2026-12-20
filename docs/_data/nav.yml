@@ -1,0 +1,11 @@
+# The docs pages in reading order. The header-less sidebar and the footer read this list.
+- { title: Get started, url: /getting-started/ }
+- { title: The torrent list, url: /torrent-list/ }
+- { title: Details pane, url: /details/ }
+- { title: Servers, url: /servers/ }
+- { title: Settings, url: /settings/ }
+- { title: Automation, url: /automation/ }
+- { title: Server settings reference, url: /SERVER_SETTINGS.html }
+- { title: Cloudflare Access, url: /CLOUDFLARE_ACCESS.html }
+- { title: Folder routing recipe, url: /FOLDER_ROUTING.html }
+- { title: What I chose not to build, url: /DECISIONS.html }

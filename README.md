@@ -10,21 +10,28 @@ This is a fork of [transgui](https://github.com/transmission-remote-gui/transgui
 
 ## Features
 
-- Connects to a Transmission daemon with multi-host failover if your daemon is reachable by more than one address, e.g. LAN IP + Tailscale. Also has support for multiple servers in the config with quick switching.
-- Live, sortable torrent list with a state-colored progress bar and customizable columns.
-- Start / stop / force-start / rename / move / verify / queue-reorder / bandwidth-priority / remove.
-- A Files tab for per-file selection (wanted/unwanted) and priority.
-- Add torrents via the toolbar, `File > Open`/`Open Location`, drag-and-drop, or Finder's Open With.
-- Sidebar filtering by status, tracker, or download folder.
-- Multiple saved servers, switchable from a menu.
-- Sign in with Cloudflare Access (Managed OAuth) in your browser, with any login method your Access app offers, for a daemon behind Access; the session renews itself. See [docs/CLOUDFLARE_ACCESS.md](docs/CLOUDFLARE_ACCESS.md).
-- Custom HTTP headers per server (values kept in the Keychain), for a daemon behind an access proxy that wants service-token headers.
-- Remote → local path mappings, so you can Reveal in Finder / Open files straight from the torrent list when the download volume is mounted locally.
-- A native Settings window for everything above — no config file editing.
-- Not built in yet, but there's a recipe: a `.torrent` file saved to Downloads is added to a download folder picked by your rules. See [docs/FOLDER_ROUTING.md](docs/FOLDER_ROUTING.md).
+Full walkthrough with screenshots: **[nickv2002.github.io/Transmission-Remote-MacOS](https://nickv2002.github.io/Transmission-Remote-MacOS/)**.
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/shots/main-dark.png"><img src="docs/assets/shots/main.png" alt="Transmission Remote main window showing Linux distribution torrents, the sidebar filters and the Info tab"></picture>
+
+- **Live list.** State-coloured progress bars, sortable, hideable and reorderable columns, fuzzy or exact search, and a status bar with counts, free space and a rate graph.
+- **Actions.** Start / stop / force-start / rename / move / verify / queue-reorder / bandwidth priority / remove, from the toolbar, menus or right-click.
+- **Sidebar filters** by status, tracker, download folder and label, with live counts.
+- **Detail pane.** Info (piece map, speed graph), Files (per-file wanted and priority, folder actions), Trackers, Peers (flag legend, optional country column) and an editable **Properties** tab (⌘I) for per-torrent limits, seeding rules and trackers, across a multi-selection too.
+- **Labels** stored on the daemon, with Add / Remove, a sidebar group and an optional column. They cost nothing unless shown.
+- **Add torrents** via the toolbar, `File > Open` / `Open Location`, drag-and-drop, Finder's Open With, or `magnet:` links, with duplicate detection.
+- **Multiple servers**, switchable with ⌘1–⌘0, and **multi-host failover** if one daemon is reachable by more than one address, e.g. LAN IP + Tailscale.
+- **Speed limits and turtle mode** from a toolbar pull-down, plus **Server ▸ Statistics** (⌘Y).
+- **Notifications** when downloads finish (opt-in), and optional speed smoothing in the list.
+- **Behind an access proxy:** sign in with Cloudflare Access (Managed OAuth) in your browser, or send custom HTTP headers whose values live in the Keychain. See [docs/CLOUDFLARE_ACCESS.md](docs/CLOUDFLARE_ACCESS.md).
+- **Remote → local path mappings**, so you can Reveal in Finder / Open files from the list when the download volume is mounted locally.
+- **A native Settings window** for the app and for each daemon's own settings, with one Apply and Revert per server. No config files. See [docs/SERVER_SETTINGS.md](docs/SERVER_SETTINGS.md).
+- **Scriptable** through an AppleScript dictionary. A `.torrent` file saved to Downloads can be filed into a folder by your own rules with a recipe: [docs/FOLDER_ROUTING.md](docs/FOLDER_ROUTING.md).
 - Wondering why a feature isn't here? [docs/DECISIONS.md](docs/DECISIONS.md) lists what I chose not to build, or not yet, and why.
 
-![Transmission Remote main window (other torrents blurred for privacy)](docs/images/Transmission%20Screenshot.png) ![Transmission Remote settings window](docs/images/Settings%20Screenshot.png)
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/shots/settings-speed-dark.png"><img src="docs/assets/shots/settings-speed.png" alt="Settings window on a server's Speed tab" width="520"></picture>
+
+*Screenshots show official Linux distribution torrents on a throwaway test daemon.*
 
 ## Installing
 
@@ -51,11 +58,13 @@ make clean   # remove DerivedData
 make         # list all available targets
 ```
 
-To sign Debug builds with your own Apple Development certificate (so the Keychain doesn't ask again after every rebuild), put the overrides in an untracked `Local.xcconfig`; `make` picks it up. See *Build & run* in [`CLAUDE.md`](CLAUDE.md).
+To sign Debug builds with your own Apple Development certificate (so the Keychain doesn't ask again after every rebuild), put the overrides in an untracked `Local.xcconfig`; `make` picks it up. See *Build & run* in [`AGENTS.md`](AGENTS.md).
 
 The release pipeline (`make release`) handles signing, notarization, changelog, tagging, and publishing a GitHub release in one shot.
 
-See [`CLAUDE.md`](CLAUDE.md) for architecture notes, source layout, and testing details.
+See [`AGENTS.md`](AGENTS.md) for architecture notes, source layout, and testing details.
+
+The README and docs screenshots are regenerated against a disposable Docker daemon with `make screenshots` (see `scripts/screenshots/`).
 
 ## Contributing
 

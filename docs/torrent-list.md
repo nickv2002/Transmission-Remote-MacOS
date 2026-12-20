@@ -1,0 +1,36 @@
+---
+permalink: /torrent-list/
+title: The torrent list
+description: Columns, sidebar filters, search and the actions available on torrents.
+---
+# The torrent list
+
+{% include shot.html src="main" w=1030 h=760 eager=true alt="The main window with the Linux distribution torrents list, the sidebar and the Info tab" caption="The main window, showing a handful of Linux distribution torrents." %}
+
+## Columns
+
+The list shows Name, a state-coloured **Progress** bar and the queue position by default. Right-click the header, or use **View**, to show more: Size, Uploaded, Ratio Limit, Added, **Added (Relative)** ("5 minutes ago", with the exact time in the tooltip), Tracker, Error, Seeds, Peers, Priority and Labels. Drag columns to reorder them and click a header to sort. Column choices, sort order and the window layout are remembered.
+
+## Sidebar filters
+
+The sidebar groups torrents by **Status** (All, Downloading, Completed, Active, Inactive, Stopped, Error, Waiting), **Trackers**, **Folders** and **Labels**. Each row has a live count. Click one to filter, and drag the groups to reorder them. The Labels group starts collapsed.
+
+The toolbar search field filters by name, either fuzzy or exact. The status bar shows the counts per status, free space on the daemon, the current transfer rates and a small rate graph.
+
+## Actions
+
+Select one or more torrents, then use the toolbar, the **Torrent** menu or the right-click menu:
+
+- **Start**, **Stop** and **Force Start**;
+- **Rename** and **Move** (the daemon moves the data), **Verify**;
+- move up or down the queue, and set the **bandwidth priority**. The current priority has a check mark, and several marks when the selection is mixed;
+- **Remove…**, with or without deleting the data;
+- **Reveal in Finder** and **Open**, when the torrent's folder maps to one on your Mac. See [Servers]({{ site.baseurl }}/servers/#reveal-in-finder).
+
+## Labels
+
+Torrents can carry labels, which the daemon stores (Transmission 3.00 and later). Add or remove them from the right-click menu. The app only asks the daemon for labels while something shows them: the Labels column, the open Labels section of the sidebar, or the Info tab. Typing a label offers the ones already in use.
+
+## Speed
+
+The **Speed Limits** pull-down in the toolbar changes the daemon's global limits and turtle mode directly. The presets in it are yours, kept per server. Optionally, **Settings ▸ General ▸ Smooth transfer speeds** shows each torrent's speed averaged over its last three refreshes.
