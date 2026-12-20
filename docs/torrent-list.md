@@ -15,22 +15,22 @@ The list shows Name, a state-coloured **Progress** bar and the queue position by
 
 The sidebar groups torrents by **Status** (All, Downloading, Completed, Active, Inactive, Stopped, Error, Waiting), **Trackers**, **Folders** and **Labels**. Each row has a live count. Click one to filter, and drag the groups to reorder them. The Labels group starts collapsed.
 
-The toolbar search field filters by name, either fuzzy or exact. The status bar shows the counts per status, free space on the daemon, the current transfer rates and a small rate graph.
+The toolbar search field filters by name, either fuzzy or exact. The status bar shows the counts per status, free space on the server, the current transfer rates and a small rate graph.
 
 ## Actions
 
 Select one or more torrents, then use the toolbar, the **Torrent** menu or the right-click menu:
 
 - **Start**, **Stop** and **Force Start**;
-- **Rename** and **Move** (the daemon moves the data), **Verify**;
+- **Rename** and **Move** (the server moves the data), **Verify**;
 - move up or down the queue, and set the **bandwidth priority**. The current priority has a check mark, and several marks when the selection is mixed;
 - **Remove…**, with or without deleting the data;
 - **Reveal in Finder** and **Open**, when the torrent's folder maps to one on your Mac. See [Servers]({{ site.baseurl }}/servers/#reveal-in-finder).
 
 ## Labels
 
-Torrents can carry labels, which the daemon stores (Transmission 3.00 and later). Add or remove them from the right-click menu. The app only asks the daemon for labels while something shows them: the Labels column, the open Labels section of the sidebar, or the Info tab. Typing a label offers the ones already in use.
+Torrents can carry labels, which the server stores (Transmission 3.00 and later). Add or remove them from the right-click menu. The app only asks the server for labels while something shows them: the Labels column, the open Labels section of the sidebar, or the Info tab. Typing a label offers the ones already in use.
 
 ## Speed
 
-The **Speed Limits** pull-down in the toolbar changes the daemon's global limits and turtle mode directly. The presets in it are yours, kept per server. Optionally, **Settings ▸ General ▸ Smooth transfer speeds** shows each torrent's speed averaged over its last three refreshes.
+The **Speed Limits** pull-down in the toolbar changes the server's global limits and turtle mode directly. The presets in it are yours, kept per server. Optionally, **Settings ▸ General ▸ Smooth transfer speeds** shows each torrent's speed averaged over its last three refreshes.

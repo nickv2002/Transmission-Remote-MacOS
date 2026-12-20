@@ -1,7 +1,7 @@
 ---
 permalink: /getting-started/
 title: Get started
-description: Install Transmission Remote, connect it to your daemon and add a first torrent.
+description: Install Transmission Remote, connect it to your server and add a first torrent.
 ---
 # Get started
 
@@ -19,17 +19,17 @@ brew install --cask transmission-remote
 
 The app updates itself through Sparkle, so `brew upgrade` leaves it alone.
 
-## Connect to your daemon
+## Connect to your server
 
 On first launch the app opens **Settings ▸ Connection** for you. Fill in:
 
 - **Host**: an address such as `192.168.1.20` or `nas.local`. You can list several, separated by commas, and the app uses the first one that answers. See [Servers]({{ site.baseurl }}/servers/).
-- **Port** (Transmission's default is 9091), **Use HTTPS** if the daemon speaks it, and the **RPC path** (default `/transmission/rpc`).
-- **Username** and **password**, if the daemon asks for them.
+- **Port** (Transmission's default is 9091), **Use HTTPS** if the server speaks it, and the **RPC path** (default `/transmission/rpc`).
+- **Username** and **password**, if the server asks for them.
 
 Press **Test Connection** to check every address at once, then **Apply**.
 
-The app works with Transmission 3.00 and later. Against 4.1 and newer it speaks the JSON-RPC 2.0 protocol, and it falls back to the older protocol when a daemon only knows that one.
+The app works with Transmission 3.00 and later. Against 4.1 and newer it speaks the JSON-RPC 2.0 protocol, and it falls back to the older protocol when a server only knows that one.
 
 ## Add a torrent
 

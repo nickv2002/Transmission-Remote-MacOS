@@ -1,7 +1,7 @@
 ---
 permalink: /settings/
 title: Settings
-description: App preferences and the daemon's own settings, in one window.
+description: App preferences and the server's own settings, in one window.
 ---
 # Settings
 
@@ -25,15 +25,15 @@ These apply immediately and are stored on this Mac:
 
 {% include shot.html src="settings-speed" w=860 h=672 alt="A server's Speed tab with limits and turtle mode" caption="Speed limits, turtle mode and the menu presets." %}
 
-Everything except Connection is the daemon's own configuration, read from and written to the server. The full list of controls is in the [server settings reference]({{ site.baseurl }}/SERVER_SETTINGS.html). Some points worth knowing:
+Everything except Connection is Transmission's own configuration, read from and written to the server. The full list of controls is in the [server settings reference]({{ site.baseurl }}/SERVER_SETTINGS.html). Some points worth knowing:
 
-- Each server has **one Apply and one Revert**. Apply sends the changes to the daemon first, checks them by reading them back, and only then saves the local part.
-- If someone changes the same setting on the daemon in the meantime, the app notices instead of overwriting it.
+- Each server has **one Apply and one Revert**. Apply sends the changes to the server first, checks them by reading them back, and only then saves the local part.
+- If someone changes the same setting on the server in the meantime, the app notices instead of overwriting it.
 - Switching tabs keeps your edits. Changing server, adding one, closing the window or quitting asks whether to apply, discard or cancel.
-- **Revert** discards your edits and reads the values again from the daemon.
+- **Revert** discards your edits and reads the values again from the server.
 - Less-used groups start collapsed, so the essentials stay in view.
 - Menu presets for the toolbar's **Speed Limits** pull-down are edited on the Speed tab.
 
 ## Server ▸ Statistics
 
-⌘Y opens a read-only window with the daemon's totals for this run and for all time. It follows the active server and only fetches while it is on screen.
+⌘Y opens a read-only window with the server's totals for this run and for all time. It follows the active server and only fetches while it is on screen.

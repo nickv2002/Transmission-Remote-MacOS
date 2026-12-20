@@ -2,7 +2,7 @@
 
 # Transmission Remote for macOS
 
-A native macOS app for controlling a [Transmission](https://transmissionbt.com) BitTorrent daemon over its JSON-RPC API. Built in Swift + AppKit, signed with a Developer ID certificate, and notarized by Apple — download it and just open it, no Gatekeeper workarounds needed.
+A native macOS app for controlling a [Transmission](https://transmissionbt.com) BitTorrent server over its JSON-RPC API. Built in Swift + AppKit, signed with a Developer ID certificate, and notarized by Apple — download it and just open it, no Gatekeeper workarounds needed.
 
 ## Why this exists
 
@@ -18,20 +18,20 @@ Full walkthrough with screenshots: **[nickv2002.github.io/Transmission-Remote-Ma
 - **Actions.** Start / stop / force-start / rename / move / verify / queue-reorder / bandwidth priority / remove, from the toolbar, menus or right-click.
 - **Sidebar filters** by status, tracker, download folder and label, with live counts.
 - **Detail pane.** Info (piece map, speed graph), Files (per-file wanted and priority, folder actions), Trackers, Peers (flag legend, optional country column) and an editable **Properties** tab (⌘I) for per-torrent limits, seeding rules and trackers, across a multi-selection too.
-- **Labels** stored on the daemon, with Add / Remove, a sidebar group and an optional column. They cost nothing unless shown.
+- **Labels** stored on the server, with Add / Remove, a sidebar group and an optional column. They cost nothing unless shown.
 - **Add torrents** via the toolbar, `File > Open` / `Open Location`, drag-and-drop, Finder's Open With, or `magnet:` links, with duplicate detection.
-- **Multiple servers**, switchable with ⌘1–⌘0, and **multi-host failover** if one daemon is reachable by more than one address, e.g. LAN IP + Tailscale.
+- **Multiple servers**, switchable with ⌘1–⌘0, and **multi-host failover** if one server is reachable by more than one address, e.g. LAN IP + Tailscale.
 - **Speed limits and turtle mode** from a toolbar pull-down, plus **Server ▸ Statistics** (⌘Y).
 - **Notifications** when downloads finish (opt-in), and optional speed smoothing in the list.
 - **Behind an access proxy:** sign in with Cloudflare Access (Managed OAuth) in your browser, or send custom HTTP headers whose values live in the Keychain. See [docs/CLOUDFLARE_ACCESS.md](docs/CLOUDFLARE_ACCESS.md).
 - **Remote → local path mappings**, so you can Reveal in Finder / Open files from the list when the download volume is mounted locally.
-- **A native Settings window** for the app and for each daemon's own settings, with one Apply and Revert per server. No config files. See [docs/SERVER_SETTINGS.md](docs/SERVER_SETTINGS.md).
+- **A native Settings window** for the app and for each server's own settings, with one Apply and Revert per server. No config files. See [docs/SERVER_SETTINGS.md](docs/SERVER_SETTINGS.md).
 - **Scriptable** through an AppleScript dictionary. A `.torrent` file saved to Downloads can be filed into a folder by your own rules with a recipe: [docs/FOLDER_ROUTING.md](docs/FOLDER_ROUTING.md).
 - Wondering why a feature isn't here? [docs/DECISIONS.md](docs/DECISIONS.md) lists what I chose not to build, or not yet, and why.
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/shots/settings-speed-dark.png"><img src="docs/assets/shots/settings-speed.png" alt="Settings window on a server's Speed tab" width="520"></picture>
 
-*Screenshots show official Linux distribution torrents on a throwaway test daemon.*
+*Screenshots show official Linux distribution torrents on a throwaway test server.*
 
 ## Installing
 

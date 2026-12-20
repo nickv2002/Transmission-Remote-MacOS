@@ -5,7 +5,7 @@ description: The Info, Files, Trackers, Peers and Properties tabs under the torr
 ---
 # Details pane
 
-Select exactly one torrent and the pane under the list shows it. Each tab fetches its data only while it is on screen, so an idle window costs the daemon almost nothing.
+Select exactly one torrent and the pane under the list shows it. Each tab fetches its data only while it is on screen, so an idle window costs the server almost nothing.
 
 ## Info
 
@@ -37,7 +37,7 @@ Address, client, flags, progress and both speeds. Hover the flag letters for wha
 
 Press ⌘I, or choose **Torrent ▸ Properties…**, to edit the table selection:
 
-- **Speed**: per-torrent download and upload limits, and whether the daemon's global limits apply;
+- **Speed**: per-torrent download and upload limits, and whether the server's global limits apply;
 - **Seeding**: ratio and idle-time limits, with "Server default" shown for what you would inherit;
 - **Peers**: the connection limit;
 - **Trackers**: the tracker list, editable for one torrent at a time. Duplicate URLs are rejected.

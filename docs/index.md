@@ -3,14 +3,14 @@ title: Transmission Remote for macOS
 ---
 <section class="hero">
   <img class="icon" src="{{ site.baseurl }}/assets/icon.png" alt="Transmission Remote app icon" width="128" height="128">
-  <h1>Your Transmission daemon,<br>as a Mac app.</h1>
-  <p class="tag">A small, fast, fully native Mac client for a Transmission BitTorrent daemon. Built in Swift and AppKit,
+  <h1>Your Transmission server,<br>as a Mac app.</h1>
+  <p class="tag">A small, fast, fully native Mac client for a Transmission BitTorrent server. Built in Swift and AppKit,
     signed and notarized by Apple, with no cross-platform runtime.</p>
   <div class="cta">
     <a class="button" href="{{ site.repo }}/releases/latest">Download for Mac</a>
     <a class="button secondary" href="#install">Homebrew</a>
   </div>
-  <p class="req"><a href="{{ site.baseurl }}/DECISIONS.html">Deliberately small</a> · Free and open source (GPLv2) · Talks to Transmission 3.00 through 4.1 · Updates itself with Sparkle</p>
+  <p class="req"><a href="{{ site.baseurl }}/DECISIONS.html">Deliberately small</a> · Free and open source (GPLv2) · Works with Transmission 3.00 and later · Updates itself with Sparkle</p>
 </section>
 
 <div class="shot">
@@ -38,8 +38,8 @@ title: Transmission Remote for macOS
 </section>
 
 <section class="section" id="settings">
-  <h2>Every daemon setting, in one window</h2>
-  <p class="sub">The Settings window edits both this Mac's preferences and the daemon's own session settings, with one Apply and Revert per server and no config files.</p>
+  <h2>Every server setting, in one window</h2>
+  <p class="sub">The Settings window edits both this Mac's preferences and the server's own session settings, with one Apply and Revert per server and no config files.</p>
   <div class="gallery">
     {% include shot.html src="settings-general" w=860 h=672 alt="Settings, General pane: refresh interval, notifications, incoming torrents and advanced options" caption="App settings apply immediately." %}
     {% include shot.html src="settings-speed" w=860 h=672 alt="Settings, a server's Speed tab with limits and turtle mode" caption="Speed limits and turtle mode, kept on the server." %}
@@ -47,11 +47,11 @@ title: Transmission Remote for macOS
   <p class="sub" style="margin-top:16px"><a href="{{ site.baseurl }}/settings/">More about settings</a></p>
 </section>
 
-<section class="section install" id="install">
+<section class="section" id="install">
   <h2>Install</h2>
   <p class="sub">Download the signed, notarized build from the <a href="{{ site.repo }}/releases/latest">Releases page</a>, unzip it and drag it to Applications.
     Or use Homebrew:</p>
-  <div class="grid">
+  <div class="install">
     <div class="card"><h3>Homebrew</h3>
 <pre><code>brew tap nickv2002/tap
 brew trust --cask nickv2002/tap/transmission-remote

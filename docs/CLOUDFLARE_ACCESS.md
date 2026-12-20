@@ -18,7 +18,7 @@ You need a domain on Cloudflare. Transmission answers RPC at `/transmission/rpc`
    - **Login methods:** the identity providers to offer.
 2. **Turn on Managed OAuth** on the application's **Additional settings** tab, with the values under [Access settings it needs](#access-settings-it-needs).
 3. **Publish Transmission through a tunnel.** In **Networking** ▸ **Tunnels**, choose **Create a tunnel**, then install and run the connector it shows on the machine running Transmission (or one that can reach it). On the tunnel's **Routes** tab, choose **Add route** ▸ **Published application**: the same subdomain and domain, and **Service URL** `http://localhost:9091` (the address and port the connector uses to reach Transmission).
-4. **Let Transmission accept the proxied requests** (in its `settings.json`, with the daemon stopped):
+4. **Let Transmission accept the proxied requests** (in its `settings.json`, with Transmission stopped):
    - If it answers `421 Misdirected Request`, add the public hostname to `rpc-host-whitelist`.
    - If it answers `403` because of the client address and the connector runs on another machine, add the connector's address to `rpc-whitelist`.
    - Keep `rpc-authentication-required` with your username and password: Access sits in front of Transmission's own login, not in place of it.

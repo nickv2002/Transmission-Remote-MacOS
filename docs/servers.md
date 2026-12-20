@@ -1,7 +1,7 @@
 ---
 permalink: /servers/
 title: Servers
-description: Several servers, several addresses per server, path mappings, and daemons behind an access proxy.
+description: Several servers, several addresses per server, path mappings, and servers behind an access proxy.
 ---
 # Servers
 
@@ -23,7 +23,7 @@ Each entry can be a bare host, `host:port`, or a full `scheme://host[:port][/pat
 
 ## Reveal in Finder
 
-A torrent's download folder is a path on the daemon. If the same volume is mounted on your Mac, add **path mappings** in the server's Connection tab, one `remote=local` pair per line:
+A torrent's download folder is a path on the server. If the same volume is mounted on your Mac, add **path mappings** in the server's Connection tab, one `remote=local` pair per line:
 
 ```
 /downloads=/Volumes/Media/downloads
@@ -33,9 +33,9 @@ The longest matching prefix wins. Right-click a torrent, or a file in the Files 
 
 ## Behind an access proxy
 
-For a daemon published through a proxy, the Connection tab has an **Access Proxy** section:
+For a server published through a proxy, the Connection tab has an **Access Proxy** section:
 
 - **Cloudflare Access**: sign in with your browser, with any login method your Access application offers. The session renews itself. Setup is in [Cloudflare Access]({{ site.baseurl }}/CLOUDFLARE_ACCESS.html).
 - **Custom headers**: extra HTTP headers sent with every request, such as service-token headers. The values are kept in your login Keychain, not in the preferences file, and are only sent over HTTPS (or to localhost).
 
-The app refuses to follow redirects from the daemon, so a login page standing in for the RPC endpoint produces a clear message instead of a mystery failure.
+The app refuses to follow redirects from the server, so a login page standing in for the RPC endpoint produces a clear message instead of a mystery failure.

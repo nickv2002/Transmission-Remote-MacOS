@@ -16,7 +16,7 @@ The server tabs expose 52 writable session fields in Transmission 4.1.4, includi
 | Network | server | Peer port, random port, port forwarding, **Test Incoming Port**. Collapsed: encryption, peer limits |
 | Advanced | server | Peer discovery (PEX, DHT, LPD, transports/µTP), deleting added .torrent files, cache and request queue, RPC brute-force protection. Collapsed: default trackers, server scripts, blocklist |
 
-Every group heading is tagged **Stored on the server** (shared by every client of that daemon) or **Stored on this Mac**. Essential settings sit at the top of each tab; common groups below them start collapsed, as do Default trackers, Server scripts and Blocklist on the Advanced tab. Groups remember whether they're open. A setting always shares its group with the setting it depends on.
+Every group heading is tagged **Stored on the server** (shared by every client of that server) or **Stored on this Mac**. Essential settings sit at the top of each tab; common groups below them start collapsed, as do Default trackers, Server scripts and Blocklist on the Advanced tab. Groups remember whether they're open. A setting always shares its group with the setting it depends on.
 
 Paths refer to the server's filesystem. Changing the download folder does not move torrents. Script paths refer to existing server files; the app neither uploads nor executes scripts. Default trackers use one URL per line and blank lines between tiers. Schedules follow the server's time zone and support overnight intervals. Speeds use decimal kB/s; cache uses MiB.
 
@@ -39,7 +39,7 @@ The per-add Start choice overrides the server's automatic-start default (a capti
 - **Blocked states.** A new server shows "Apply the connection first" until it's saved. While connecting the tabs show a spinner; when unreachable, "Can't reach <server>" with **Retry** and **Test Connection** (which tests the Connection form as typed). The Mac-side presets stay editable throughout.
 - **The server list.** Drag rows to reorder, **+** to add, **−** to remove (Edit ▸ Undo puts it back), and **Default** (Make this the default server) in the sidebar footer (also on the right-click menu; enabled for a saved server that isn't already the default). These apply immediately.
 - An uncertain response, rejected value or failed readback requires **Revert** (which refetches) before another server-side save. RPC has no atomic compare-and-swap; edits by another client between preflight and write remain possible.
-- Unknown future encryption/transport values remain unchanged until explicitly edited. Capabilities use returned fields and RPC version metadata, not the daemon's product version string.
+- Unknown future encryption/transport values remain unchanged until explicitly edited. Capabilities use returned fields and RPC version metadata, not the server's product version string.
 - **Keyboard and VoiceOver.** ↑/↓ move through the sidebar and Ctrl-Tab / Ctrl-Shift-Tab through the tabs (⌘1–⌘0 still switch servers). Rows read e.g. "N5, server, connected, default, edited"; scope tags are accessibility help; Apply results are announced; a validation error opens the field's group and focuses it.
 - The window is resizable (minimum 760×560) and remembers its frame (`SettingsWindow2`), selection, per-server tab and open groups.
 
@@ -49,7 +49,7 @@ The per-add Start choice overrides the server's automatic-start default (a capti
 
 Port tests check the server's currently applied incoming port, regardless of unsaved edits. Automatic tests retain compatibility with older servers; explicit IPv4/IPv6 requires RPC 6.0 / Transmission 4.1 or newer. Missing results and request errors are never reported as a closed port.
 
-A closed incoming port means the daemon's external test could not reach it. It does not mean this app cannot connect, or prove VPN failure.
+A closed incoming port means the server's external test could not reach it. It does not mean this app cannot connect, or prove VPN failure.
 
 Settings without session setters—such as watch-directory setup, preallocation, umask, HTTP proxy and RPC listening/credentials—still require server-side configuration. Protocol coverage is based on the [4.1.4 implementation](https://github.com/transmission/transmission/blob/4.1.4/libtransmission/rpcimpl.cc) and [RPC specification](https://github.com/transmission/transmission/blob/4.1.4/docs/rpc-spec.md).
 
