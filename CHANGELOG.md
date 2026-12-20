@@ -1,5 +1,21 @@
 # Changelog
 
+## 2026.12.19.1 — 2026-12-19
+
+- Document the Homebrew install and add the app's data folder to the cask's zap list (#52)
+- Select the name without its extension in the rename sheet (#54)
+- Simplify the rename-sheet selection: no field subclass, no extra RPC, tested range
+- Add opt-in torrent labels: sidebar group, optional column, Add/Remove Label…
+- Complete label names from the labels already in use when adding a label
+- Make labels setting-free: fetch them only while something shows them, and show them in the Info tab
+- AGENTS.md: document labels
+- Credit gerrydoro and VyacheslavMitin in the release thanks
+
+### Thanks
+
+- Thanks @gerrydoro for: Document the Homebrew install and add the app's data folder to the cask's zap list (#52).
+- Thanks @VyacheslavMitin for: Select the name without its extension in the rename sheet (#54).
+
 ## 2026.12.07.1 — 2026-12-07
 
 - Remove the Span coding-hooks write-up

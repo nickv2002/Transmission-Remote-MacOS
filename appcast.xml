@@ -523,5 +523,17 @@
         length="6179230"
         type="application/octet-stream"/>
     </item>
+    <item>
+      <title>2026.12.19.1</title>
+      <sparkle:version>2026.12.19.1</sparkle:version>
+      <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+      <pubDate>Sun, 20 Dec 2026 05:47:40 +0000</pubDate>
+      <description><![CDATA[<p>Adds opt-in torrent labels with a sidebar section and optional column, and the rename sheet now selects the name without its extension.</p><ul><li>Document the Homebrew install and add the app's data folder to the cask's zap list (#52)</li><li>Select the name without its extension in the rename sheet (#54)</li><li>Simplify the rename-sheet selection: no field subclass, no extra RPC, tested range</li><li>Add opt-in torrent labels: sidebar group, optional column, Add/Remove Label…</li><li>Complete label names from the labels already in use when adding a label</li><li>Make labels setting-free: fetch them only while something shows them, and show them in the Info tab</li><li>AGENTS.md: document labels</li><li>Credit gerrydoro and VyacheslavMitin in the release thanks</li><li>Thanks @gerrydoro for: Document the Homebrew install and add the app's data folder to the cask's zap list (#52).</li><li>Thanks @VyacheslavMitin for: Select the name without its extension in the rename sheet (#54).</li></ul>]]></description>
+      <enclosure
+        url="https://github.com/nickv2002/Transmission-Remote-MacOS/releases/download/v2026.12.19.1/Transmission.Remote-2026.12.19.1.zip"
+        sparkle:edSignature="5neuVPv81B1Yg7FMy9sobLk4lQMXATHsRFrskMBf9mf+eankJG4AqHDyQcGE+/H8FZRdm6gP5xpofj+x/30AAA=="
+        length="6244156"
+        type="application/octet-stream"/>
+    </item>
   </channel>
 </rss>
