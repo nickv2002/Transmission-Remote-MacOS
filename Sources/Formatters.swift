@@ -2,6 +2,15 @@ import Foundation
 
 /// Shared display formatters for sizes, speeds, ETA, and ratios.
 enum Formatters {
+    /// UTF-16 length of the part of a file name a rename sheet selects first:
+    /// everything before the final dot, so typing keeps the extension. A name
+    /// with no extension (including ".bashrc" and a trailing dot) is selected whole.
+    static func renameSelectionLength(_ name: String) -> Int {
+        let full = name as NSString
+        let ext = full.pathExtension as NSString
+        return ext.length > 0 ? full.length - ext.length - 1 : full.length
+    }
+
     private static func byteFormatter() -> ByteCountFormatter {
         let f = ByteCountFormatter()
         f.countStyle = .binary

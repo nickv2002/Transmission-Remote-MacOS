@@ -1,6 +1,15 @@
 import XCTest
 
 final class FormattersTests: XCTestCase {
+    func testRenameSelectionLength() {
+        XCTAssertEqual(Formatters.renameSelectionLength("movie.mkv"), 5)
+        XCTAssertEqual(Formatters.renameSelectionLength("a.tar.gz"), 5)
+        XCTAssertEqual(Formatters.renameSelectionLength("noext"), 5)
+        XCTAssertEqual(Formatters.renameSelectionLength(".bashrc"), 7)
+        XCTAssertEqual(Formatters.renameSelectionLength("trailing."), 9)
+        XCTAssertEqual(Formatters.renameSelectionLength(""), 0)
+    }
+
     func testSizeNonNegative() {
         XCTAssertFalse(Formatters.size(0).isEmpty)
         XCTAssertTrue(Formatters.size(1_048_576).contains("MB"))
