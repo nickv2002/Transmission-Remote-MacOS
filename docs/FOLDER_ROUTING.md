@@ -1,6 +1,6 @@
 # Pick a download folder automatically
 
-Transmission Remote doesn't have folder rules yet. You can get the same result with a small script that runs whenever a `.torrent` file lands in a folder: it reads the names of the files inside the torrent, picks a download folder by your rules and adds the torrent to your server.
+Transmission Remote doesn't have folder rules and won't get them. You can get the same result with a small script that runs whenever a `.torrent` file lands in a folder: it reads the names of the files inside the torrent, picks a download folder by your rules and adds the torrent to your server.
 
 ## What's here
 
