@@ -1,3 +1,5 @@
+// Pixelates the Address column of a 1600px-wide Peers screenshot (real swarm peers' IPs) so none are published.
+// Usage: pixelate-peers <png>
 import CoreImage
 import AppKit
 let path = CommandLine.arguments[1]

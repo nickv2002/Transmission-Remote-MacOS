@@ -12,6 +12,7 @@ WORK=$(mktemp -d /tmp/shots.XXXX)   # never under ~/Documents: it triggers a fol
 APP=$(ls -dt ~/Library/Developer/Xcode/DerivedData/TransmissionRemote-*/Build/Products/Debug/"Transmission Remote.app" | head -1)
 BIN="$APP/Contents/MacOS/Transmission Remote"
 swiftc -O "$ROOT/scripts/screenshots/windowid.swift" -o "$WORK/windowid"
+swiftc -O "$ROOT/scripts/screenshots/pixelate-peers.swift" -o "$WORK/pixelate-peers"
 python3 - "$ROOT" "$WORK" <<'PY'
 import json,sys
 p=json.load(open(sys.argv[1]+'/scripts/fixture/preferences.json'))
@@ -41,6 +42,8 @@ shot() { # name style tab select settingsPane
   local id; id=$("$WORK/windowid" "$pid" ${pane:+Settings} || "$WORK/windowid" "$pid")
   local suffix=""; [ "$style" = dark ] && suffix="-dark"
   screencapture -x -o -l "$id" "$OUT/$name$suffix.png"
+  # Peers show real swarm IP addresses: downscale to the published 1600px width, then pixelate them.
+  if [ "$name" = peers ]; then sips -Z 1600 "$OUT/$name$suffix.png" >/dev/null; "$WORK/pixelate-peers" "$OUT/$name$suffix.png"; fi
   echo "captured $name$suffix"
 }
 
