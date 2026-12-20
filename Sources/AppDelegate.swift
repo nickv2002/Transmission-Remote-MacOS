@@ -515,6 +515,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             .submenu = queueSub
 
         torrentMenu.addItem(withTitle: String(localized: "Bandwidth Group…"), action: #selector(MainWindowController.assignBandwidthGroupSelected(_:)), keyEquivalent: "")
+        torrentMenu.addItem(withTitle: String(localized: "Add Label…"), action: #selector(MainWindowController.addLabelSelected(_:)), keyEquivalent: "")
+        torrentMenu.addItem(withTitle: String(localized: "Remove Label…"), action: #selector(MainWindowController.removeLabelSelected(_:)), keyEquivalent: "")
         let prioritySub = NSMenu(title: String(localized: "Priority"))
         for p in [BandwidthPriority.high, .normal, .low] {
             prioritySub.addItem(withTitle: p.displayName,

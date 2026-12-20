@@ -202,6 +202,9 @@ struct AppConfig: Codable, Sendable, Equatable {
     /// Peers tab: show a Country column from the optional downloaded DB-IP
     /// database. Off by default; turning it on downloads the file (see `GeoIPStore`).
     var showPeerCountry: Bool
+    /// Labels (Transmission 3.00+): a sidebar group, an optional column and Add/Remove Label…
+    /// in the torrent menus. Off by default; off also stops requesting `labels` on every poll.
+    var showLabels: Bool
     /// Torrent list: show Down/Up as the average of the last three refreshes
     /// (`TorrentSpeedHistory`). Off by default: the daemon's rates, untouched.
     var smoothTorrentSpeeds: Bool
@@ -214,7 +217,7 @@ struct AppConfig: Codable, Sendable, Equatable {
     enum CodingKeys: String, CodingKey {
         case servers, refreshSeconds, currentServer, autoCheckForUpdates
         case removeTorrentFileMethod, showAddOptions, addLinksFromClipboard, filesFoldersFirst
-        case showPieceMap, showPeerCountry, smoothTorrentSpeeds, notifyOnDownloadCompletion
+        case showPieceMap, showPeerCountry, showLabels, smoothTorrentSpeeds, notifyOnDownloadCompletion
         case titleBar, toolbarLabels
         case toolbarLayout   // legacy single "default"/"compact" setting, decode-only
     }
@@ -227,6 +230,7 @@ struct AppConfig: Codable, Sendable, Equatable {
          filesFoldersFirst: Bool = true,
          showPieceMap: Bool = true,
          showPeerCountry: Bool = false,
+         showLabels: Bool = false,
          smoothTorrentSpeeds: Bool = false,
          notifyOnDownloadCompletion: Bool = false,
          toolbarLayout: ToolbarLayout = .default) {
@@ -240,6 +244,7 @@ struct AppConfig: Codable, Sendable, Equatable {
         self.filesFoldersFirst = filesFoldersFirst
         self.showPieceMap = showPieceMap
         self.showPeerCountry = showPeerCountry
+        self.showLabels = showLabels
         self.smoothTorrentSpeeds = smoothTorrentSpeeds
         self.notifyOnDownloadCompletion = notifyOnDownloadCompletion
         self.toolbarLayout = toolbarLayout
@@ -305,6 +310,7 @@ struct AppConfig: Codable, Sendable, Equatable {
         filesFoldersFirst = try c.decodeIfPresent(Bool.self, forKey: .filesFoldersFirst) ?? true
         showPieceMap = try c.decodeIfPresent(Bool.self, forKey: .showPieceMap) ?? true
         showPeerCountry = try c.decodeIfPresent(Bool.self, forKey: .showPeerCountry) ?? false
+        showLabels = try c.decodeIfPresent(Bool.self, forKey: .showLabels) ?? false
         smoothTorrentSpeeds = try c.decodeIfPresent(Bool.self, forKey: .smoothTorrentSpeeds) ?? false
         notifyOnDownloadCompletion = try c.decodeIfPresent(Bool.self, forKey: .notifyOnDownloadCompletion) ?? false
         // Raw string, like `removeTorrentFileMethod`: unknown values fall back.
@@ -332,6 +338,7 @@ struct AppConfig: Codable, Sendable, Equatable {
         try c.encode(filesFoldersFirst, forKey: .filesFoldersFirst)
         try c.encode(showPieceMap, forKey: .showPieceMap)
         try c.encode(showPeerCountry, forKey: .showPeerCountry)
+        try c.encode(showLabels, forKey: .showLabels)
         try c.encode(smoothTorrentSpeeds, forKey: .smoothTorrentSpeeds)
         try c.encode(notifyOnDownloadCompletion, forKey: .notifyOnDownloadCompletion)
         try c.encode(toolbarLayout.titleBar, forKey: .titleBar)

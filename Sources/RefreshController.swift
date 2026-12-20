@@ -453,8 +453,10 @@ final class RefreshController {
         // cold paint; later polls request the base fields plus the groups whose
         // columns or tab are on screen.
         let firstFetch = !hasFetchedTorrentsOnce
+        // Labels are asked for only once the session says the daemon has them.
+        let wanted = session?.supportsLabels == true ? fieldGroups : fieldGroups.subtracting(.labels)
         let fields = firstFetch ? Torrent.firstFetchFields
-            : Torrent.fields(for: notifiesCompletions ? fieldGroups.union(.completion) : fieldGroups)
+            : Torrent.fields(for: notifiesCompletions ? wanted.union(.completion) : wanted)
         let started = Date()
 
         do {

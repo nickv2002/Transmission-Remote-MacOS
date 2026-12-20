@@ -282,6 +282,8 @@ extension MainWindowController: NSToolbarDelegate, NSToolbarItemValidation, NSMe
         priorityItem.submenu = priorityMenu
 
         menu.addItem(withTitle: String(localized: "Bandwidth Group…"), action: #selector(assignBandwidthGroupSelected(_:)), keyEquivalent: "")
+        menu.addItem(withTitle: String(localized: "Add Label…"), action: #selector(addLabelSelected(_:)), keyEquivalent: "")
+        menu.addItem(withTitle: String(localized: "Remove Label…"), action: #selector(removeLabelSelected(_:)), keyEquivalent: "")
 
         menu.addItem(.separator())
         menu.addItem(withTitle: String(localized: "Reveal in Finder"), action: #selector(revealInFinderSelected(_:)), keyEquivalent: "r")
@@ -337,6 +339,9 @@ extension MainWindowController: NSToolbarDelegate, NSToolbarItemValidation, NSMe
             menuItem.state = (menuItem.tag == searchMode.rawValue) ? .on : .off
             return true
         }
+        if menuItem.action == #selector(addLabelSelected(_:)) || menuItem.action == #selector(removeLabelSelected(_:)) {
+            menuItem.isHidden = !showLabels   // labels are opt-in: no trace while off
+        }
         return validate(action: menuItem.action, sender: menuItem)
     }
 
@@ -377,6 +382,10 @@ extension MainWindowController: NSToolbarDelegate, NSToolbarItemValidation, NSMe
             return true
         case #selector(renameSelected(_:)):
             return selection.count == 1
+        case #selector(addLabelSelected(_:)):
+            return labelsAvailable
+        case #selector(removeLabelSelected(_:)):
+            return labelsAvailable && selection.contains { !$0.labels.isEmpty }
         case #selector(verifySelected(_:)), #selector(reannounceSelected(_:)),
              #selector(queueMoveSelected(_:)), #selector(setPrioritySelected(_:)):
             return true
@@ -741,7 +750,7 @@ extension MainWindowController: NSToolbarDelegate, NSToolbarItemValidation, NSMe
 
     /// Runs an RPC call against the live client, then refreshes. Errors surface
     /// as an alert.
-    private func runRPC(_ body: @escaping (TransmissionClient) async throws -> Void) {
+    func runRPC(_ body: @escaping (TransmissionClient) async throws -> Void) {
         guard let client = refresh.activeClient else { return }
         Task { @MainActor in
             do {

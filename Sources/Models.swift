@@ -140,6 +140,8 @@ struct Torrent: Codable, Sendable, Identifiable, Equatable {
     let seedRatioLimit: Double
     let seedRatioModeRaw: Int
     let recheckProgress: Double
+    /// Only in the `.labels` group; empty when not requested or the daemon has none.
+    let labels: [String]
 
     enum CodingKeys: String, CodingKey {
         case id
@@ -176,6 +178,7 @@ struct Torrent: Codable, Sendable, Identifiable, Equatable {
         case seedRatioLimit
         case seedRatioModeRaw = "seedRatioMode"
         case recheckProgress
+        case labels
     }
 
     /// Tolerant decode: identity/display fields are required, but the heavier or
@@ -221,6 +224,7 @@ struct Torrent: Codable, Sendable, Identifiable, Equatable {
         seedRatioLimit = try c.decodeIfPresent(Double.self, forKey: .seedRatioLimit) ?? 0
         seedRatioModeRaw = try c.decodeIfPresent(Int.self, forKey: .seedRatioModeRaw) ?? 0
         recheckProgress = try c.decodeIfPresent(Double.self, forKey: .recheckProgress) ?? 0
+        labels = (try? c.decodeIfPresent([String].self, forKey: .labels)) ?? []
     }
 
     var status: TorrentStatus { TorrentStatus(rawValue: statusRaw) ?? .stopped }
@@ -427,6 +431,8 @@ struct Torrent: Codable, Sendable, Identifiable, Equatable {
         /// What `DownloadCompletionDetector` needs on top of the base fields; asked
         /// for only while download notifications are on.
         static let completion = FieldGroups(rawValue: 1 << 8)
+        /// Labels column and sidebar group; only while labels are switched on.
+        static let labels = FieldGroups(rawValue: 1 << 9)
         /// Every group the UI asks for, in request order (`.completion` is the
         /// poll's own and comes last).
         static let ordered: [FieldGroups] = [.seedsAndPeers, .uploaded, .ratioLimit, .added, .info, .completed,
@@ -454,6 +460,7 @@ struct Torrent: Codable, Sendable, Identifiable, Equatable {
         case .seedingTime: return ["secondsSeeding"]
         case .lastActivity: return ["activityDate"]
         case .completion: return ["downloadedEver", "metadataPercentComplete"]
+        case .labels: return ["labels"]
         case .info: return ["peersConnected", "peersSendingToUs", "peersGettingFromUs", "addedDate",
                             "comment", "doneDate", "activityDate", "downloadedEver", "uploadedEver"]
         default: return []
@@ -463,7 +470,7 @@ struct Torrent: Codable, Sendable, Identifiable, Equatable {
     /// The `torrent-get` field list for the given groups: the base fields plus each
     /// requested group's fields, de-duplicated in first-seen order.
     static func fields(for groups: FieldGroups) -> [String] {
-        let all = baseFields + (FieldGroups.ordered + [.completion])
+        let all = baseFields + (FieldGroups.ordered + [.completion, .labels])
             .filter { groups.contains($0) }
             .flatMap(groupFields)
         var seen = Set<String>()
@@ -708,6 +715,7 @@ struct TransmissionRPCCapabilities: Sendable {
     }
 
     var supportsSeedIdle: Bool { allows(3, 4, legacy: 10) }
+    var supportsLabels: Bool { allows(5, 0, legacy: 16) }
     var supportsTrackerList: Bool { allows(5, 3, legacy: 17) }
     var supportsGroups: Bool { allows(5, 3, legacy: 17) }
     var supportsPortProtocol: Bool { allows(6, 0, legacy: 18) }
@@ -751,13 +759,15 @@ struct SessionInfo: Codable, Sendable {
     let altSpeedUp: Int?
     /// Bytes per "KB" on this daemon (1000 on Transmission 4.x).
     let speedBytes: Int?
+    let rpcVersion: Int?
+    let rpcSemver: String?
 
     init(
         version: String, downloadDir: String? = nil,
         speedLimitDown: Int? = nil, speedLimitDownEnabled: Bool? = nil,
         speedLimitUp: Int? = nil, speedLimitUpEnabled: Bool? = nil,
         altSpeedEnabled: Bool? = nil, altSpeedDown: Int? = nil, altSpeedUp: Int? = nil,
-        speedBytes: Int? = nil
+        speedBytes: Int? = nil, rpcVersion: Int? = nil, rpcSemver: String? = nil
     ) {
         self.version = version
         self.downloadDir = downloadDir
@@ -769,6 +779,8 @@ struct SessionInfo: Codable, Sendable {
         self.altSpeedDown = altSpeedDown
         self.altSpeedUp = altSpeedUp
         self.speedBytes = speedBytes
+        self.rpcVersion = rpcVersion
+        self.rpcSemver = rpcSemver
     }
 
     enum CodingKeys: String, CodingKey {
@@ -782,6 +794,8 @@ struct SessionInfo: Codable, Sendable {
         case altSpeedDown = "alt-speed-down"
         case altSpeedUp = "alt-speed-up"
         case units
+        case rpcVersion = "rpc-version"
+        case rpcSemver = "rpc-version-semver"
     }
 
     private struct Units: Codable {
@@ -801,6 +815,8 @@ struct SessionInfo: Codable, Sendable {
         altSpeedDown = try c.decodeIfPresent(Int.self, forKey: .altSpeedDown)
         altSpeedUp = try c.decodeIfPresent(Int.self, forKey: .altSpeedUp)
         speedBytes = try c.decodeIfPresent(Units.self, forKey: .units)?.speedBytes
+        rpcVersion = try c.decodeIfPresent(Int.self, forKey: .rpcVersion)
+        rpcSemver = try? c.decode(String.self, forKey: .rpcSemver)
     }
 
     func encode(to encoder: Encoder) throws {
@@ -815,7 +831,12 @@ struct SessionInfo: Codable, Sendable {
         try c.encodeIfPresent(altSpeedDown, forKey: .altSpeedDown)
         try c.encodeIfPresent(altSpeedUp, forKey: .altSpeedUp)
         try c.encodeIfPresent(speedBytes.map { Units(speedBytes: $0) }, forKey: .units)
+        try c.encodeIfPresent(rpcVersion, forKey: .rpcVersion)
+        try c.encodeIfPresent(rpcSemver, forKey: .rpcSemver)
     }
+
+    /// Torrent labels need Transmission 3.00 (RPC 16) or later.
+    var supportsLabels: Bool { TransmissionRPCCapabilities(semantic: rpcSemver, legacy: rpcVersion).supportsLabels }
 
     /// True when turtle ("alternative speed") mode is on.
     var isTurtleOn: Bool { altSpeedEnabled ?? false }

@@ -29,6 +29,7 @@ final class SettingsGeneralPane: NSObject, NSTextFieldDelegate {
     private let removeFileMethodPopup = NSPopUpButton()
     private let showAddOptionsBox = NSButton(checkboxWithTitle: String(localized: "Show options when adding torrents"), target: nil, action: nil)
     private let foldersFirstBox = NSButton(checkboxWithTitle: String(localized: "List folders before files in the Files tab"), target: nil, action: nil)
+    private let labelsBox = NSButton(checkboxWithTitle: String(localized: "Show torrent labels"), target: nil, action: nil)
     private let pieceMapBox = NSButton(checkboxWithTitle: String(localized: "Show piece map in the Info tab"), target: nil, action: nil)
     private let peerCountryBox = NSButton(checkboxWithTitle: String(localized: "Show peer countries in the Peers tab"), target: nil, action: nil)
     private let smoothSpeedsBox = NSButton(checkboxWithTitle: String(localized: "Smooth transfer speeds in the torrent list"), target: nil, action: nil)
@@ -84,6 +85,9 @@ final class SettingsGeneralPane: NSObject, NSTextFieldDelegate {
         foldersFirstBox.target = self
         foldersFirstBox.action = #selector(foldersFirstChanged)
         foldersFirstBox.toolTip = String(localized: "When sorting the Files tab by a column, keep folders above files. Off mixes them by the sort order.")
+        labelsBox.target = self
+        labelsBox.action = #selector(labelsChanged)
+        labelsBox.toolTip = String(localized: "Adds a Labels group to the sidebar, an optional Labels column, and Add Label… / Remove Label… to the torrent menus. Needs Transmission 3.00 or later.")
         pieceMapBox.target = self
         pieceMapBox.action = #selector(pieceMapChanged)
         pieceMapBox.toolTip = String(localized: "Show the progress bar and map of downloaded pieces at the top of the Info tab. Off also stops fetching the piece bitfield.")
@@ -141,6 +145,8 @@ final class SettingsGeneralPane: NSObject, NSTextFieldDelegate {
             attributionCaption(),
             smoothSpeedsBox,
             caption(String(localized: "Averages each torrent’s speed over its last three refreshes.")),
+            labelsBox,
+            caption(String(localized: "Labels are tags stored on the server. Off hides every label control and stops fetching them.")),
         ]
         let separator = NSBox()
         separator.boxType = .separator
@@ -243,6 +249,7 @@ final class SettingsGeneralPane: NSObject, NSTextFieldDelegate {
         showAddOptionsBox.state = editor.showAddOptions ? .on : .off
         foldersFirstBox.state = editor.filesFoldersFirst ? .on : .off
         pieceMapBox.state = editor.showPieceMap ? .on : .off
+        labelsBox.state = editor.showLabels ? .on : .off
         smoothSpeedsBox.state = editor.smoothTorrentSpeeds ? .on : .off
         clipboardBox.state = editor.addLinksFromClipboard ? .on : .off
         peerCountryBox.state = editor.showPeerCountry ? .on : .off
@@ -319,6 +326,7 @@ final class SettingsGeneralPane: NSObject, NSTextFieldDelegate {
     }
 
     @objc private func foldersFirstChanged() { let on = foldersFirstBox.state == .on; apply { $0.setFilesFoldersFirst(on) } }
+    @objc private func labelsChanged() { let on = labelsBox.state == .on; apply { $0.setShowLabels(on) } }
     @objc private func pieceMapChanged() { let on = pieceMapBox.state == .on; apply { $0.setShowPieceMap(on) } }
     @objc private func smoothSpeedsChanged() { let on = smoothSpeedsBox.state == .on; apply { $0.setSmoothTorrentSpeeds(on) } }
     @objc private func showAddOptionsChanged() { let on = showAddOptionsBox.state == .on; apply { $0.setShowAddOptions(on) } }

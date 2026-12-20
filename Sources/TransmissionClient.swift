@@ -391,6 +391,12 @@ actor TransmissionClient: ServerOptionsService, TorrentPropertiesService {
         try await sendIgnoringResult(method: move.rawValue, arguments: ["ids": ids])
     }
 
+    /// Replace the labels of the torrents named by `hashes` (stable across numeric-id reuse).
+    func setLabels(_ labels: [String], hashes: [String]) async throws {
+        guard !hashes.isEmpty else { return }
+        try await sendIgnoringResult(method: "torrent-set", arguments: ["ids": hashes, "labels": labels])
+    }
+
     func setBandwidthPriority(ids: [Int], priority: BandwidthPriority) async throws {
         try await sendIgnoringResult(
             method: "torrent-set",

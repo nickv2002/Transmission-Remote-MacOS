@@ -32,7 +32,7 @@ final class MainWindowController: NSWindowController {
     let peersTable = NSTableView()
 
     /// Source-list sidebar of status / tracker / folder filter groups.
-    let sidebar = SidebarController()
+    let sidebar: SidebarController
     /// Shown over the list when a search leaves no rows.
     let searchEmptyState = NSStackView()
     /// The active sidebar filter applied before the search filter.
@@ -107,6 +107,8 @@ final class MainWindowController: NSWindowController {
     /// Down/Up as shown in the list; passes raw rates through unless smoothing is on.
     private var speedHistory = TorrentSpeedHistory()
     var showPeerCountry = false
+    /// `AppConfig.showLabels`: every label control and the `labels` field are off without it.
+    private(set) var showLabels = false
     /// Settings: pick up a torrent link copied to the clipboard on activation.
     var addLinksFromClipboard = false
 
@@ -250,7 +252,7 @@ final class MainWindowController: NSWindowController {
     // Column identifiers double as sort keys.
     private enum Column: String, CaseIterable {
         case queue, name, size, remaining, status, progress, down, up, eta, ratio, uploaded, ratioLimit
-        case added, addedRelative, completed, seedingTime, lastActivity, tracker, error, seeds, peers, priority
+        case added, addedRelative, completed, seedingTime, lastActivity, tracker, error, seeds, peers, priority, labels
 
         /// The header menu, by topic. Every column but Name, which can't be hidden.
         static let menuGroups: [[Column]] = [
@@ -258,7 +260,7 @@ final class MainWindowController: NSWindowController {
             [.ratio, .ratioLimit, .uploaded, .seedingTime],
             [.seeds, .peers, .tracker],
             [.added, .addedRelative, .completed, .lastActivity],
-            [.queue, .status, .priority, .error],
+            [.queue, .status, .priority, .error, .labels],
         ]
 
         var title: String {
@@ -285,6 +287,7 @@ final class MainWindowController: NSWindowController {
             case .seeds: return String(localized: "Seeds")
             case .peers: return String(localized: "Peers")
             case .priority: return String(localized: "Priority")
+            case .labels: return String(localized: "Labels")
             }
         }
 
@@ -308,6 +311,7 @@ final class MainWindowController: NSWindowController {
             case .error: return 200
             case .seeds, .peers: return 70
             case .priority: return 70
+            case .labels: return 140
             }
         }
 
@@ -315,7 +319,7 @@ final class MainWindowController: NSWindowController {
         var hiddenByDefault: Bool {
             switch self {
             case .size, .remaining, .uploaded, .ratioLimit, .added, .addedRelative, .completed, .seedingTime, .lastActivity,
-                 .tracker, .error, .seeds, .peers, .priority: return true
+                 .tracker, .error, .seeds, .peers, .priority, .labels: return true
             default: return false
             }
         }
@@ -333,6 +337,8 @@ final class MainWindowController: NSWindowController {
         self.showPieceMap = config.showPieceMap
         self.speedHistory = TorrentSpeedHistory(isEnabled: config.smoothTorrentSpeeds)
         self.showPeerCountry = config.showPeerCountry
+        self.showLabels = config.showLabels
+        self.sidebar = SidebarController(showsLabels: config.showLabels)
         self.addLinksFromClipboard = config.addLinksFromClipboard
 
         let window = NSWindow(
@@ -398,6 +404,10 @@ final class MainWindowController: NSWindowController {
             rebuildDisplayed()
             tableView.reloadData()
             restoreSelection(selectedIds)
+        }
+        if showLabels != config.showLabels {
+            showLabels = config.showLabels
+            applyLabelsSetting()
         }
         if showPeerCountry != config.showPeerCountry {
             showPeerCountry = config.showPeerCountry
@@ -660,7 +670,7 @@ final class MainWindowController: NSWindowController {
             col.title = column.title
             col.fitWidth(atLeast: column.width)
             col.minWidth = 36
-            col.isHidden = column.hiddenByDefault
+            col.isHidden = column.hiddenByDefault || (column == .labels && !showLabels)
             col.sortDescriptorPrototype = NSSortDescriptor(key: column.rawValue, ascending: true)
             tableView.addTableColumn(col)
         }
@@ -673,6 +683,8 @@ final class MainWindowController: NSWindowController {
         // Persist column order / width / visibility across launches.
         tableView.autosaveName = "TorrentTable"
         tableView.autosaveTableColumns = true
+        // Restored visibility must not show an empty Labels column while labels are off.
+        if !showLabels { tableView.tableColumn(withIdentifier: Column.labels.identifier)?.isHidden = true }
         tableView.headerView?.menu = columnHeaderMenu()
 
         // Restore the saved sort order, if any.
@@ -716,6 +728,9 @@ final class MainWindowController: NSWindowController {
         if menu === tableView.menu { pinRows(in: menu) }
         if menu === filesOutline.menu { pinFiles(in: menu) }
         for item in menu.items {
+            if item.action == #selector(toggleColumn(_:)), item.representedObject as? String == Column.labels.rawValue {
+                item.isHidden = !showLabels
+            }
             guard let key = item.representedObject as? String,
                   let col = tableView.tableColumns.first(where: { $0.identifier.rawValue == key }) else { continue }
             item.state = col.isHidden ? .off : .on
@@ -1027,6 +1042,7 @@ final class MainWindowController: NSWindowController {
         case .seeds: return { $0.seedsConnected < $1.seedsConnected }
         case .peers: return { $0.peersConnectedForUpload < $1.peersConnectedForUpload }
         case .priority: return { $0.bandwidthPriorityRaw < $1.bandwidthPriorityRaw }
+        case .labels: return { $0.labels.joined(separator: ", ").localizedStandardCompare($1.labels.joined(separator: ", ")) == .orderedAscending }
         }
     }
 
@@ -1055,8 +1071,17 @@ final class MainWindowController: NSWindowController {
             default: break
             }
         }
+        if showLabels { groups.insert(.labels) }   // the sidebar group needs them too
         if detailTabView.selectedTabViewItem?.identifier as? String == "info" { groups.insert(.info) }
         return groups
+    }
+
+    /// Labels switched on or off in Settings: the sidebar group, the column and the
+    /// `labels` field follow. The column stays hidden until chosen in the header menu.
+    func applyLabelsSetting() {
+        sidebar.setShowsLabels(showLabels)
+        if !showLabels { tableView.tableColumn(withIdentifier: Column.labels.identifier)?.isHidden = true }
+        applyFieldGroups()
     }
 
     /// Re-reads which field groups the UI needs and triggers a poll straight away
@@ -1198,6 +1223,7 @@ final class MainWindowController: NSWindowController {
         case .seeds: return Formatters.peerCount(connected: t.seedsConnected, total: t.seedsTotal)
         case .peers: return Formatters.peerCount(connected: t.peersConnectedForUpload, total: t.leechersTotal)
         case .priority: return t.bandwidthPriority.displayName
+        case .labels: return t.labels.joined(separator: ", ")
         }
     }
 

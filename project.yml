@@ -113,6 +113,7 @@ targets:
       - path: Sources/FuzzyMatch.swift
       - path: Sources/Formatters.swift
       - path: Sources/Filtering.swift
+      - path: Sources/TorrentLabels.swift
       - path: Sources/Models.swift
       - path: Sources/TorrentSpeedHistory.swift
       - path: Sources/DownloadCompletionDetector.swift
@@ -167,6 +168,7 @@ targets:
       - path: Sources/MainWindowController+Pieces.swift
       - path: Sources/MainWindowController+Trackers.swift
       - path: Sources/MainWindowController+Properties.swift
+      - path: Sources/MainWindowController+Labels.swift
       - path: Sources/TorrentProperties.swift
       - path: Sources/TorrentPropertiesPane.swift
       - path: Sources/RateSparklineView.swift

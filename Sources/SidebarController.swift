@@ -1,9 +1,11 @@
 import AppKit
 
-/// One of the three reorderable top-level sidebar sections. The raw values are the
+/// One of the reorderable top-level sidebar sections. The raw values are the
 /// stable identifiers persisted in `UserDefaults` for the user's chosen order.
 enum SidebarGroup: String, CaseIterable, Sendable {
     case status, trackers, folders
+    /// Only present while labels are switched on (`AppConfig.showLabels`).
+    case labels
 }
 
 /// A source-list sidebar (`NSOutlineView`) that groups torrents by status,
@@ -50,7 +52,9 @@ final class SidebarController: NSObject {
     private(set) var selectedFilter: SidebarFilter = .all
 
     /// The persisted top-level section order.
-    private var groupOrder: [SidebarGroup] = SidebarController.loadGroupOrder()
+    private var groupOrder: [SidebarGroup]
+    /// Labels are opt-in: the section exists only while this is on.
+    private(set) var showsLabels: Bool
     /// The most recent torrents, retained so a reorder can rebuild without a poll.
     private var lastTorrents: [Torrent] = []
     /// Structural fingerprint of the last-built outline. When it's unchanged we
@@ -61,7 +65,9 @@ final class SidebarController: NSObject {
     private static let dragType =
         NSPasteboard.PasteboardType("com.nickvance.transmission-remote-mac.sidebarGroup")
 
-    override init() {
+    init(showsLabels: Bool = false) {
+        self.showsLabels = showsLabels
+        groupOrder = Self.loadGroupOrder(showsLabels: showsLabels)
         super.init()
         buildOutline()
     }
@@ -97,19 +103,35 @@ final class SidebarController: NSObject {
 
     // MARK: - Group order persistence
 
-    private static func loadGroupOrder() -> [SidebarGroup] {
-        let fallback: [SidebarGroup] = [.status, .trackers, .folders]
+    private static func loadGroupOrder(showsLabels: Bool) -> [SidebarGroup] {
+        let fallback: [SidebarGroup] = showsLabels ? [.status, .trackers, .folders, .labels] : [.status, .trackers, .folders]
         guard let raw = UserDefaults.standard.array(forKey: groupOrderKey) as? [String]
         else { return fallback }
         // Parse, dedupe, then append any missing sections so the result always
         // contains every group exactly once even if the stored value is stale.
         var seen = Set<SidebarGroup>()
         var result: [SidebarGroup] = []
-        for g in raw.compactMap({ SidebarGroup(rawValue: $0) }) where !seen.contains(g) {
+        for g in raw.compactMap({ SidebarGroup(rawValue: $0) }) where !seen.contains(g) && (showsLabels || g != .labels) {
             seen.insert(g); result.append(g)
         }
         for g in fallback where !seen.contains(g) { result.append(g) }
         return result
+    }
+
+
+    /// Show or hide the Labels section. It joins at the end the first time and keeps
+    /// its saved position after that; hiding drops it from the visible order.
+    func setShowsLabels(_ enabled: Bool) {
+        guard enabled != showsLabels else { return }
+        showsLabels = enabled
+        if enabled {
+            if !groupOrder.contains(.labels) { groupOrder.append(.labels) }
+        } else {
+            groupOrder.removeAll { $0 == .labels }
+            if case .label = selectedFilter { selectedFilter = .all; onFilterChange?(.all) }
+        }
+        currentSignature = ""
+        rebuild()
     }
 
     private func saveGroupOrder() {
@@ -161,15 +183,25 @@ final class SidebarController: NSObject {
                      symbol: "folder", filter: .folder(dir), count: folderCounts[dir] ?? 0)
             }
 
-        let byGroup: [SidebarGroup: Node] = [
+        var byGroup: [SidebarGroup: Node] = [
             .status: statusNode, .trackers: trackerNode, .folders: folderNode,
         ]
+        let labelCounts = showsLabels ? TorrentLabels.counts(in: torrents) : [:]
+        if showsLabels {
+            let labelNode = Node(title: String(localized: "Labels"), group: .labels)
+            labelNode.children = labelCounts.keys.sorted { $0.localizedStandardCompare($1) == .orderedAscending }.map { label in
+                Node(title: label, symbol: "tag", filter: .label(label), count: labelCounts[label] ?? 0)
+            }
+            byGroup[.labels] = labelNode
+        }
         let newGroups = groupOrder.compactMap { byGroup[$0] }
 
         // If the selected tracker/folder vanished, fall back to All.
         if case .tracker(let h) = selectedFilter, trackerCounts[h] == nil { selectedFilter = .all }
         if case .folder(let d) = selectedFilter,
            folderCounts[Torrent.normalizeDownloadDir(d)] == nil { selectedFilter = .all }
+
+        if case .label(let label) = selectedFilter, labelCounts[label] == nil { selectedFilter = .all }
 
         let signature = Self.signature(of: newGroups)
         if signature == currentSignature && !groups.isEmpty {
@@ -189,10 +221,12 @@ final class SidebarController: NSObject {
         // Structure changed (folders/trackers added/removed, or reordered): full
         // reload, but capture and restore the scroll offset around it.
         let savedOrigin = scrollView.contentView.bounds.origin
+        // The nodes are replaced, so remember which sections the user collapsed.
+        let collapsed = Set(groups.filter { !outlineView.isItemExpanded($0) }.compactMap(\.group))
         groups = newGroups
         currentSignature = signature
         outlineView.reloadData()
-        for group in groups where !outlineView.isItemExpanded(group) {
+        for group in groups where !outlineView.isItemExpanded(group) && !(group.group.map(collapsed.contains) ?? false) {
             outlineView.expandItem(group)
         }
         reselectActive()
@@ -216,6 +250,7 @@ final class SidebarController: NSObject {
         case .status(let s): return "s:\(s.rawValue)"
         case .tracker(let h): return "t:\(h)"
         case .folder(let d): return "f:\(d)"
+        case .label(let l): return "l:\(l)"
         }
     }
 
