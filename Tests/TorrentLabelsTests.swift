@@ -135,6 +135,15 @@ final class TorrentLabelsTests: XCTestCase {
         XCTAssertEqual(sidebar.selectedFilter, .all)
     }
 
+    func testLabelFieldCompletesFromExistingLabelsButTakesNewOnes() {
+        let field = MainWindowController.makeLabelField(suggestions: ["SICK", "linux"])
+        XCTAssertTrue(field.completes)
+        XCTAssertEqual(field.numberOfItems, 2)
+        XCTAssertTrue(field.isEditable)
+        field.stringValue = "brand new"
+        XCTAssertEqual(TorrentLabels.normalized(field.stringValue), "brand new")
+    }
+
     // MARK: Main window
 
     func testLabelControlsStayOutOfSightWhileOff() throws {

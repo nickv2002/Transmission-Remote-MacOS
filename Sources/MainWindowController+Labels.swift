@@ -20,7 +20,9 @@ extension MainWindowController {
         alert.addButton(withTitle: removing ? String(localized: "Remove") : String(localized: "Add"))
         alert.addButton(withTitle: String(localized: "Cancel"))
 
-        let field = NSComboBox(frame: NSRect(x: 0, y: 0, width: 300, height: 26))
+        let field = Self.makeLabelField(suggestions: TorrentLabels.counts(in: torrents).keys.sorted {
+            $0.localizedStandardCompare($1) == .orderedAscending
+        })
         let popup = NSPopUpButton(frame: NSRect(x: 0, y: 0, width: 300, height: 26))
         let counts = TorrentLabels.counts(in: selected)
         let count = selected.count
@@ -37,10 +39,6 @@ extension MainWindowController {
             alert.accessoryView = popup
         } else {
             // Suggest every label in use on this server, not only the selection's.
-            field.addItems(withObjectValues: TorrentLabels.counts(in: torrents).keys
-                .sorted { $0.localizedStandardCompare($1) == .orderedAscending })
-            field.placeholderString = String(localized: "Label")
-            field.setAccessibilityLabel(String(localized: "Label"))
             alert.accessoryView = field
             alert.window.initialFirstResponder = field
         }
@@ -60,6 +58,17 @@ extension MainWindowController {
             }
             self.applyLabelChange(change, hashes: hashes, server: server)
         }
+    }
+
+    /// A text field that completes as you type from the labels already in use ("si" offers
+    /// "SICK") and still takes any new name.
+    static func makeLabelField(suggestions: [String]) -> NSComboBox {
+        let field = NSComboBox(frame: NSRect(x: 0, y: 0, width: 300, height: 26))
+        field.completes = true
+        field.addItems(withObjectValues: suggestions)
+        field.placeholderString = String(localized: "Label")
+        field.setAccessibilityLabel(String(localized: "Label"))
+        return field
     }
 
     /// Plans from the torrents' labels as they are now, since a poll may have changed them
