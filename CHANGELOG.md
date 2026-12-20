@@ -7,7 +7,7 @@
 - Add a docs site and refresh the README, with screenshots from a Linux-distro test daemon
 - Pixelate peer addresses in the screenshot script itself
 - Fix the docs Install layout, say 3.00 and later, and call it a server instead of a daemon
-- Fold the server settings reference into Settings, leaving two pages: Servers and Settings
+- Docs: fold the server settings reference into the Settings page, leaving two pages: Servers and Settings
 - Link the docs from the Sparkle update and the GitHub release notes
 
 ## 2026.12.19.1 — 2026-12-19
