@@ -25,7 +25,7 @@ Full walkthrough with screenshots: **[nickv2002.github.io/Transmission-Remote-Ma
 - **Notifications** when downloads finish (opt-in), and optional speed smoothing in the list.
 - **Behind an access proxy:** sign in with Cloudflare Access (Managed OAuth) in your browser, or send custom HTTP headers whose values live in the Keychain. See [docs/CLOUDFLARE_ACCESS.md](docs/CLOUDFLARE_ACCESS.md).
 - **Remote → local path mappings**, so you can Reveal in Finder / Open files from the list when the download volume is mounted locally.
-- **A native Settings window** for the app and for each server's own settings, with one Apply and Revert per server. No config files. See [docs/SERVER_SETTINGS.md](docs/SERVER_SETTINGS.md).
+- **A native Settings window** for the app and for each server's own settings, with one Apply and Revert per server. No config files. See [docs/settings.md](docs/settings.md).
 - **Scriptable** through an AppleScript dictionary. A `.torrent` file saved to Downloads can be filed into a folder by your own rules with a recipe: [docs/FOLDER_ROUTING.md](docs/FOLDER_ROUTING.md).
 - Wondering why a feature isn't here? [docs/DECISIONS.md](docs/DECISIONS.md) lists what I chose not to build, or not yet, and why.
 
