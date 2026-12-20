@@ -374,7 +374,10 @@ extension SidebarController: NSOutlineViewDataSource {
     }
 
     func outlineView(_ outlineView: NSOutlineView, isItemExpandable item: Any) -> Bool {
-        !((item as? Node)?.children.isEmpty ?? true)
+        guard let node = item as? Node else { return false }
+        // Labels are fetched only while the section is open, so a collapsed one has no
+        // children yet; it must still be openable or it could never load them.
+        return node.group == .labels || !node.children.isEmpty
     }
 
     // MARK: Drag-to-reorder top-level sections
