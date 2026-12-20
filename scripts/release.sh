@@ -90,10 +90,11 @@ git push --tags
 
 echo "==> creating GitHub release"
 release_body_file="build/release-body.md"
+docs_link="Documentation: https://nickv2002.github.io/Transmission-Remote-MacOS/"
 if [[ -s "$release_summary_file" ]]; then
-  { cat "$release_summary_file"; echo; cat build/release-notes.md; } > "$release_body_file"
+  { cat "$release_summary_file"; echo; cat build/release-notes.md; echo; echo "$docs_link"; } > "$release_body_file"
 else
-  cp build/release-notes.md "$release_body_file"
+  { cat build/release-notes.md; echo; echo "$docs_link"; } > "$release_body_file"
 fi
 gh release create "$tag" "dist/Transmission.Remote-${version}.zip" \
   --repo nickv2002/Transmission-Remote-MacOS \

@@ -32,6 +32,9 @@ if [[ -n "$notes_lines" ]]; then
 else
   notes_html="<ul><li>See CHANGELOG for details.</li></ul>"
 fi
+# Sparkle shows this HTML, so the docs link has to live here; the GitHub body
+# gets the same link from scripts/release.sh.
+notes_html+="<p><a href=\"https://nickv2002.github.io/Transmission-Remote-MacOS/\">Documentation</a></p>"
 
 if [[ -n "$summary_file" && -s "$summary_file" ]]; then
   summary_html=$(python3 -I -c '
