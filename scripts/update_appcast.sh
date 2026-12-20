@@ -17,21 +17,35 @@ changelog="${repo_root}/CHANGELOG.md"
 
 pub_date=$(date -u +"%a, %d %b %Y %H:%M:%S +0000")
 
-# Extract bullet points for this version from CHANGELOG.md.
-# "## VERSION — DATE" starts the section; next "## " heading ends it.
-notes_lines=$(awk \
-  "/^## ${version} /{found=1; next} /^## /{if(found)exit} found && /^- /{print}" \
-  "$changelog")
-
-if [[ -n "$notes_lines" ]]; then
-  notes_html="<ul>"
+# Bullet points of one version's CHANGELOG.md section, as an HTML list.
+# "## VERSION — DATE" starts the section; the next "## " heading ends it.
+bullets_html() {
+  local lines
+  lines=$(awk \
+    "/^## $1 /{found=1; next} /^## /{if(found)exit} found && /^- /{print}" \
+    "$changelog")
+  [[ -n "$lines" ]] || return 0
+  local html="<ul>" line
   while IFS= read -r line; do
-    notes_html+="<li>${line#- }</li>"
-  done <<< "$notes_lines"
-  notes_html+="</ul>"
-else
-  notes_html="<ul><li>See CHANGELOG for details.</li></ul>"
-fi
+    html+="<li>${line#- }</li>"
+  done <<< "$lines"
+  printf '%s</ul>' "$html"
+}
+
+notes_html=$(bullets_html "$version")
+[[ -n "$notes_html" ]] || notes_html="<ul><li>See CHANGELOG for details.</li></ul>"
+
+# Sparkle's update window shows only the newest item's description, so the
+# previous releases are repeated here: people who skipped a few still see what
+# they missed. The appcast is static, so this is a fixed number, not "everything
+# since the installed version".
+earlier_releases=2
+for older in $(awk -v v="$version" -v n="$earlier_releases" \
+    '/^## /{if(seen && n-- > 0) print $2; if($2==v) seen=1}' "$changelog"); do
+  older_html=$(bullets_html "$older")
+  [[ -z "$older_html" ]] || notes_html+="<h4>${older}</h4>${older_html}"
+done
+
 # Sparkle shows this HTML, so the docs link has to live here; the GitHub body
 # gets the same link from scripts/release.sh.
 notes_html+="<p><a href=\"https://nickv2002.github.io/Transmission-Remote-MacOS/\">Documentation</a></p>"
