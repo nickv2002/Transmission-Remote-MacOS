@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026.12.19.2 — 2026-12-20
+
+- Update the decisions list: labels ported, folder rules and watch folder won't do
+- Keep the Labels sidebar section expandable while collapsed
+- Add a docs site and refresh the README, with screenshots from a Linux-distro test daemon
+- Pixelate peer addresses in the screenshot script itself
+- Fix the docs Install layout, say 3.00 and later, and call it a server instead of a daemon
+- Fold the server settings reference into Settings, leaving two pages: Servers and Settings
+- Link the docs from the Sparkle update and the GitHub release notes
+
 ## 2026.12.19.1 — 2026-12-19
 
 - Document the Homebrew install and add the app's data folder to the cask's zap list (#52)
