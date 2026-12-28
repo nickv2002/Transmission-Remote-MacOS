@@ -131,8 +131,9 @@ final class TorrentLabelsTests: XCTestCase {
     }
 
     func testLabelsAreOnlyFetchedWhileSomethingShowsThem() {
-        let sidebar = SidebarController()
+        // Before the sidebar reads it: other sidebar tests leave the section expanded.
         UserDefaults.standard.removeObject(forKey: "SidebarLabelsExpanded")
+        let sidebar = SidebarController()
         XCTAssertFalse(sidebar.needsLabels, "unsupported daemon")
         sidebar.setShowsLabels(true)
         var changes = 0
