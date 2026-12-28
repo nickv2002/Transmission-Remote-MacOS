@@ -16,7 +16,7 @@ Full walkthrough with screenshots: **[nickv2002.github.io/Transmission-Remote-Ma
 
 - **Live list.** State-coloured progress bars, sortable, hideable and reorderable columns, fuzzy or exact search, and a status bar with counts, free space and a rate graph.
 - **Actions.** Start / stop / force-start / rename / move / verify / queue-reorder / bandwidth priority / remove, from the toolbar, menus or right-click.
-- **Sidebar filters** by status, tracker, download folder and label, with live counts.
+- **Sidebar filters** by status, tracker, download folder and label, with live counts. ⌘-click or ⇧-click to combine them.
 - **Detail pane.** Info (piece map, speed graph), Files (per-file wanted and priority, folder actions), Trackers, Peers (flag legend, optional country column) and an editable **Properties** tab (⌘I) for per-torrent limits, seeding rules and trackers, across a multi-selection too.
 - **Labels** stored on the server, with Add / Remove, a sidebar group and an optional column. They cost nothing unless shown.
 - **Add torrents** via the toolbar, `File > Open` / `Open Location`, drag-and-drop, Finder's Open With, or `magnet:` links, with duplicate detection.

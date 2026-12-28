@@ -94,7 +94,6 @@ final class FilteringTests: XCTestCase {
 
     func testSidebarAllIsStatusAll() {
         XCTAssertEqual(SidebarFilter.all, .status(.all))
-        XCTAssertTrue(SidebarFilter.all.isAll)
     }
 
     func testMultiTrackerMatchesAnyCheckedTracker() {
@@ -145,7 +144,7 @@ final class FilteringTests: XCTestCase {
         ])
 
         let filter = SidebarFilter(
-            status: .downloading,
+            statuses: [.downloading],
             trackers: ["a.example", "b.example"],
             folders: ["/data/movies", "/data/tv"]
         )
@@ -155,64 +154,20 @@ final class FilteringTests: XCTestCase {
         XCTAssertFalse(filter.matches(wrongFolder))
     }
 
-    func testToggleNormalizeAndPrune() {
-        var filter = SidebarFilter.all
-        filter.toggleTracker("a.example")
-        filter.toggleTracker("b.example")
-        XCTAssertEqual(filter.trackers, ["a.example", "b.example"])
-
-        filter.toggleTracker("a.example")
-        XCTAssertEqual(filter.trackers, ["b.example"])
-
-        filter.toggleFolder("/data//movies/")
-        XCTAssertEqual(filter.singleFolder, "/data/movies")
-        filter.toggleFolder("/data/movies")
-        XCTAssertTrue(filter.folders.isEmpty)
-        XCTAssertNil(filter.singleFolder)
-
-        filter.toggleTracker("a.example")
-        filter.toggleFolder("/data/movies")
-        filter.toggleFolder("/data/tv")
-        filter.prune(validTrackers: ["b.example"], validFolders: ["/data/tv"])
-        XCTAssertEqual(filter.trackers, ["b.example"])
-        XCTAssertEqual(filter.folders, ["/data/tv"])
-        XCTAssertEqual(filter.singleFolder, "/data/tv")
+    func testStatusesMatchAnyAndAllIsEmpty() {
+        let stopped = TorrentFactory.make(["status": TorrentStatus.stopped.rawValue])
+        let downloading = TorrentFactory.make(["status": TorrentStatus.downloading.rawValue])
+        let filter = SidebarFilter(statuses: [.stopped, .downloading])
+        XCTAssertTrue(filter.matches(stopped))
+        XCTAssertTrue(filter.matches(downloading))
+        XCTAssertFalse(SidebarFilter.status(.stopped).matches(downloading))
+        XCTAssertEqual(SidebarFilter(statuses: [.all]), .all)
     }
 
-    func testExcludeAndInvertTrackersAndFolders() {
-        let allTrackers: Set<String> = ["a.example", "b.example", "c.example"]
-        var filter = SidebarFilter.all
-
-        // Excluding from an unfiltered category selects every other tracker.
-        filter.excludeTracker("a.example", among: allTrackers)
-        XCTAssertEqual(filter.trackers, ["b.example", "c.example"])
-
-        // Excluding a second tracker removes it while keeping the first excluded.
-        filter.excludeTracker("b.example", among: allTrackers)
-        XCTAssertEqual(filter.trackers, ["c.example"])
-
-        // Excluding the sole checked tracker flips to everything except it.
-        filter.excludeTracker("c.example", among: allTrackers)
-        XCTAssertEqual(filter.trackers, ["a.example", "b.example"])
-
-        // Inverting reverses checked vs unchecked.
-        filter.invertTrackers(among: allTrackers)
-        XCTAssertEqual(filter.trackers, ["c.example"])
-
-        // Inverting when nothing is checked is a no-op.
-        filter.trackers = []
-        filter.invertTrackers(among: allTrackers)
-        XCTAssertTrue(filter.trackers.isEmpty)
-
-        // Excluding when only one tracker exists is a no-op.
-        filter.excludeTracker("only.example", among: ["only.example"])
-        XCTAssertTrue(filter.trackers.isEmpty)
-
-        // Folders normalize paths on exclude and invert.
-        let allFolders: Set<String> = ["/data/movies/", "/data/tv", "/data/music"]
-        filter.excludeFolder("/data//movies/", among: allFolders)
-        XCTAssertEqual(filter.folders, ["/data/tv", "/data/music"])
-        filter.invertFolders(among: allFolders)
-        XCTAssertEqual(filter.folders, ["/data/movies"])
+    func testPruneKeepsSurvivingSelections() {
+        var filter = SidebarFilter(trackers: ["a.example", "b.example"], folders: ["/data/movies", "/data/tv"])
+        filter.prune(validTrackers: ["b.example"], validFolders: ["/data/tv"])
+        XCTAssertEqual(filter.trackers, ["b.example"])
+        XCTAssertEqual(filter.singleFolder, "/data/tv")
     }
 }

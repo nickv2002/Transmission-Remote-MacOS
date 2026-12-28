@@ -71,30 +71,28 @@ enum StatusFilter: String, CaseIterable, Sendable {
     }
 }
 
-/// The active sidebar filter applied to the torrent list: one status plus any
-/// combination of checked trackers, download folders, and labels.
-///
-/// Multiple selections within Trackers, Folders, or Labels match with OR (any
-/// checked item in that section), while sections combine with AND — matching
-/// standard faceted filtering.
+/// The active sidebar filter applied to the torrent list: whatever rows are
+/// selected in the sidebar. Rows within a section match with OR, sections
+/// combine with AND, and an empty section doesn't filter.
 struct SidebarFilter: Equatable, Sendable {
-    var status: StatusFilter
+    /// Never contains `.all`: "all" is the empty set.
+    var statuses: Set<StatusFilter>
     var trackers: Set<String>
     /// Normalized via `Torrent.normalizeDownloadDir(_:)` so path variants
     /// (e.g. trailing slashes) deduplicate and match consistently.
     var folders: Set<String>
     var labels: Set<String>
 
-    init(status: StatusFilter = .all, trackers: Set<String> = [], folders: Set<String> = [],
+    init(statuses: Set<StatusFilter> = [], trackers: Set<String> = [], folders: Set<String> = [],
          labels: Set<String> = []) {
-        self.status = status
+        self.statuses = statuses.subtracting([.all])
         self.trackers = trackers
         self.folders = Set(folders.map(Torrent.normalizeDownloadDir))
         self.labels = labels
     }
 
     static func status(_ status: StatusFilter) -> SidebarFilter {
-        SidebarFilter(status: status)
+        SidebarFilter(statuses: [status])
     }
 
     static func tracker(_ host: String) -> SidebarFilter {
@@ -112,129 +110,42 @@ struct SidebarFilter: Equatable, Sendable {
     /// The default "show everything" filter.
     static let all = SidebarFilter()
 
-    var isAll: Bool {
-        status == .all && trackers.isEmpty && folders.isEmpty && labels.isEmpty
-    }
-
-    /// The single filtered download folder when exactly one folder is checked,
+    /// The single filtered download folder when exactly one folder is selected,
     /// used to point the status bar's free-space readout at that mount.
     var singleFolder: String? {
         folders.count == 1 ? folders.first : nil
     }
 
-    func containsTracker(_ host: String) -> Bool {
-        trackers.contains(host)
-    }
-
-    func containsFolder(_ dir: String) -> Bool {
-        folders.contains(Torrent.normalizeDownloadDir(dir))
-    }
-
-    func containsLabel(_ label: String) -> Bool {
-        labels.contains(label)
-    }
-
     func matchesStatus(_ t: Torrent) -> Bool {
-        status.matches(t)
+        statuses.isEmpty || statuses.contains { $0.matches(t) }
     }
 
-    func matchesTrackers(_ t: Torrent) -> Bool {
-        trackers.isEmpty || (t.trackerHost.map { trackers.contains($0) } ?? false)
+    /// Takes the already-derived host, so the sidebar can parse it once per torrent.
+    func matchesTracker(host: String?) -> Bool {
+        trackers.isEmpty || (host.map { trackers.contains($0) } ?? false)
     }
 
-    func matchesFolders(_ t: Torrent) -> Bool {
-        folders.isEmpty || folders.contains(t.normalizedDownloadDir)
+    func matchesFolder(_ normalizedDir: String) -> Bool {
+        folders.isEmpty || folders.contains(normalizedDir)
     }
 
     func matchesLabels(_ t: Torrent) -> Bool {
         labels.isEmpty || t.labels.contains(where: { labels.contains($0) })
     }
 
+    /// Cheapest checks first: the tracker host and folder are derived on each read.
     func matches(_ t: Torrent) -> Bool {
-        matchesStatus(t) && matchesTrackers(t) && matchesFolders(t) && matchesLabels(t)
+        matchesStatus(t) && matchesLabels(t)
+            && (trackers.isEmpty || matchesTracker(host: t.trackerHost))
+            && (folders.isEmpty || matchesFolder(t.normalizedDownloadDir))
     }
 
-    /// Toggle a tracker host in the filter.
-    mutating func toggleTracker(_ host: String) {
-        Self.toggle(host, in: &trackers)
-    }
-
-    /// Toggle a download folder (normalized) in the filter.
-    mutating func toggleFolder(_ dir: String) {
-        Self.toggle(Torrent.normalizeDownloadDir(dir), in: &folders)
-    }
-
-    /// Toggle a label in the filter.
-    mutating func toggleLabel(_ label: String) {
-        Self.toggle(label, in: &labels)
-    }
-
-    /// Drop any checked trackers, folders, or labels that no longer exist on the
+    /// Drop any selected trackers, folders, or labels that no longer exist on the
     /// server, keeping the rest of the selection intact.
     mutating func prune(validTrackers: Set<String>, validFolders: Set<String>,
                         validLabels: Set<String>? = nil) {
         trackers.formIntersection(validTrackers)
         folders.formIntersection(validFolders)
         if let validLabels { labels.formIntersection(validLabels) }
-    }
-
-    /// Exclude `host` from the tracker filter: when nothing (or only `host`, or
-    /// a subset not containing `host`) is checked, checks every tracker in
-    /// `allTrackers` except `host`; when multiple trackers including `host` are
-    /// already checked, unchecks `host` so prior exclusions stay excluded.
-    mutating func excludeTracker(_ host: String, among allTrackers: Set<String>) {
-        Self.exclude(host, in: &trackers, among: allTrackers)
-    }
-
-    /// Reverse the checked trackers against `allTrackers`. No-op while no
-    /// trackers are checked (inverting an unfiltered section would check all).
-    mutating func invertTrackers(among allTrackers: Set<String>) {
-        Self.invert(&trackers, among: allTrackers)
-    }
-
-    /// Exclude `dir` (normalized) from the folder filter, matching
-    /// `excludeTracker(_:among:)`.
-    mutating func excludeFolder(_ dir: String, among allFolders: Set<String>) {
-        Self.exclude(
-            Torrent.normalizeDownloadDir(dir),
-            in: &folders,
-            among: Set(allFolders.map(Torrent.normalizeDownloadDir))
-        )
-    }
-
-    /// Reverse the checked folders against `allFolders`.
-    mutating func invertFolders(among allFolders: Set<String>) {
-        Self.invert(&folders, among: Set(allFolders.map(Torrent.normalizeDownloadDir)))
-    }
-
-    /// Check every label in `allLabels` other than `label`. Because a torrent
-    /// can carry multiple labels (or none), this selects other labels rather
-    /// than strictly excluding torrents that also carry `label`.
-    mutating func selectOtherLabels(except label: String, among allLabels: Set<String>) {
-        guard allLabels.count > 1 else { return }
-        labels = allLabels.subtracting([label])
-    }
-
-    /// Reverse the checked labels against `allLabels`.
-    mutating func invertLabels(among allLabels: Set<String>) {
-        Self.invert(&labels, among: allLabels)
-    }
-
-    private static func toggle(_ value: String, in selected: inout Set<String>) {
-        if !selected.insert(value).inserted { selected.remove(value) }
-    }
-
-    private static func exclude(_ value: String, in selected: inout Set<String>, among all: Set<String>) {
-        guard all.count > 1 else { return }
-        if selected.count > 1, selected.contains(value) {
-            selected.remove(value)
-        } else {
-            selected = all.subtracting([value])
-        }
-    }
-
-    private static func invert(_ selected: inout Set<String>, among all: Set<String>) {
-        guard !selected.isEmpty else { return }
-        selected = all.subtracting(selected)
     }
 }

@@ -36,10 +36,7 @@ final class MainWindowController: NSWindowController {
     /// Shown over the list when a search leaves no rows.
     let searchEmptyState = NSStackView()
     /// The active sidebar filter applied before the search filter.
-    private var activeFilter: SidebarFilter = .all
-    /// True while `applyTorrents` is updating the list, so a sidebar prune
-    /// updates `activeFilter` without triggering a redundant table reload.
-    private var isApplyingTorrents = false
+    private var activeFilter: SidebarFilter { sidebar.selectedFilter }
     /// Lowercased hashes `reveal(hashes:)` is still waiting to select.
     private var pendingReveal: Set<String> = []
 
@@ -561,7 +558,7 @@ final class MainWindowController: NSWindowController {
         split.autosaveName = "DetailSplit"
 
         // Sidebar filter groups, then the table/detail split, side by side.
-        sidebar.onFilterChange = { [weak self] filter in self?.applyFilter(filter) }
+        sidebar.onFilterChange = { [weak self] _ in self?.applyFilter() }
         sidebar.onLabelsExpansionChange = { [weak self] in self?.applyFieldGroups() }
         refresh.onSessionChanged = { [weak self] in
             guard let self else { return }
@@ -801,10 +798,10 @@ final class MainWindowController: NSWindowController {
         torrents = incoming
         speedHistory.observe(incoming)
         sortTorrents()
-        isApplyingTorrents = true
+        // These can drop vanished selections from the filter without reporting it.
         sidebar.setShowsLabels(labelsAvailable)
         sidebar.update(with: torrents)
-        isApplyingTorrents = false
+        refresh.fieldGroups = requiredFieldGroups()
         rebuildDisplayed()
         if displayed.map(\.id) == previousIds {
             // Same rows in the same order: refresh cell content in place.
@@ -821,6 +818,7 @@ final class MainWindowController: NSWindowController {
             restoreSelection(selectedIds)
         }
         updateDetail()
+        updateFreeSpaceTarget()
         loadDetailTabsIfNeeded()
         updateStatusBar(state: refresh.state)
         window?.toolbar?.validateVisibleItems()
@@ -900,17 +898,9 @@ final class MainWindowController: NSWindowController {
         tableView.selectRowIndexes(rows, byExtendingSelection: false)
     }
 
-    /// Apply a sidebar filter selection and re-render the list.
-    private func applyFilter(_ filter: SidebarFilter) {
-        guard filter != activeFilter else { return }
-        activeFilter = filter
+    /// Re-render the list after the sidebar filter changes.
+    private func applyFilter() {
         updateFreeSpaceTarget()
-        // During a torrent refresh, `applyTorrents` finishes rebuilding the
-        // table, selection, detail pane, and status bar in one pass.
-        if isApplyingTorrents {
-            refresh.fieldGroups = requiredFieldGroups()
-            return
-        }
         applyFieldGroups()
         let ids = selectedTorrentIds()
         rebuildDisplayed()

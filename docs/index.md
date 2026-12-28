@@ -23,7 +23,7 @@ title: Transmission Remote for macOS
   <div class="grid">
     <div class="card"><h3>A live list</h3><p>State-coloured progress bars, sortable, hideable and reorderable columns, fuzzy search, and a status bar with counts, free space and a speed graph.
       <a href="{{ site.baseurl }}/torrent-list/">The torrent list</a></p></div>
-    <div class="card"><h3>Filter the way you think</h3><p>The sidebar groups torrents by status, tracker, download folder and label, with live counts. Reorder or collapse the groups.</p></div>
+    <div class="card"><h3>Filter the way you think</h3><p>The sidebar groups torrents by status, tracker, download folder and label, with live counts. ⌘-click to combine filters. Reorder or collapse the groups.</p></div>
     <div class="card"><h3>A detail pane</h3><p>Info with a piece map and speed graph, a Files tree with priorities, Trackers, Peers, and editable Properties.
       <a href="{{ site.baseurl }}/details/">The details pane</a></p></div>
     <div class="card"><h3>Many servers, many addresses</h3><p>Switch servers with ⌘1 to ⌘0. Give one server several addresses, for example a LAN IP and Tailscale, and it uses the first that answers.
