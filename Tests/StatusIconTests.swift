@@ -1,4 +1,5 @@
 import AppKit
+import Foundation
 import Testing
 
 
@@ -21,17 +22,16 @@ struct StatusIconTests {
         #expect(TorrentFactory.make(["status": TorrentStatus.stopped.rawValue, "isFinished": true, "error": 3, "errorString": "No space left"]).statusIcon == .error)
     }
 
-    @Test func seedingAndFinishedUseDistinctColorsAndSymbols() {
-        #expect(TorrentStatusIcon.seeding.symbolName != TorrentStatusIcon.finished.symbolName)
-        #expect(TorrentStatusIcon.seeding.color == .systemGreen)
-        #expect(TorrentStatusIcon.finished.color == .secondaryLabelColor)
-    }
-
-    @Test func everyStatusIconResolvesToASystemSymbol() {
-        for icon in TorrentStatusIcon.allCases {
-            #expect(NSImage(systemSymbolName: icon.symbolName, accessibilityDescription: nil) != nil,
-                    "Missing SF Symbol \(icon.symbolName)")
+    @Test func sharedStatesMatchTheSidebar() {
+        let pairs: [(TorrentStatusIcon, StatusFilter)] = [
+            (.error, .error), (.downloading, .downloading), (.finished, .completed),
+            (.queued, .waiting), (.stopped, .stopped),
+        ]
+        for (icon, filter) in pairs {
+            #expect(icon.symbolName == filter.symbol)
+            #expect(icon.color == filter.color)
         }
+        #expect(Set(TorrentStatusIcon.allCases.map(\.symbolName)).count == TorrentStatusIcon.allCases.count)
     }
 
     @Test func iconDescriptionUsesErrorDetailOrStatusName() {
@@ -50,18 +50,18 @@ struct StatusIconTests {
         cell.configure(name: "Linux ISO", icon: .downloading, description: "Downloading")
         #expect(cell.imageView?.image != nil)
         #expect(cell.imageView?.toolTip == "Downloading")
-        #expect(cell.iconTintColor == .controlAccentColor)
+        #expect(cell.imageView?.contentTintColor == .controlAccentColor)
 
         cell.backgroundStyle = .emphasized
-        #expect(cell.iconTintColor == .alternateSelectedControlTextColor)
+        #expect(cell.imageView?.contentTintColor == .alternateSelectedControlTextColor)
 
         // Reconfiguring a selected cell keeps the emphasized selection tint.
         cell.configure(name: "Broken ISO", icon: .error, description: "[2] Tracker error")
-        #expect(cell.iconTintColor == .alternateSelectedControlTextColor)
+        #expect(cell.imageView?.contentTintColor == .alternateSelectedControlTextColor)
         #expect(cell.imageView?.toolTip == "[2] Tracker error")
 
         cell.backgroundStyle = .normal
-        #expect(cell.iconTintColor == .systemRed)
+        #expect(cell.imageView?.contentTintColor == .systemRed)
     }
 
     @Test func nameColumnRendersStatusIconBeforeName() throws {
@@ -76,16 +76,50 @@ struct StatusIconTests {
         let nameColumn = try #require(controller.tableView.tableColumn(withIdentifier: NSUserInterfaceItemIdentifier("name")))
         let downloadingCell = try #require(controller.tableView(controller.tableView, viewFor: nameColumn, row: 0) as? TorrentNameCellView)
         #expect(downloadingCell.textField?.stringValue == "Debian")
-        #expect(downloadingCell.iconTintColor == .controlAccentColor)
+        #expect(downloadingCell.imageView?.contentTintColor == .controlAccentColor)
         #expect(downloadingCell.imageView?.toolTip == TorrentStatus.downloading.displayName)
 
         let finishedCell = try #require(controller.tableView(controller.tableView, viewFor: nameColumn, row: 1) as? TorrentNameCellView)
         #expect(finishedCell.textField?.stringValue == "Mint")
-        #expect(finishedCell.iconTintColor == .secondaryLabelColor)
+        #expect(finishedCell.imageView?.contentTintColor == .systemGreen)
 
         let erroredCell = try #require(controller.tableView(controller.tableView, viewFor: nameColumn, row: 2) as? TorrentNameCellView)
         #expect(erroredCell.textField?.stringValue == "Broken")
-        #expect(erroredCell.iconTintColor == .systemRed)
+        #expect(erroredCell.imageView?.contentTintColor == .systemRed)
         #expect(erroredCell.imageView?.toolTip == "[2] Unregistered torrent")
+    }
+
+    @Test func turningIconsOffHidesEveryIconIncludingErrors() throws {
+        let cell = TorrentNameCellView()
+        cell.configure(name: "Broken", icon: .error, description: "[2] Tracker error")
+        cell.configure(name: "Broken", icon: nil, description: "[2] Tracker error")
+        #expect(cell.imageView?.isHidden == true)
+        #expect(cell.imageView?.toolTip == nil)
+
+        var config = AppConfig.default
+        config.showStatusIcons = false
+        let controller = MainWindowController(config: config)
+        defer { controller.window?.close() }
+        controller.refresh.onTorrents?([
+            TorrentFactory.make(["id": 1, "name": "Broken", "error": 2, "errorString": "Unregistered torrent"]),
+        ])
+        let column = try #require(controller.tableView.tableColumn(withIdentifier: NSUserInterfaceItemIdentifier("name")))
+        let row = try #require(controller.tableView(controller.tableView, viewFor: column, row: 0) as? TorrentNameCellView)
+        #expect(row.imageView?.isHidden == true)
+
+        config.showStatusIcons = true
+        controller.applyConfig(config)
+        let redrawn = try #require(controller.tableView(controller.tableView, viewFor: column, row: 0) as? TorrentNameCellView)
+        #expect(redrawn.imageView?.isHidden == false)
+    }
+
+    @Test func settingDefaultsOnAndRoundTrips() throws {
+        let missing = try JSONDecoder().decode(AppConfig.self, from: Data("{}".utf8))
+        #expect(missing.showStatusIcons)
+        var editor = SettingsEditor(.default)
+        let off = editor.setShowStatusIcons(false)
+        #expect(!off.showStatusIcons)
+        #expect(!editor.save().showStatusIcons)
+        #expect(try !PreferencesStore.decode(PreferencesStore.encode(off)).showStatusIcons)
     }
 }

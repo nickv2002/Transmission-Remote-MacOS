@@ -37,6 +37,7 @@ struct SettingsEditor: Equatable {
                                    showPeerCountry: config.showPeerCountry,
                                    smoothTorrentSpeeds: config.smoothTorrentSpeeds,
                                    notifyOnDownloadCompletion: config.notifyOnDownloadCompletion,
+                                   showStatusIcons: config.showStatusIcons,
                                    toolbarLayout: config.toolbarLayout)
         self.working = normalized
         self.savedBaseline = normalized
@@ -59,6 +60,7 @@ struct SettingsEditor: Equatable {
     var smoothTorrentSpeeds: Bool { working.smoothTorrentSpeeds }
     var notifyOnDownloadCompletion: Bool { working.notifyOnDownloadCompletion }
     var toolbarLayout: ToolbarLayout { working.toolbarLayout }
+    var showStatusIcons: Bool { working.showStatusIcons }
 
     func server(at index: Int) -> ServerConfig? {
         working.servers.indices.contains(index) ? working.servers[index] : nil
@@ -78,6 +80,7 @@ struct SettingsEditor: Equatable {
                   showPeerCountry: working.showPeerCountry,
                   smoothTorrentSpeeds: working.smoothTorrentSpeeds,
                   notifyOnDownloadCompletion: working.notifyOnDownloadCompletion,
+                  showStatusIcons: working.showStatusIcons,
                   toolbarLayout: working.toolbarLayout)
     }
 
@@ -153,6 +156,7 @@ struct SettingsEditor: Equatable {
                   filesFoldersFirst: c.filesFoldersFirst, showPieceMap: c.showPieceMap, showPeerCountry: c.showPeerCountry,
                   smoothTorrentSpeeds: c.smoothTorrentSpeeds,
                   notifyOnDownloadCompletion: c.notifyOnDownloadCompletion,
+                  showStatusIcons: c.showStatusIcons,
                   toolbarLayout: c.toolbarLayout)
     }
 
@@ -355,6 +359,11 @@ struct SettingsEditor: Equatable {
     @discardableResult
     mutating func setNotifyOnDownloadCompletion(_ enabled: Bool) -> AppConfig {
         applyImmediately(\.notifyOnDownloadCompletion, enabled)
+    }
+
+    @discardableResult
+    mutating func setShowStatusIcons(_ enabled: Bool) -> AppConfig {
+        applyImmediately(\.showStatusIcons, enabled)
     }
 
     @discardableResult

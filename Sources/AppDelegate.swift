@@ -13,6 +13,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                                          action: #selector(toggleToolbar(_:)), keyEquivalent: "")
     private let toolbarLabelsItem = NSMenuItem(title: String(localized: "Show Button Labels"),
                                                action: #selector(toggleToolbarLabels(_:)), keyEquivalent: "")
+    private let statusIconsItem = NSMenuItem(title: String(localized: "Show Status Icons"),
+                                             action: #selector(toggleStatusIcons(_:)), keyEquivalent: "")
     /// The one Settings window (General + per-server settings), created lazily on first open.
     private var settingsController: SettingsWindowController?
     private var statisticsController: ServerStatisticsWindowController?
@@ -465,6 +467,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let viewMenuItem = NSMenuItem()
         mainMenu.addItem(viewMenuItem)
         let viewMenu = NSMenu(title: String(localized: "View"))
+        statusIconsItem.target = self
+        viewMenu.addItem(statusIconsItem)
+        viewMenu.addItem(.separator())
         // Three checkable toggles, all "Show …": the two layout settings and the toolbar itself.
         titleBarItem.target = self
         viewMenu.addItem(titleBarItem)
@@ -702,6 +707,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         setToolbarLayout(layout)
     }
 
+    @objc private func toggleStatusIcons(_ sender: NSMenuItem) {
+        config.showStatusIcons.toggle()
+        persistConfigChange()
+        settingsController?.showStatusIcons(config.showStatusIcons)
+    }
+
     /// Persist toolbar-picker and View menu changes, and mirror them in Settings.
     private func setToolbarLayout(_ layout: ToolbarLayout) {
         config.toolbarLayout = layout
@@ -756,6 +767,7 @@ extension AppDelegate: NSMenuItemValidation {
                 return false
             }
             item.state = config.toolbarLayout.showsTitle ? .on : .off
+        case statusIconsItem: item.state = config.showStatusIcons ? .on : .off
         case toolbarLabelsItem: item.state = config.toolbarLayout.showsLabels ? .on : .off
         case toolbarItem:
             let toolbar = NSApp.keyWindow?.toolbar

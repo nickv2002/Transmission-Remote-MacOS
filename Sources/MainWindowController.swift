@@ -104,6 +104,8 @@ final class MainWindowController: NSWindowController {
     var filesFoldersFirst = true
     /// Settings → General: show the Info tab's piece-map row (`+Pieces.swift`).
     var showPieceMap = true
+    /// View ▸ Show Status Icons.
+    private var showStatusIcons = true
     /// Down/Up as shown in the list; passes raw rates through unless smoothing is on.
     private var speedHistory = TorrentSpeedHistory()
     var showPeerCountry = false
@@ -333,6 +335,7 @@ final class MainWindowController: NSWindowController {
         self.showAddOptions = config.showAddOptions
         self.filesFoldersFirst = config.filesFoldersFirst
         self.showPieceMap = config.showPieceMap
+        self.showStatusIcons = config.showStatusIcons
         self.speedHistory = TorrentSpeedHistory(isEnabled: config.smoothTorrentSpeeds)
         self.showPeerCountry = config.showPeerCountry
         self.sidebar = SidebarController()
@@ -392,6 +395,13 @@ final class MainWindowController: NSWindowController {
             showPieceMap = config.showPieceMap
             loadPiecesIfNeeded()
             updatePieceMap()
+        }
+        if showStatusIcons != config.showStatusIcons {
+            showStatusIcons = config.showStatusIcons
+            // Only the Name cells change, so the rows and selection stay put.
+            let name = tableView.column(withIdentifier: NSUserInterfaceItemIdentifier(Column.name.rawValue))
+            tableView.reloadData(forRowIndexes: IndexSet(integersIn: 0..<tableView.numberOfRows),
+                                 columnIndexes: IndexSet(integer: name))
         }
         if speedHistory.isEnabled != config.smoothTorrentSpeeds {
             // Start over from the current sample, and redraw and re-sort with it.
@@ -740,7 +750,7 @@ final class MainWindowController: NSWindowController {
             for t in displayed {
                 let text = cellText(for: column, torrent: t)
                 var w = (text as NSString).size(withAttributes: attrs).width + 16
-                if column == .name { w += TorrentNameCellView.iconWidth }
+                if column == .name && showStatusIcons { w += TorrentNameCellView.iconWidth }
                 if w > maxWidth { maxWidth = w }
             }
             col.width = min(max(maxWidth, col.minWidth), 600)
@@ -1290,17 +1300,16 @@ final class MainWindowController: NSWindowController {
     @objc private func appBecameActive() { checkClipboardForLink() }
 }
 
-/// The Name column: a leading status icon (error taking precedence over the
-/// raw status) followed by the torrent's name. No stack view — the list is long
-/// and reloads on polls.
+/// The Name column: an optional status icon (View ▸ Show Status Icons) followed by
+/// the torrent's name. No stack view: the list is long and reloads on polls.
 final class TorrentNameCellView: NSTableCellView {
     static let reuseIdentifier = NSUserInterfaceItemIdentifier("TorrentNameCell")
     private static let iconSize: CGFloat = 16
     private static let iconGap: CGFloat = 5
     static let iconWidth = iconSize + iconGap
 
-    private var statusIcon: TorrentStatusIcon = .stopped
-    private(set) var iconTintColor: NSColor = TorrentStatusIcon.stopped.color
+    private var statusIcon: TorrentStatusIcon?
+    private var labelLeading: NSLayoutConstraint?
 
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
@@ -1319,12 +1328,14 @@ final class TorrentNameCellView: NSTableCellView {
         textField = label
         addSubview(label)
 
+        let leading = label.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 4)
+        labelLeading = leading
         NSLayoutConstraint.activate([
             iconView.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 2),
             iconView.widthAnchor.constraint(equalToConstant: Self.iconSize),
             iconView.heightAnchor.constraint(equalToConstant: Self.iconSize),
             iconView.centerYAnchor.constraint(equalTo: centerYAnchor),
-            label.leadingAnchor.constraint(equalTo: iconView.trailingAnchor, constant: Self.iconGap),
+            leading,
             label.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -4),
             label.centerYAnchor.constraint(equalTo: centerYAnchor),
         ])
@@ -1334,35 +1345,25 @@ final class TorrentNameCellView: NSTableCellView {
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
     override var backgroundStyle: NSView.BackgroundStyle {
-        didSet {
-            guard backgroundStyle != oldValue else { return }
-            applySymbolConfiguration()
-        }
+        didSet { applyTint() }
     }
 
-    func configure(name: String, icon: TorrentStatusIcon, description: String) {
+    /// A nil `icon` shows the name alone.
+    func configure(name: String, icon: TorrentStatusIcon?, description: String) {
         textField?.stringValue = name
         statusIcon = icon
-        imageView?.image = NSImage(systemSymbolName: icon.symbolName,
-                                   accessibilityDescription: description)
-        imageView?.toolTip = description
-        applySymbolConfiguration()
+        imageView?.isHidden = icon == nil
+        imageView?.image = icon.flatMap {
+            NSImage(systemSymbolName: $0.symbolName, accessibilityDescription: description)
+        }
+        imageView?.toolTip = icon == nil ? nil : description
+        labelLeading?.constant = icon == nil ? 4 : 2 + Self.iconWidth
+        applyTint()
     }
 
-    private func applySymbolConfiguration() {
-        let base = NSImage.SymbolConfiguration(pointSize: statusIcon.symbolPointSize,
-                                               weight: statusIcon.symbolWeight)
-        let emphasized = backgroundStyle == .emphasized
-        iconTintColor = emphasized ? .alternateSelectedControlTextColor : statusIcon.color
-        let colorConfig: NSImage.SymbolConfiguration
-        if statusIcon == .error {
-            colorConfig = emphasized
-                ? .init(hierarchicalColor: .alternateSelectedControlTextColor)
-                : .init(paletteColors: [.white, .systemRed])
-        } else {
-            colorConfig = .init(paletteColors: [iconTintColor])
-        }
-        imageView?.symbolConfiguration = base.applying(colorConfig)
+    private func applyTint() {
+        imageView?.contentTintColor = backgroundStyle == .emphasized
+            ? .alternateSelectedControlTextColor : statusIcon?.color
     }
 }
 
@@ -1461,7 +1462,8 @@ extension MainWindowController: NSTableViewDataSource, NSTableViewDelegate {
         if column == .name {
             let cell = (tableView.makeView(withIdentifier: TorrentNameCellView.reuseIdentifier, owner: self) as? TorrentNameCellView)
                 ?? TorrentNameCellView()
-            cell.configure(name: t.name, icon: t.statusIcon, description: t.statusIconDescription)
+            cell.configure(name: t.name, icon: showStatusIcons ? t.statusIcon : nil,
+                           description: t.statusIconDescription)
             return cell
         }
 

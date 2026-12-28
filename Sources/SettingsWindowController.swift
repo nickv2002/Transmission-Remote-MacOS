@@ -477,6 +477,11 @@ final class SettingsWindowController: NSWindowController {
         editor.setToolbarLayout(layout)
     }
 
+    /// Same for View ▸ Show Status Icons.
+    func showStatusIcons(_ enabled: Bool) {
+        editor.setShowStatusIcons(enabled)
+    }
+
     /// ⌘, (last selection), Server Settings… (active server's last tab), Manage
     /// Servers… (Connection), Edit Presets… (Speed, presets focused). If another
     /// server has unsaved edits, asks first.

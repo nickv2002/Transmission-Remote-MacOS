@@ -41,8 +41,8 @@ enum TorrentStatus: Int, Sendable {
     var isActive: Bool { self != .stopped }
 }
 
-/// Status icon displayed before each torrent's name in the main list. Active
-/// states use solid geometric symbols; idle states drop to quiet strokes.
+/// Status icon before each torrent's name in the main list. States the sidebar's
+/// Status section also has use its symbol and color.
 enum TorrentStatusIcon: CaseIterable, Sendable {
     case error
     case downloading
@@ -52,44 +52,23 @@ enum TorrentStatusIcon: CaseIterable, Sendable {
     case queued
     case stopped
 
+    private var sidebarStatus: StatusFilter? {
+        switch self {
+        case .error: return .error
+        case .downloading: return .downloading
+        case .finished: return .completed
+        case .queued: return .waiting
+        case .stopped: return .stopped
+        case .checking, .seeding: return nil
+        }
+    }
+
     var symbolName: String {
-        switch self {
-        case .error:       return "exclamationmark.triangle.fill"
-        case .downloading: return "arrowshape.down.fill"
-        case .checking:    return "arrow.trianglehead.2.clockwise"
-        case .seeding:     return "arrowshape.up.fill"
-        case .finished:    return "checkmark"
-        case .queued:      return "clock"
-        case .stopped:     return "pause"
-        }
-    }
-
-    var symbolPointSize: CGFloat {
-        switch self {
-        case .error:                       return 13.5
-        case .checking, .finished:         return 13
-        case .downloading, .seeding, .queued: return 12.5
-        case .stopped:                     return 11.5
-        }
-    }
-
-    var symbolWeight: NSFont.Weight {
-        switch self {
-        case .error:                       return .medium
-        case .downloading, .seeding, .queued: return .regular
-        case .checking:                    return .bold
-        case .finished, .stopped:          return .semibold
-        }
+        sidebarStatus?.symbol ?? (self == .seeding ? "arrow.up.circle" : "arrow.trianglehead.2.clockwise")
     }
 
     var color: NSColor {
-        switch self {
-        case .error:       return .systemRed
-        case .downloading: return .controlAccentColor
-        case .checking:    return .systemOrange
-        case .seeding:     return .systemGreen
-        case .finished, .queued, .stopped: return .secondaryLabelColor
-        }
+        sidebarStatus?.color ?? (self == .seeding ? .systemGreen : .systemOrange)
     }
 }
 
