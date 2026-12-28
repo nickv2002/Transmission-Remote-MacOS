@@ -1,5 +1,29 @@
 # Changelog
 
+## 2026.12.27.1 — 2026-12-27
+
+- Show the previous two releases' notes in the Sparkle update window
+- Fix the 2026.12.19.2 update summary, which wrongly described a docs-only change as an app change
+- Show the two previous releases' notes in the 2026.12.19.2 update window
+- Say the 2026.12.19.2 settings change was in the docs, not the app
+- Multi-select sidebar filters with Command-click and Shift-click (#59)
+- Show a status icon before each torrent's name
+- Make the labels sidebar test independent of the other sidebar tests
+- Make status icons a View menu option that matches the sidebar symbols
+- Redesign progress bar with tinted glass fill and seeding ratio
+- Make seed ratio progress a View menu option
+- Split the status bar at the sidebar divider
+- AGENTS.md: document the View menu options and split status bar
+- Record the decisions on the #58 UI changes
+- Docs: describe the status icons, progress bar options and split status bar
+- Screenshots: seed the current Kali release (2026.4)
+- Credit chyiz in the release thanks
+- Update the docs screenshots for status icons and the new progress bar
+
+### Thanks
+
+- Thanks @chyiz for: Multi-select sidebar filters with Command-click and Shift-click (#59); Show a status icon before each torrent's name; Redesign progress bar with tinted glass fill and seeding ratio; Split the status bar at the sidebar divider.
+
 ## 2026.12.19.2 — 2026-12-20
 
 - Update the decisions list: labels ported, folder rules and watch folder won't do
