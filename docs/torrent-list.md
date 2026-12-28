@@ -11,6 +11,12 @@ description: Columns, sidebar filters, search and the actions available on torre
 
 The list shows Name, a state-coloured **Progress** bar and the queue position by default. Right-click the header, or use **View**, to show more: Size, Uploaded, Ratio Limit, Added, **Added (Relative)** ("5 minutes ago", with the exact time in the tooltip), Tracker, Error, Seeds, Peers, Priority and Labels. Drag columns to reorder them and click a header to sort. Column choices, sort order and the window layout are remembered.
 
+## Status icons and progress
+
+Each name has an icon for its state: downloading, seeding, checking, queued, stopped, finished or error, in the same symbols and colours as the sidebar's Status filters. Hover it for the state or the error message. **View ▸ Show Status Icons** turns them all off, errors included; it is on by default.
+
+The **Progress** bar is coloured while something is happening: blue for downloading, orange for checking, green for seeding and red for an error. Queued, stopped and finished torrents are grey. **View ▸ Show Seed Ratio Progress** (off by default) adds a second level to a seeding torrent's bar, showing how far it is toward its seed ratio limit, when it has one.
+
 ## Sidebar filters
 
 The sidebar groups torrents by **Status** (All, Downloading, Completed, Active, Inactive, Stopped, Error, Waiting), **Trackers**, **Folders** and **Labels**. Each row has a live count, which reflects what is selected in the other groups. Drag the groups to reorder them. The Labels group starts collapsed.
@@ -24,7 +30,7 @@ Click a row to filter by it. You can select more than one:
 
 Collapsing a group keeps its filter until you click another row without ⌘ or ⇧.
 
-The toolbar search field filters by name, either fuzzy or exact. The status bar shows the counts per status, free space on the server, the current transfer rates and a small rate graph.
+The toolbar search field filters by name, either fuzzy or exact. The status bar shows the connection and server version under the sidebar, and the counts per status, the current transfer rates, free space on the server and a small rate graph under the list.
 
 ## Actions
 
