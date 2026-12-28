@@ -12,7 +12,9 @@ final class MainWindowController: NSWindowController {
     private let infoGrid = InfoGridView()
     /// The Info tab's piece-map row above the grid (`+Pieces.swift`).
     let pieceMap = PieceMapView()
-    private let statusLabel = NSTextField(labelWithString: "")
+    /// Status bar: the connection under the sidebar, list totals under the list.
+    let connectionLabel = NSTextField(labelWithString: "")
+    let statusLabel = NSTextField(labelWithString: "")
     /// Whole-server speed sparkline at the status bar's right edge.
     private let rateSparkline = RateSparklineView()
 
@@ -595,10 +597,16 @@ final class MainWindowController: NSWindowController {
         mainSplit.autosaveName = "MainSplit"
         sidebar.scrollView.widthAnchor.constraint(greaterThanOrEqualToConstant: 150).isActive = true
 
-        // Status bar.
-        statusLabel.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
-        statusLabel.textColor = .secondaryLabelColor
-        statusLabel.stringValue = String(localized: "Connecting…")
+        // Status bar. Low compression resistance, so the labels truncate instead of
+        // fighting a drag of the sidebar divider or the window edge.
+        for label in [connectionLabel, statusLabel] {
+            label.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
+            label.textColor = .secondaryLabelColor
+            label.lineBreakMode = .byTruncatingTail
+            label.translatesAutoresizingMaskIntoConstraints = false
+            label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        }
+        connectionLabel.stringValue = String(localized: "Connecting…")
 
         // Fetch indicator (spinner) + idle dot, occupying the same far-left slot.
         fetchSpinner.style = .spinning
@@ -614,9 +622,13 @@ final class MainWindowController: NSWindowController {
         let statusBar = NSView()
         statusBar.addSubview(fetchSpinner)
         statusBar.addSubview(idleDot)
+        statusBar.addSubview(connectionLabel)
         statusBar.addSubview(statusLabel)
         statusBar.addSubview(rateSparkline)
-        statusLabel.translatesAutoresizingMaskIntoConstraints = false
+        let columnSeparator = NSBox()
+        columnSeparator.boxType = .separator
+        columnSeparator.translatesAutoresizingMaskIntoConstraints = false
+        statusBar.addSubview(columnSeparator)
         rateSparkline.translatesAutoresizingMaskIntoConstraints = false
         rateSparkline.menuProvider = { [weak self] in self?.makeSpeedLimitsMenu() ?? NSMenu() }
         NSLayoutConstraint.activate([
@@ -627,7 +639,13 @@ final class MainWindowController: NSWindowController {
             idleDot.centerXAnchor.constraint(equalTo: fetchSpinner.centerXAnchor),
             idleDot.centerYAnchor.constraint(equalTo: statusBar.centerYAnchor),
             idleDot.widthAnchor.constraint(equalToConstant: 12),
-            statusLabel.leadingAnchor.constraint(equalTo: fetchSpinner.trailingAnchor, constant: 8),
+            connectionLabel.leadingAnchor.constraint(equalTo: fetchSpinner.trailingAnchor, constant: 6),
+            connectionLabel.trailingAnchor.constraint(lessThanOrEqualTo: columnSeparator.leadingAnchor, constant: -6),
+            connectionLabel.centerYAnchor.constraint(equalTo: statusBar.centerYAnchor),
+            columnSeparator.widthAnchor.constraint(equalToConstant: 1),
+            columnSeparator.topAnchor.constraint(equalTo: statusBar.topAnchor),
+            columnSeparator.bottomAnchor.constraint(equalTo: statusBar.bottomAnchor),
+            statusLabel.leadingAnchor.constraint(equalTo: columnSeparator.trailingAnchor, constant: 10),
             rateSparkline.trailingAnchor.constraint(equalTo: statusBar.trailingAnchor, constant: -10),
             rateSparkline.centerYAnchor.constraint(equalTo: statusBar.centerYAnchor),
             rateSparkline.widthAnchor.constraint(equalToConstant: 110),
@@ -646,11 +664,20 @@ final class MainWindowController: NSWindowController {
         content.onDropText = { [weak self] text in self?.addDroppedText(text) }
         content.addSubview(mainSplit)
         content.addSubview(statusBar)
+        let barSeparator = NSBox()
+        barSeparator.boxType = .separator
+        barSeparator.translatesAutoresizingMaskIntoConstraints = false
+        content.addSubview(barSeparator)
         NSLayoutConstraint.activate([
             mainSplit.topAnchor.constraint(equalTo: content.topAnchor),
             mainSplit.leadingAnchor.constraint(equalTo: content.leadingAnchor),
             mainSplit.trailingAnchor.constraint(equalTo: content.trailingAnchor),
-            mainSplit.bottomAnchor.constraint(equalTo: statusBar.topAnchor),
+            mainSplit.bottomAnchor.constraint(equalTo: barSeparator.topAnchor),
+            barSeparator.leadingAnchor.constraint(equalTo: content.leadingAnchor),
+            barSeparator.trailingAnchor.constraint(equalTo: content.trailingAnchor),
+            barSeparator.bottomAnchor.constraint(equalTo: statusBar.topAnchor),
+            // The connection's column follows the sidebar divider.
+            columnSeparator.leadingAnchor.constraint(equalTo: sidebar.scrollView.trailingAnchor),
 
             statusBar.leadingAnchor.constraint(equalTo: content.leadingAnchor),
             statusBar.trailingAnchor.constraint(equalTo: content.trailingAnchor),
@@ -952,15 +979,29 @@ final class MainWindowController: NSWindowController {
         window?.toolbar?.validateVisibleItems()
     }
 
-    private func updateStatusBar(state: RefreshController.State) {
+    func updateStatusBar(state: RefreshController.State) {
         idleDot.contentTintColor = connectionDotColor(for: state)
+        // Under the sidebar there is only room for the version; a failure message
+        // goes to the wider section instead, leaving the red dot here.
+        var failure: String?
         let connection: String
+        var tooltip: String?
         switch state {
-        case .idle: connection = String(localized: "Connecting…")
-        case .connecting: connection = String(localized: "Connecting…")
-        case .connected(let version): connection = String(localized: "Connected — Transmission \(version)")
-        case .failed(let message): connection = "⚠︎ \(message)"
+        case .idle, .connecting:
+            connection = String(localized: "Connecting…")
+        case .connected(let version):
+            // Without the daemon's build hash, which the tooltip keeps.
+            connection = "Transmission \(version.prefix { $0 != " " })"
+            tooltip = String(localized: "Connected — Transmission \(version)")
+        case .failed(let message):
+            connection = ""
+            failure = "⚠︎ \(message)"
+            tooltip = message
         }
+        connectionLabel.stringValue = connection
+        connectionLabel.toolTip = tooltip
+        idleDot.toolTip = tooltip
+        statusLabel.toolTip = failure
 
         let totalDown = torrents.reduce(Int64(0)) { $0 + $1.rateDownload }
         let totalUp = torrents.reduce(Int64(0)) { $0 + $1.rateUpload }
@@ -1001,7 +1042,7 @@ final class MainWindowController: NSWindowController {
             errored > 0 ? String(localized: "Err \(errored)") : nil,
         ].compactMap { $0 }.joined(separator: " · ")
 
-        var parts = [count]
+        var parts = [failure, count].compactMap { $0 }
         if !breakdown.isEmpty { parts.append(breakdown) }
         if !rates.isEmpty { parts.append(rates) }
         if let free = refresh.freeSpace, free >= 0 {
@@ -1011,7 +1052,6 @@ final class MainWindowController: NSWindowController {
             }
             parts.append(text)
         }
-        parts.append(connection)
         statusLabel.stringValue = parts.joined(separator: "      ")
     }
 
