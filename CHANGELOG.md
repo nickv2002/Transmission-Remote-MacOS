@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026.12.27.2 — 2026-12-27
+
+- Release scripts: notarize from a keychain profile, no 1Password needed over SSH
+- Add the missing 2026.12.27.1 update summary
+- Serve the update feed and README images from GitHub Pages
+
 ## 2026.12.27.1 — 2026-12-27
 
 - Show the previous two releases' notes in the Sparkle update window
