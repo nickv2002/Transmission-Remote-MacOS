@@ -1,4 +1,4 @@
-<img src="docs/images/app-icon.png" width="128" height="128" alt="Transmission Remote app icon">
+<img src="https://nickv2002.github.io/Transmission-Remote-MacOS/images/app-icon.png" width="128" height="128" alt="Transmission Remote app icon">
 
 # Transmission Remote for macOS
 
@@ -12,7 +12,7 @@ This is a fork of [transgui](https://github.com/transmission-remote-gui/transgui
 
 Full walkthrough with screenshots: **[nickv2002.github.io/Transmission-Remote-MacOS](https://nickv2002.github.io/Transmission-Remote-MacOS/)**.
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/shots/main-dark.png"><img src="docs/assets/shots/main.png" alt="Transmission Remote main window showing Linux distribution torrents, the sidebar filters and the Info tab"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="https://nickv2002.github.io/Transmission-Remote-MacOS/assets/shots/main-dark.png"><img src="https://nickv2002.github.io/Transmission-Remote-MacOS/assets/shots/main.png" alt="Transmission Remote main window showing Linux distribution torrents, the sidebar filters and the Info tab"></picture>
 
 - **Live list.** State-coloured progress bars, sortable, hideable and reorderable columns, fuzzy or exact search, and a status bar with counts, free space and a rate graph.
 - **Actions.** Start / stop / force-start / rename / move / verify / queue-reorder / bandwidth priority / remove, from the toolbar, menus or right-click.
@@ -29,7 +29,7 @@ Full walkthrough with screenshots: **[nickv2002.github.io/Transmission-Remote-Ma
 - **Scriptable** through an AppleScript dictionary. A `.torrent` file saved to Downloads can be filed into a folder by your own rules with a recipe: [docs/FOLDER_ROUTING.md](docs/FOLDER_ROUTING.md).
 - Wondering why a feature isn't here? [docs/DECISIONS.md](docs/DECISIONS.md) lists what I chose not to build, or not yet, and why.
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/shots/settings-speed-dark.png"><img src="docs/assets/shots/settings-speed.png" alt="Settings window on a server's Speed tab" width="520"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="https://nickv2002.github.io/Transmission-Remote-MacOS/assets/shots/settings-speed-dark.png"><img src="https://nickv2002.github.io/Transmission-Remote-MacOS/assets/shots/settings-speed.png" alt="Settings window on a server's Speed tab" width="520"></picture>
 
 *Screenshots show official Linux distribution torrents on a throwaway test server.*
 

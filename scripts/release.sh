@@ -69,7 +69,7 @@ download_url="https://github.com/nickv2002/Transmission-Remote-MacOS/releases/do
 scripts/update_appcast.sh "$version" "$download_url" "$signature" "$file_size" "$release_summary_file"
 
 echo "==> committing version bump + changelog + appcast"
-git add project.yml CHANGELOG.md appcast.xml
+git add project.yml CHANGELOG.md appcast.xml docs/appcast.xml
 # The commit is signed through 1Password, which may have locked during the build.
 # Each retry brings its prompt back, so retry for a while so the owner can unlock it.
 attempts=20
@@ -78,7 +78,7 @@ attempts=20
 for ((attempt = 1; ; attempt++)); do
   git commit -m "Release ${version}" && break
   if ((attempt == attempts)); then
-    echo "error: could not commit the release; nothing was tagged or pushed. To start over: git restore --staged --worktree project.yml CHANGELOG.md appcast.xml" >&2
+    echo "error: could not commit the release; nothing was tagged or pushed. To start over: git restore --staged --worktree project.yml CHANGELOG.md appcast.xml docs/appcast.xml" >&2
     exit 1
   fi
   echo "==> release commit failed (attempt ${attempt}/${attempts}); unlock 1Password, retrying in 30s"

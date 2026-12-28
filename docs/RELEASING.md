@@ -58,7 +58,8 @@ This does, in order:
    `dist/Transmission Remote-<version>.zip`.
 5. Generates changelog notes from `git log <prev-tag>..HEAD`
    (`scripts/changelog.sh`), prepending a section to `CHANGELOG.md`.
-6. Commits the version bump + changelog + appcast, tags `v<version>`, pushes both.
+6. Commits the version bump + changelog + appcast (`appcast.xml` for versions up to
+   2026.12.27.1, `docs/appcast.xml` for later ones), tags `v<version>`, pushes both.
 7. Publishes a GitHub Release with the notarized zip attached
    (`gh release create`).
 8. Updates the shared Homebrew tap (`scripts/update_tap.sh`): renders
@@ -74,7 +75,7 @@ If any stage up to the commit fails, nothing is committed, tagged or pushed. To
 re-run `./scripts/release.sh`, first make the tree clean again:
 
 ```sh
-git restore --staged --worktree project.yml CHANGELOG.md appcast.xml
+git restore --staged --worktree project.yml CHANGELOG.md appcast.xml docs/appcast.xml
 ```
 
 The release commit is signed through 1Password, which may have locked during the

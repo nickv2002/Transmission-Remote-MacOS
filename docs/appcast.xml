@@ -1,0 +1,563 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0"
+     xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle"
+     xmlns:dc="http://purl.org/dc/elements/1.1/">
+  <channel>
+    <title>Transmission Remote Updates</title>
+    <link>https://github.com/nickv2002/Transmission-Remote-MacOS</link>
+    <description>Transmission Remote macOS app update feed</description>
+    <language>en</language>
+    <item>
+      <title>2026.06.28.2</title>
+      <sparkle:version>2026.06.28.2</sparkle:version>
+      <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+      <pubDate>Mon, 29 Jun 2026 03:14:30 +0000</pubDate>
+      <description><![CDATA[<ul><li>Add Sparkle 2.x in-app auto-updater</li><li>Persist detail tab selection and Files column widths across launches</li><li>Color file progress bars green at 100%, accent otherwise</li></ul>]]></description>
+      <enclosure
+        url="https://github.com/nickv2002/Transmission-Remote-MacOS/releases/download/v2026.06.28.2/Transmission.Remote-2026.06.28.2.zip"
+        sparkle:edSignature="ckegs0UZqm+mTEd3RyDv0yil6av2iwprkdZ+76vkfXl+KDOh7u24zC74nqAmy+Ahop9zeyMUlObB6TMKMTzaBg=="
+        length="3137346"
+        type="application/octet-stream"/>
+    </item>
+    <item>
+      <title>2026.06.29.1</title>
+      <sparkle:version>2026.06.29.1</sparkle:version>
+      <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+      <pubDate>Mon, 29 Jun 2026 07:24:04 +0000</pubDate>
+      <description><![CDATA[<ul><li>Add Copy Name / Copy Remote Path actions and ⌘⇧M for Move</li><li>Show one decimal place on progress % when the column is wide enough</li></ul>]]></description>
+      <enclosure
+        url="https://github.com/nickv2002/Transmission-Remote-MacOS/releases/download/v2026.06.29.1/Transmission.Remote-2026.06.29.1.zip"
+        sparkle:edSignature="2mroC8LMNjm84jkdyrKZ9VaW/Mf9Ky6GDK5hbu6cjlT+ukD+12Qh2Gv+nSKhLnOKwKzZtAsZAsW5beUdsjscAA=="
+        length="3139985"
+        type="application/octet-stream"/>
+    </item>
+    <item>
+      <title>2026.06.30.1</title>
+      <sparkle:version>2026.06.30.1</sparkle:version>
+      <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+      <pubDate>Wed, 01 Jul 2026 06:00:27 +0000</pubDate>
+      <description><![CDATA[<ul><li>Wire up double-click to open in the Files tab</li><li>Fix Sparkle download URLs: GitHub sanitizes spaces to dots in asset names</li></ul>]]></description>
+      <enclosure
+        url="https://github.com/nickv2002/Transmission-Remote-MacOS/releases/download/v2026.06.30.1/Transmission.Remote-2026.06.30.1.zip"
+        sparkle:edSignature="GzhqxG5iyJVowfc/AlkqK6najv2ghJzNzDQp3eGvmsri5f8qJ/n7Rl85HyNoUVpmQp0Ay+lIAaZ1tQOiXoW5BQ=="
+        length="3140241"
+        type="application/octet-stream"/>
+    </item>
+    <item>
+      <title>2026.06.30.2</title>
+      <sparkle:version>2026.06.30.2</sparkle:version>
+      <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+      <pubDate>Wed, 01 Jul 2026 06:14:22 +0000</pubDate>
+      <description><![CDATA[<ul><li>Stop full reloadData() on every poll disrupting double-click</li></ul>]]></description>
+      <enclosure
+        url="https://github.com/nickv2002/Transmission-Remote-MacOS/releases/download/v2026.06.30.2/Transmission.Remote-2026.06.30.2.zip"
+        sparkle:edSignature="uctRC3A2GUgcEM4H+ToRl5elxBo7m58jYvB6Wht9treFIpl3Lm3KBRtCcnQZntzZByPCnLDSTDgqD8lrDGIBCA=="
+        length="3141996"
+        type="application/octet-stream"/>
+    </item>
+    <item>
+      <title>2026.07.03.1</title>
+      <sparkle:version>2026.07.03.1</sparkle:version>
+      <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+      <pubDate>Fri, 03 Jul 2026 07:11:39 +0000</pubDate>
+      <description><![CDATA[<ul><li>Reformat asset catalog JSON and unwrap a CLAUDE.md line</li><li>Fix reconnect-endpoint ambiguity and spinner flicker in RefreshController</li><li>Add Browse… button to Move dialog with remote path reverse-mapping</li><li>Remove hard wrapping from markdown files via oxfmt</li><li>Disable hard wrapping for markdown files in .editorconfig</li></ul>]]></description>
+      <enclosure
+        url="https://github.com/nickv2002/Transmission-Remote-MacOS/releases/download/v2026.07.03.1/Transmission.Remote-2026.07.03.1.zip"
+        sparkle:edSignature="YoBUuFx7Mr23qtNDf8MaCFbeAa5jvph37M4lk1O0dy5JhyirbEz8VWygiG14KSmUM1sFWAAR7GvHxttyGn0qBw=="
+        length="3149639"
+        type="application/octet-stream"/>
+    </item>
+    <item>
+      <title>2026.07.06.1</title>
+      <sparkle:version>2026.07.06.1</sparkle:version>
+      <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+      <pubDate>Mon, 06 Jul 2026 23:10:29 +0000</pubDate>
+      <description><![CDATA[<ul><li>Screenshots for readme</li><li>Fix .torrent opened at cold launch being dropped before the window loads</li></ul>]]></description>
+      <enclosure
+        url="https://github.com/nickv2002/Transmission-Remote-MacOS/releases/download/v2026.07.06.1/Transmission.Remote-2026.07.06.1.zip"
+        sparkle:edSignature="jzHwR2Ypvz4ToXLug9t0adNNpJ8PNhSglsUeOJM0qKYvpM0gh+DwtQm/bpi/gDVhG4virdGV2v9I9YhJSyhVAg=="
+        length="3150374"
+        type="application/octet-stream"/>
+    </item>
+    <item>
+      <title>2026.07.08.1</title>
+      <sparkle:version>2026.07.08.1</sparkle:version>
+      <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+      <pubDate>Wed, 08 Jul 2026 22:56:48 +0000</pubDate>
+      <description><![CDATA[<ul><li>Revert drag-out to plain file URLs, restoring Finder's native copy progress</li><li>Switch drag-out to a file promise, and warn when a file's own permissions will block it</li><li>Warn on drag-out attempts that would produce nothing, and unify remote-path resolution</li><li>Tighten Settings layout: smaller General/divider gap, flush-left auto-update checkbox, add/remove buttons bottom-aligned with Test/Save row</li><li>Fix path-mapping resolution to use longest prefix, not list order</li><li>Actually fix drag-out to Finder: override sourceOperationMaskFor, not just the setter</li><li>Reorder Settings window: General first, then a Server Settings section with Test/Save Server anchored below the form</li><li>Replace Settings tabs with always-visible Servers/General panes, right-size the server list to match the detail form</li><li>Fix drag-out to Finder: table views never granted an outside-app drag mask</li><li>Make Cancel the default button on the Remove confirmation sheet</li><li>Fix beachball on Space: Quick Look responder-chain splice caused an infinite loop</li><li>Fix Quick Look: checkbox stole Space in Files tab, silent no-op in list view</li><li>Add Quick Look (Space) for the resolved local file in both tables</li><li>Close three accessibility gaps: toast announcements, Reduce Motion, progress bar value</li><li>Persist Settings window position across opens</li><li>Add Copy Magnet Link to the torrent context menu</li><li>Support dragging a torrent/file row out to Finder as a copy</li><li>Bind Delete/Backspace to Remove in the torrent table</li><li>Fix make dev opening two app copies from stale DerivedData dirs</li><li>Add auto-check-for-updates preference with first-run prompt</li></ul>]]></description>
+      <enclosure
+        url="https://github.com/nickv2002/Transmission-Remote-MacOS/releases/download/v2026.07.08.1/Transmission.Remote-2026.07.08.1.zip"
+        sparkle:edSignature="ArdZjqddA/n/o0PalkrOeNeThJPYw84PSx035nvJbeIZ/2pUZoQybhsng7De29Bux51iu6JDHvNrvjmWRlK5Aw=="
+        length="3176395"
+        type="application/octet-stream"/>
+    </item>
+    <item>
+      <title>2026.07.24.1</title>
+      <sparkle:version>2026.07.24.1</sparkle:version>
+      <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+      <pubDate>Fri, 24 Jul 2026 22:23:13 +0000</pubDate>
+      <description><![CDATA[<ul><li>Give the live client a real operational timeout instead of the probe timeout</li><li>Rewrite the 2026.07.08.1 changelog section as user-facing feature bullets</li></ul>]]></description>
+      <enclosure
+        url="https://github.com/nickv2002/Transmission-Remote-MacOS/releases/download/v2026.07.24.1/Transmission.Remote-2026.07.24.1.zip"
+        sparkle:edSignature="R2LZEAhKEoLhKgPxp2g4ZlvUUzrS2kkuHY+s8WoeeTK7QlOEBc96zMvQ+xI6Yx2Tqf7E2o4UwUqu0s2ka6+4Ag=="
+        length="3176381"
+        type="application/octet-stream"/>
+    </item>
+    <item>
+      <title>2026.08.10.1</title>
+      <sparkle:version>2026.08.10.1</sparkle:version>
+      <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+      <pubDate>Mon, 10 Aug 2026 17:17:31 +0000</pubDate>
+      <description><![CDATA[<ul><li>Add a "move data" checkbox to the Move Torrent sheet</li></ul>]]></description>
+      <enclosure
+        url="https://github.com/nickv2002/Transmission-Remote-MacOS/releases/download/v2026.08.10.1/Transmission.Remote-2026.08.10.1.zip"
+        sparkle:edSignature="HGUg7KBnXNXF71If08dpjpf9V0asiY8TZTne8myL95/pGvoWF/VGq1+X/SsXkRZTH4nbLAEZoK7qILPSOibAAA=="
+        length="3178470"
+        type="application/octet-stream"/>
+    </item>
+    <item>
+      <title>2026.08.25.1</title>
+      <sparkle:version>2026.08.25.1</sparkle:version>
+      <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+      <pubDate>Tue, 25 Aug 2026 23:22:22 +0000</pubDate>
+      <description><![CDATA[<ul><li>Always show the active server name in the window title</li><li>Add Help menu with searchable menu items and GitHub link</li><li>Add Reannounce action and DRY up simple per-selection RPC actions</li><li>Fix Move Torrent to move all selected torrents, not just the first</li></ul>]]></description>
+      <enclosure
+        url="https://github.com/nickv2002/Transmission-Remote-MacOS/releases/download/v2026.08.25.1/Transmission.Remote-2026.08.25.1.zip"
+        sparkle:edSignature="/V0vcyJqsfPr6sYa4SR+NHwl2UxGWMY57On3etptn/vE+QWicKCqhV7dAK/kDrCRYpFGF7MBzh4MfydXecoKBQ=="
+        length="3177965"
+        type="application/octet-stream"/>
+    </item>
+    <item>
+      <title>2026.09.17.1</title>
+      <sparkle:version>2026.09.17.1</sparkle:version>
+      <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+      <pubDate>Thu, 17 Sep 2026 19:09:59 +0000</pubDate>
+      <description><![CDATA[<ul><li>Broaden RecentFolders test coverage; fix whitespace-only entry leak</li><li>Share destination-folder history between Add and Move dialogs</li><li>Remember recently-used destination folders when adding torrents</li><li>Add Seeds and Peers columns to the main torrent list</li><li>Show real recheck progress instead of stale percentDone while checking</li><li>Refactor README.md for improved formatting</li><li>Auto-document zip SHA256 and code signature in release notes</li></ul>]]></description>
+      <enclosure
+        url="https://github.com/nickv2002/Transmission-Remote-MacOS/releases/download/v2026.09.17.1/Transmission.Remote-2026.09.17.1.zip"
+        sparkle:edSignature="ZRtqyu21nWbLWcqXHqVYUmG2rsEIo3k4Bn+EzcXrMFG4xbIXshI2pENV6KP8BAWLDykZam5apOqg8o9hDjFJCA=="
+        length="3178422"
+        type="application/octet-stream"/>
+    </item>
+    <item>
+      <title>2026.09.17.2</title>
+      <sparkle:version>2026.09.17.2</sparkle:version>
+      <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+      <pubDate>Thu, 17 Sep 2026 23:07:12 +0000</pubDate>
+      <description><![CDATA[<ul><li>Fix concurrency/correctness bugs; add Docker Transmission test fixture</li></ul>]]></description>
+      <enclosure
+        url="https://github.com/nickv2002/Transmission-Remote-MacOS/releases/download/v2026.09.17.2/Transmission.Remote-2026.09.17.2.zip"
+        sparkle:edSignature="CNdp9fKxXorztonAqx8B4qCg5QaMSh3AcgkY9nQY4M1XeK1p2GIjlPkshs+JQuTXgIeq9RESremUi40+9Zo/CQ=="
+        length="3185397"
+        type="application/octet-stream"/>
+    </item>
+    <item>
+      <title>2026.09.22.1</title>
+      <sparkle:version>2026.09.22.1</sparkle:version>
+      <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+      <pubDate>Wed, 23 Sep 2026 01:27:30 +0000</pubDate>
+      <description><![CDATA[<ul><li>Collapse remove-torrent-file setting to a single 3-way choice</li><li>Add option to remove .torrent files after adding (#10)</li></ul>]]></description>
+      <enclosure
+        url="https://github.com/nickv2002/Transmission-Remote-MacOS/releases/download/v2026.09.22.1/Transmission.Remote-2026.09.22.1.zip"
+        sparkle:edSignature="okWmEjo6qJzWsx5vz8WbB4pPJmbLHbAh/rp8n+3c+0dPXOfnbOhOn/8d1K1qmx+pJ8WbZ5RcKSGFa7paD/ZUDw=="
+        length="3196925"
+        type="application/octet-stream"/>
+    </item>
+    <item>
+      <title>2026.09.25.1</title>
+      <sparkle:version>2026.09.25.1</sparkle:version>
+      <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+      <pubDate>Fri, 25 Sep 2026 22:17:30 +0000</pubDate>
+      <description><![CDATA[<ul><li>Add magnet/torrent link handling, clipboard pickup, and default-app registration (#11)</li></ul>]]></description>
+      <enclosure
+        url="https://github.com/nickv2002/Transmission-Remote-MacOS/releases/download/v2026.09.25.1/Transmission.Remote-2026.09.25.1.zip"
+        sparkle:edSignature="HGQblLhVch6nn0NvMxmZ2YnyhUFSjgGj3grzsuiqxVBAFbJc8a/AxlhOnUI7oidlJLC8CH4OuP1gP0e8COH8Aw=="
+        length="3230228"
+        type="application/octet-stream"/>
+    </item>
+    <item>
+      <title>2026.09.25.2</title>
+      <sparkle:version>2026.09.25.2</sparkle:version>
+      <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+      <pubDate>Sat, 26 Sep 2026 01:42:57 +0000</pubDate>
+      <description><![CDATA[<ul><li>Add AppleScript support for torrents, preferences, and menu actions</li><li>Settings polish: no reconnect on General edits, General tab first, clearer handler labels</li><li>Split Settings into Servers/General tabs; fix cross-pane dirty bug</li><li>Accept smb:// URLs as path-mapping targets (issue #12)</li></ul>]]></description>
+      <enclosure
+        url="https://github.com/nickv2002/Transmission-Remote-MacOS/releases/download/v2026.09.25.2/Transmission.Remote-2026.09.25.2.zip"
+        sparkle:edSignature="EPRiWKAt8SBFXTlJ4/PBHumxOo+KSRRrV8SBCPGTE1kqUZ5F6rflqbW0xvGImYVJ0YyfjLSP19a6jjZZ0NX1AA=="
+        length="3287252"
+        type="application/octet-stream"/>
+    </item>
+    <item>
+      <title>2026.09.27.1</title>
+      <sparkle:version>2026.09.27.1</sparkle:version>
+      <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+      <pubDate>Sun, 27 Sep 2026 20:04:31 +0000</pubDate>
+      <description><![CDATA[<ul><li>compress replacement dock icon</li><li>Show the classic freeform icon in the Dock and Finder (escape squircle jail)</li><li>Update server menu items in-place when the server list is unchanged</li><li>Add AppleScript-driven test coverage and test-isolation launch hook</li></ul>]]></description>
+      <enclosure
+        url="https://github.com/nickv2002/Transmission-Remote-MacOS/releases/download/v2026.09.27.1/Transmission.Remote-2026.09.27.1.zip"
+        sparkle:edSignature="+3cIATYbYYYBTo1yoaxSUQ+k5gfti5KURn+eA4JY40wVpmNoNLzSbp8HitrkE2T4Xw0F6N/PwOpTYnByY5slDg=="
+        length="4375972"
+        type="application/octet-stream"/>
+    </item>
+    <item>
+      <title>2026.09.29.1</title>
+      <sparkle:version>2026.09.29.1</sparkle:version>
+      <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+      <pubDate>Tue, 29 Sep 2026 21:04:14 +0000</pubDate>
+      <description><![CDATA[<ul><li>Files sort: extract testable TorrentFileSort, add unsorted third click, fix stale comment</li><li>Make Files tab columns sortable (#14)</li><li>lossless compress other image files</li></ul>]]></description>
+      <enclosure
+        url="https://github.com/nickv2002/Transmission-Remote-MacOS/releases/download/v2026.09.29.1/Transmission.Remote-2026.09.29.1.zip"
+        sparkle:edSignature="j0oVaxsYcAqnwD9PlgVkPcK5BeExfZXtN+W0mTQaxKfWUJ4rl8GlTD5OTPOKC3gPeRl+sgwKrD0jkk26nTyKDQ=="
+        length="4389682"
+        type="application/octet-stream"/>
+    </item>
+    <item>
+      <title>2026.09.29.2</title>
+      <sparkle:version>2026.09.29.2</sparkle:version>
+      <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+      <pubDate>Tue, 29 Sep 2026 23:04:13 +0000</pubDate>
+      <description><![CDATA[<ul><li>Sync toolbar display mode with layout, drop tabbing, clear sidebar on server switch</li><li>Address PR #15 review: DRY popup/layout logic, View menu, drop retargeting, tests</li><li>Document title bar, toolbar layout, and server UX</li><li>Use outline symbols for toolbar actions</li><li>Add View menu with toolbar size options</li><li>Add title bar server dropdown and toolbar size</li><li>Add ⌘1–⌘0 shortcuts for switching servers</li><li>Allow reordering servers in Settings</li><li>Add Manage Servers… to the Server menu</li></ul>]]></description>
+      <enclosure
+        url="https://github.com/nickv2002/Transmission-Remote-MacOS/releases/download/v2026.09.29.2/Transmission.Remote-2026.09.29.2.zip"
+        sparkle:edSignature="WElkZr5m7wpuwiCvcNPueZmGD/uIwYRvrG6i0EsBabdQZgZtqs9GNub9Sb6r8h5BENjoNsaiaENfBrdQRcvIAQ=="
+        length="4411522"
+        type="application/octet-stream"/>
+    </item>
+    <item>
+      <title>2026.09.29.3</title>
+      <sparkle:version>2026.09.29.3</sparkle:version>
+      <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+      <pubDate>Wed, 30 Sep 2026 00:10:19 +0000</pubDate>
+      <description><![CDATA[<ul><li>Open Settings on the Servers tab on first launch</li><li>Split title bar and button labels, fix toolbar search and server item bugs</li></ul>]]></description>
+      <enclosure
+        url="https://github.com/nickv2002/Transmission-Remote-MacOS/releases/download/v2026.09.29.3/Transmission.Remote-2026.09.29.3.zip"
+        sparkle:edSignature="HK2Z+e3TO7xllfkTNqODfMMKG5HMZ4sgpS5pvgjnORdiWdZmt51PSRxGUJcPzXQ4BoP8HAY77fCMhyj+/NZpBg=="
+        length="4413464"
+        type="application/octet-stream"/>
+    </item>
+    <item>
+      <title>2026.09.29.4</title>
+      <sparkle:version>2026.09.29.4</sparkle:version>
+      <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+      <pubDate>Wed, 30 Sep 2026 00:33:44 +0000</pubDate>
+      <description><![CDATA[<ul><li>remove view settings from settings screen, control them from view menu or toolbar</li></ul>]]></description>
+      <enclosure
+        url="https://github.com/nickv2002/Transmission-Remote-MacOS/releases/download/v2026.09.29.4/Transmission.Remote-2026.09.29.4.zip"
+        sparkle:edSignature="1vWqNmPjmsTeitR0tkFpH/pXYbZL1Pqi+7OTfGxLtdww8XXbFXdK94dimsn1686VUs3tQ6F+y/bpei6IFx0zCw=="
+        length="4411765"
+        type="application/octet-stream"/>
+    </item>
+    <item>
+      <title>2026.10.02.1</title>
+      <sparkle:version>2026.10.02.1</sparkle:version>
+      <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+      <pubDate>Sat, 03 Oct 2026 06:28:19 +0000</pubDate>
+      <description><![CDATA[<ul><li>Detail tabs: tick tracker countdown, share header sort cycle with Files, order overlapping file fetches</li><li>Trackers/Peers tabs: extract cell text, sort cycle and reselect helpers; add tests</li><li>Trackers tab: sortable per-tracker status table in the detail pane (#17)</li><li>Files tab: handle header-click sorting via the NSOutlineView data-source method</li><li>Files tab: expand all top-level folders, folders-first setting, Name sort toggles A-Z/Z-A</li><li>Files tree lists folders before files when sorted; Peers tab shows peer count</li><li>Peers tab: sortable peer table in the detail pane (Info/Files/Peers)</li><li>Files tab: directory-tree view (NSOutlineView)</li></ul>]]></description>
+      <enclosure
+        url="https://github.com/nickv2002/Transmission-Remote-MacOS/releases/download/v2026.10.02.1/Transmission.Remote-2026.10.02.1.zip"
+        sparkle:edSignature="s0flMiZmUQ4IQkB/A+DRWA5zvLVXRzgd9Q8ovCc+sNuY/9/usYFraKwRQlgHmQj6YSxkoRICMxGO56pm7yzABQ=="
+        length="4499327"
+        type="application/octet-stream"/>
+    </item>
+    <item>
+      <title>2026.10.10.1</title>
+      <sparkle:version>2026.10.10.1</sparkle:version>
+      <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+      <pubDate>Sat, 10 Oct 2026 18:27:41 +0000</pubDate>
+      <description><![CDATA[<ul><li>Piece map: add Settings > General toggle (showPieceMap), tests for gate and checkbox</li><li>Bound TorrentPieces.pieceCount by the bitfield to prevent a hostile-daemon hang</li><li>Info tab: add piece map row (classic bar + per-piece map), port of legacy pbDownloaded</li></ul>]]></description>
+      <enclosure
+        url="https://github.com/nickv2002/Transmission-Remote-MacOS/releases/download/v2026.10.10.1/Transmission.Remote-2026.10.10.1.zip"
+        sparkle:edSignature="ylls8YR8k1yHxhyx49qcklJ9NnLLXoApA93JAdRGP8JM4yhsxVjrt233TXyDoI+bSMT9l5vgffi9GsWLMkLfDw=="
+        length="4526158"
+        type="application/octet-stream"/>
+    </item>
+    <item>
+      <title>2026.10.11.1</title>
+      <sparkle:version>2026.10.11.1</sparkle:version>
+      <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+      <pubDate>Mon, 12 Oct 2026 03:42:06 +0000</pubDate>
+      <description><![CDATA[<ul><li>Notarize: strip AppleDouble entries from release zip</li><li>Add one-sentence release summary to GitHub release notes</li></ul>]]></description>
+      <enclosure
+        url="https://github.com/nickv2002/Transmission-Remote-MacOS/releases/download/v2026.10.11.1/Transmission.Remote-2026.10.11.1.zip"
+        sparkle:edSignature="yVvuEtZHBH0u5m4/sKnK6sK09g7tYnQ57dNL7t8yoRo51eUUoTvJJLhGkiUe+VJUQ5uW2GyFmctnyqx2BZzUBQ=="
+        length="4526175"
+        type="application/octet-stream"/>
+    </item>
+    <item>
+      <title>2026.10.18.1</title>
+      <sparkle:version>2026.10.18.1</sparkle:version>
+      <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+      <pubDate>Sun, 18 Oct 2026 17:36:28 +0000</pubDate>
+      <description><![CDATA[<p>Free space now shows for the folder you're viewing, not just the default download folder; update dialogs lead with this release's summary.</p><ul><li>Show free space for the folder in view, not just the default dir (#20)</li><li>Show release summary at top of Sparkle update dialog</li><li>Appcast: update signatures/lengths for re-uploaded clean release zips</li></ul>]]></description>
+      <enclosure
+        url="https://github.com/nickv2002/Transmission-Remote-MacOS/releases/download/v2026.10.18.1/Transmission.Remote-2026.10.18.1.zip"
+        sparkle:edSignature="CNEnqvWYRbM16o7K54L7oRMZiU/c+QrsaNCB1Kj/oEciidWn58sFhMJtX7fDIyFK42yRY8tbaBJi56skTb9hDA=="
+        length="4536720"
+        type="application/octet-stream"/>
+    </item>
+    <item>
+      <title>2026.10.22.1</title>
+      <sparkle:version>2026.10.22.1</sparkle:version>
+      <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+      <pubDate>Fri, 23 Oct 2026 00:50:43 +0000</pubDate>
+      <description><![CDATA[<p>Adds a sortable Uploaded column to the torrent list, so you can sort torrents by how much data you've uploaded.</p><ul><li>Add sortable Uploaded column (#21)</li></ul>]]></description>
+      <enclosure
+        url="https://github.com/nickv2002/Transmission-Remote-MacOS/releases/download/v2026.10.22.1/Transmission.Remote-2026.10.22.1.zip"
+        sparkle:edSignature="FhqoZkOutQasOYqtApcQbLqrT2QusIiR8spu2qbVkcZaBhLsG+TCuQztXU+ysIt6EK8yCZwCnLCRqRFaTTTsCA=="
+        length="4537225"
+        type="application/octet-stream"/>
+    </item>
+    <item>
+      <title>2026.10.24.1</title>
+      <sparkle:version>2026.10.24.1</sparkle:version>
+      <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+      <pubDate>Sat, 24 Oct 2026 18:04:32 +0000</pubDate>
+      <description><![CDATA[<p>Adds a speed-limit control and a global speed readout, so you can set download and upload limits and see current transfer speeds at a glance.</p><ul><li>Add speed-limit control and global speed readout</li></ul>]]></description>
+      <enclosure
+        url="https://github.com/nickv2002/Transmission-Remote-MacOS/releases/download/v2026.10.24.1/Transmission.Remote-2026.10.24.1.zip"
+        sparkle:edSignature="VtRSpVnHGvgNoxC/LOEhEEoojqgR3nB1Q47sQAalG3dG+zolfPdttwFqFJExPQvgASAXISTK8NZakT12BwVmDA=="
+        length="5928611"
+        type="application/octet-stream"/>
+    </item>
+    <item>
+      <title>2026.10.24.2</title>
+      <sparkle:version>2026.10.24.2</sparkle:version>
+      <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+      <pubDate>Sat, 24 Oct 2026 21:02:21 +0000</pubDate>
+      <description><![CDATA[<p>The status-bar speed graph now has labels, and clicking it opens the speed limits menu.</p><ul><li>Label the status-bar speed graph and open the speed menu on click</li></ul>]]></description>
+      <enclosure
+        url="https://github.com/nickv2002/Transmission-Remote-MacOS/releases/download/v2026.10.24.2/Transmission.Remote-2026.10.24.2.zip"
+        sparkle:edSignature="23ZMrET9Ulqm5CI8kUDG7im/CGKo8kbx1THBTiycXd80IwZkeGGMK0HGH0jbmK/oUyRYAttaaY/cilDJESPpAg=="
+        length="5932351"
+        type="application/octet-stream"/>
+    </item>
+    <item>
+      <title>2026.10.27.1</title>
+      <sparkle:version>2026.10.27.1</sparkle:version>
+      <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+      <pubDate>Wed, 28 Oct 2026 02:55:51 +0000</pubDate>
+      <description><![CDATA[<p>Settings is now one window: a sidebar lists General and each server, with per-server tabs, Apply and Revert, and bandwidth groups.</p><ul><li>Settings bug-bash fixes: port validation, id-keyed state, safer saves</li><li>Settings: equal-height footer buttons, Default on the trailing edge</li><li>Settings: text Default button; explain the .torrent deletion setting</li><li>Settings: Make Default button, Test Connection in the form, one Revert</li><li>Never reset Settings over unsaved edits on reopen</li><li>Document the unified Settings window</li><li>Keep the active server across a rename</li><li>Unify Settings: sidebar with General and per-server tabs</li><li>Add settings tiers, per-server saving and the apply plan</li><li>Give each server a stable id</li><li>Add Server Options window and bandwidth groups</li><li>Polish native toolbar customization and menu updates</li><li>Add native Server Options and grouped toolbar controls</li></ul>]]></description>
+      <enclosure
+        url="https://github.com/nickv2002/Transmission-Remote-MacOS/releases/download/v2026.10.27.1/Transmission.Remote-2026.10.27.1.zip"
+        sparkle:edSignature="NjtgRpzI1ukNcZX20T6UsqeKDcnePmPWefmf71VjTqifFABmJ5j6SkpvoHmw/oOPVGhrLHYF00doRaMX5DsCAA=="
+        length="5021237"
+        type="application/octet-stream"/>
+    </item>
+    <item>
+      <title>2026.10.30.1</title>
+      <sparkle:version>2026.10.30.1</sparkle:version>
+      <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+      <pubDate>Fri, 30 Oct 2026 23:18:06 +0000</pubDate>
+      <description><![CDATA[<p>Adds a sortable Error column to the transfer list and makes the app fetch only the data its visible columns and tabs need.</p><ul><li>Add sortable Error column to the transfer list (#25)</li><li>Request only the torrent fields that visible columns and tabs need</li><li>Make fixture tests real and the fixture gate strict</li><li>Read live-test credentials from the native preferences store</li><li>Add live test for the second N5 LAN address</li><li>Make the N5 LAN-address live test pass when either address answers</li><li>List release notes oldest-first</li></ul>]]></description>
+      <enclosure
+        url="https://github.com/nickv2002/Transmission-Remote-MacOS/releases/download/v2026.10.30.1/Transmission.Remote-2026.10.30.1.zip"
+        sparkle:edSignature="BQyUMLadg20bVTYa2K6CpfBoVxzNFxojm+q3KZ/WY6Lq9aw/44phNyUFMyu4vpKJ32J4EukGqUhJmo+/dUonCA=="
+        length="5036287"
+        type="application/octet-stream"/>
+    </item>
+    <item>
+      <title>2026.11.02.1</title>
+      <sparkle:version>2026.11.02.1</sparkle:version>
+      <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+      <pubDate>Tue, 03 Nov 2026 06:34:08 +0000</pubDate>
+      <description><![CDATA[<p>Sign in to Transmission servers behind Cloudflare Access through your browser, plus custom HTTP headers and a tidier Settings window.</p><ul><li>Reach a daemon behind Cloudflare Access: browser sign-in and custom headers (#26)</li><li>Harden Cloudflare Access sign-in and custom header handling</li><li>Rework the Settings window layout and tuck Access Proxy away</li></ul>]]></description>
+      <enclosure
+        url="https://github.com/nickv2002/Transmission-Remote-MacOS/releases/download/v2026.11.02.1/Transmission.Remote-2026.11.02.1.zip"
+        sparkle:edSignature="tdxRHk3h3D2DaqmXkFTQixDAsrvCG0roRpQhkFwcVuHO/+xBBMjWYlMMLsfA7bOrX/6iJLE7y+TSUY3RXvo9BA=="
+        length="5329227"
+        type="application/octet-stream"/>
+    </item>
+    <item>
+      <title>2026.11.03.1</title>
+      <sparkle:version>2026.11.03.1</sparkle:version>
+      <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+      <pubDate>Tue, 03 Nov 2026 20:09:38 +0000</pubDate>
+      <description><![CDATA[<p>Custom headers are now sent over plain HTTP only to loopback addresses, and the app warns you when a server uses plain HTTP.</p><ul><li>Send custom headers over plain HTTP only to real loopback; warn about plain HTTP (#28)</li></ul>]]></description>
+      <enclosure
+        url="https://github.com/nickv2002/Transmission-Remote-MacOS/releases/download/v2026.11.03.1/Transmission.Remote-2026.11.03.1.zip"
+        sparkle:edSignature="e8m+rqcumD4bjc1LwsAzZiCOki0EVXj5IXNtsp5EqcaigUd85WyrUtwl4xjXnmcu8v8Cl9B64svRVf72DPe5DA=="
+        length="5333338"
+        type="application/octet-stream"/>
+    </item>
+    <item>
+      <title>2026.11.08.1</title>
+      <sparkle:version>2026.11.08.1</sparkle:version>
+      <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+      <pubDate>Sun, 08 Nov 2026 18:04:57 +0000</pubDate>
+      <description><![CDATA[<p>The transfer list gains a sortable Priority column, an optional peer Country column using a downloadable DB-IP database, flag tooltips, and checkmarks for the current priority.</p><ul><li>Rename CLAUDE.md to AGENTS.md</li><li>Add sortable Priority column to the transfer list (#31)</li><li>Add optional peer Country column backed by a downloadable DB-IP Lite database (#31)</li><li>Checkmark current priority in torrent/file context menus; make DB-IP credit links clickable</li><li>Explain peer flag letters in a tooltip on the Flags column</li><li>Mark current priority via submenu delegate instead of menu validation</li><li>Test Priority column text and sort order (#31)</li><li>Test peer-country setting checkbox and DB-IP attribution links (#31)</li><li>Update AGENTS.md</li><li>Update AGENTS.md for Priority column, peer countries, flag tooltip and priority menu marks</li></ul>]]></description>
+      <enclosure
+        url="https://github.com/nickv2002/Transmission-Remote-MacOS/releases/download/v2026.11.08.1/Transmission.Remote-2026.11.08.1.zip"
+        sparkle:edSignature="FX/a4tnbw0BXmnzuOIoIf8h1jk4hUHFtaXmeOjLjH5jhXn+P1iaI5zXM4McAFplyUuWAEmnsToLOgBrIbL8yAQ=="
+        length="5398564"
+        type="application/octet-stream"/>
+    </item>
+    <item>
+      <title>2026.11.08.2</title>
+      <sparkle:version>2026.11.08.2</sparkle:version>
+      <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+      <pubDate>Sun, 08 Nov 2026 22:02:04 +0000</pubDate>
+      <description><![CDATA[<p>The transfer list can now be sorted by multiple columns, Mac-style, and torrents that reach their seed limit now show as Finished.</p><ul><li>Sort the transfer list on multiple columns, Mac-style</li><li>Show Finished for torrents stopped at their seed limit</li></ul>]]></description>
+      <enclosure
+        url="https://github.com/nickv2002/Transmission-Remote-MacOS/releases/download/v2026.11.08.2/Transmission.Remote-2026.11.08.2.zip"
+        sparkle:edSignature="gxoPPVjovO93E1g96YeWsG7zYL5IffP+MM4Ac1AxP1JoUsPAUEFzLgz5VCaIrUfClUZh4uZXs4ewcHTzKM8SBA=="
+        length="5401776"
+        type="application/octet-stream"/>
+    </item>
+    <item>
+      <title>2026.11.15.1</title>
+      <sparkle:version>2026.11.15.1</sparkle:version>
+      <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+      <pubDate>Sun, 15 Nov 2026 20:11:42 +0000</pubDate>
+      <description><![CDATA[<p>Toolbar buttons now use native macOS toolbar groups on all supported macOS versions, and the server name displays without the group outline.</p><ul><li>Use native toolbar groups across supported macOS versions</li><li>Trim toolbar groups PR to the agreed scope</li><li>Show the server name without the group outline</li><li>Add release-quiet make target for agent-driven releases</li><li>Add /release skill that runs make release-quiet</li><li>Release skill: allow unpushed local commits</li><li>Rename release skill to release-transgui</li></ul>]]></description>
+      <enclosure
+        url="https://github.com/nickv2002/Transmission-Remote-MacOS/releases/download/v2026.11.15.1/Transmission.Remote-2026.11.15.1.zip"
+        sparkle:edSignature="1Op5HCWw8x8Min1Jygi1x5O0zoewg9+SyMdSPF9F5fm1RN9QNag+81rYXTslSGBwbwz07d0o6wtSa/ZxkCTcAA=="
+        length="6780492"
+        type="application/octet-stream"/>
+    </item>
+    <item>
+      <title>2026.11.15.2</title>
+      <sparkle:version>2026.11.15.2</sparkle:version>
+      <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+      <pubDate>Sun, 15 Nov 2026 20:34:42 +0000</pubDate>
+      <description><![CDATA[<p>The standalone server toolbar now displays the correct outline, and its icon-only buttons are sized properly.</p><ul><li>Fix standalone server toolbar outline and icon-only sizing</li></ul>]]></description>
+      <enclosure
+        url="https://github.com/nickv2002/Transmission-Remote-MacOS/releases/download/v2026.11.15.2/Transmission.Remote-2026.11.15.2.zip"
+        sparkle:edSignature="xWVSlbtCX47A9SXmmLXQIzKhjKkGaOVyLZPUpB3WOZ44gm8gyeoQPps2InZn2ly8cYI6XoCOL+qQXcvd1tnlBw=="
+        length="5445431"
+        type="application/octet-stream"/>
+    </item>
+    <item>
+      <title>2026.11.15.3</title>
+      <sparkle:version>2026.11.15.3</sparkle:version>
+      <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+      <pubDate>Mon, 16 Nov 2026 00:56:31 +0000</pubDate>
+      <description><![CDATA[<p>Adds a Torrent Properties window (⌘I) that shows each torrent's speed, seeding, peer, and tracker settings in one place.</p><ul><li>Create paseo.json</li><li>Add Torrent ▸ Properties… window (⌘I) for per-torrent speed, seeding, peer and tracker settings</li><li>Release skill: check in and fast-forward pending work to main first</li></ul>]]></description>
+      <enclosure
+        url="https://github.com/nickv2002/Transmission-Remote-MacOS/releases/download/v2026.11.15.3/Transmission.Remote-2026.11.15.3.zip"
+        sparkle:edSignature="jW6o2TcfRvkSCCvPzfKc7ATvZV0KXeCEK4RWQ78S9RUlQGeERyioRWgDNGKYGDLtqJtbJASzLTaCkIgSk+Q7DA=="
+        length="5571451"
+        type="application/octet-stream"/>
+    </item>
+    <item>
+      <title>2026.11.16.1</title>
+      <sparkle:version>2026.11.16.1</sparkle:version>
+      <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+      <pubDate>Mon, 16 Nov 2026 21:05:10 +0000</pubDate>
+      <description><![CDATA[<p>Torrent Properties now open in a detail-pane tab, Move… works on multiple selected torrents, and there's a sortable Completed column.</p><ul><li>Release skill: name the repo when looking up the release URL</li><li>Race all hosts at startup instead of probing the last-good host alone first</li><li>Move Torrent Properties from a window to a detail-pane tab</li><li>Allow Move… on a multi-torrent selection</li><li>Add a sortable Completed column</li><li>Remove Properties… menu items (now a detail-pane tab); use adaptive date cell for Completed</li></ul>]]></description>
+      <enclosure
+        url="https://github.com/nickv2002/Transmission-Remote-MacOS/releases/download/v2026.11.16.1/Transmission.Remote-2026.11.16.1.zip"
+        sparkle:edSignature="qe6SKJEKFWz2sDPj2N0DcEGBROqf0YTlpaUjrVQcCC/CciF76HPh0n132N0wK2k0CtQiMSsF/CnavjxOdjBsBA=="
+        length="5577247"
+        type="application/octet-stream"/>
+    </item>
+    <item>
+      <title>2026.11.27.1</title>
+      <sparkle:version>2026.11.27.1</sparkle:version>
+      <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+      <pubDate>Fri, 27 Nov 2026 21:15:28 +0000</pubDate>
+      <description><![CDATA[<p>Links in the info pane are now clickable, and they stay clickable when comments refresh between polls.</p><ul><li>Update the shared Homebrew tap from the release script</li><li>Make links in the info pane clickable (#37)</li><li>Fix info-pane links vanishing after a comment changes between polls</li></ul>]]></description>
+      <enclosure
+        url="https://github.com/nickv2002/Transmission-Remote-MacOS/releases/download/v2026.11.27.1/Transmission.Remote-2026.11.27.1.zip"
+        sparkle:edSignature="DCzqIq9iuJXv0+IXomR4UoMtfvIAtOzLE0yd7m0WcRTwkhoDv0pvNwzCG7YLqgdSGHwU3HRI/0FrmYl1Y2QJCA=="
+        length="5589151"
+        type="application/octet-stream"/>
+    </item>
+    <item>
+      <title>2026.11.29.1</title>
+      <sparkle:version>2026.11.29.1</sparkle:version>
+      <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+      <pubDate>Mon, 30 Nov 2026 03:43:53 +0000</pubDate>
+      <description><![CDATA[<p>When adding a torrent, the app now remembers the folder you last chose and prefills it only with a recent folder used by the currently connected server.</p><ul><li>Link releases on shipped PRs</li><li>Клиент: помнить последнюю выбранную папку при добавлении торрента (#38)</li><li>Only prefill the Add folder with a recent folder the current server uses</li></ul>]]></description>
+      <enclosure
+        url="https://github.com/nickv2002/Transmission-Remote-MacOS/releases/download/v2026.11.29.1/Transmission.Remote-2026.11.29.1.zip"
+        sparkle:edSignature="xf/ZmZFRCXEtLAv8IHnirVIar8SdsvivKd0ufh3Ud6hym7Xb5r60VqFKBWwt6tXi6wMgBhFhA7+5i52yIWijCQ=="
+        length="6926232"
+        type="application/octet-stream"/>
+    </item>
+    <item>
+      <title>2026.12.03.1</title>
+      <sparkle:version>2026.12.03.1</sparkle:version>
+      <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+      <pubDate>Thu, 03 Dec 2026 18:43:17 +0000</pubDate>
+      <description><![CDATA[<p>Switching servers no longer misroutes removals, renames, or adds; errored torrents are marked; VoiceOver and keyboard access improved; eight new languages added.</p><ul><li>Translate the #38 changelog entry to English</li><li>test: keep the AppleScript test's app out of the checkout and ~/Documents</li><li>docs: keep the app under test out of ~/Documents</li><li>Use JSON-RPC 2.0 with Transmission 4.1 and later, falling back to the legacy protocol (#49)</li><li>docs: describe the JSON-RPC 2.0 negotiation and the RPC matrix</li><li>Add Russian and Ukrainian translations</li><li>docs: new strings need Russian and Ukrainian entries</li><li>docs: number the translation gotcha</li><li>test: wait for the AppleScript results instead of sleeping once</li><li>Add German, Spanish, French and Japanese translations</li><li>test: finish waiting on state in the AppleScript script</li><li>docs: point the translation note at the tested language list</li><li>Add Simplified Chinese and Brazilian Portuguese translations</li><li>Fix removal hitting the wrong server, and confirm Remove + Data only once</li><li>Fix rename and move acting on the wrong server after a switch</li><li>Keep row-menu actions on the rows the menu was opened for</li><li>Drop the old server's torrents when Settings reconnects, and ignore late replies</li><li>Don't add to a different server than the Add sheet was opened for</li><li>test: row-menu pinning and clearing on a reconnecting save</li><li>refactor: keep the menu's server with its rows, share the list reset, ignore more late replies</li><li>test: Files tab clears on reconnect, and a closed row menu leaves no shortcut</li><li>Keep Files-tab menu actions on the files the menu opened on</li><li>refactor: pin the targeted file nodes once and derive the rest</li><li>Mark errored torrents, offer to clear an empty search, and improve VoiceOver and keyboard access</li><li>Thank contributors by handle and invite translation help in release notes</li><li>Thanks @x-plora for: Use JSON-RPC 2.0 with Transmission 4.1 and later, falling back to the legacy protocol (#49); Add Russian and Ukrainian translations; Fix removal hitting the wrong server, and confirm Remove + Data only once; Mark errored torrents, offer to clear an empty search, and improve VoiceOver and keyboard access.</li></ul>]]></description>
+      <enclosure
+        url="https://github.com/nickv2002/Transmission-Remote-MacOS/releases/download/v2026.12.03.1/Transmission.Remote-2026.12.03.1.zip"
+        sparkle:edSignature="ALCWIxbV6euvg2Q2vtPTk7TUmgJDjtjehYYPbO7nGrwQPqlqF2Cct+IN03LJj+1U2mr1q5Zr1hzPWuD+zLLjAQ=="
+        length="5945425"
+        type="application/octet-stream"/>
+    </item>
+    <item>
+      <title>2026.12.03.2</title>
+      <sparkle:version>2026.12.03.2</sparkle:version>
+      <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+      <pubDate>Fri, 04 Dec 2026 05:49:15 +0000</pubDate>
+      <description><![CDATA[<p>Adds Remaining, Seeding Time and Last Activity columns, copyable file paths, a grouped column header menu, and server profile import and export.</p><ul><li>Add Remaining, Seeding Time and Last Activity columns and copy file paths from the Files tab</li><li>Group the column header menu by topic and keep it enabled with no torrent selected</li><li>Add File ▸ Import and Export Server Profiles, including from the old transgui.ini</li><li>Add a folder-routing example: pick a download folder by rule from Downloads</li><li>Move the folder-routing guide to docs/FOLDER_ROUTING.md</li><li>Thanks @x-plora for: Add Remaining, Seeding Time and Last Activity columns and copy file paths from the Files tab; Add File ▸ Import and Export Server Profiles, including from the old transgui.ini.</li></ul>]]></description>
+      <enclosure
+        url="https://github.com/nickv2002/Transmission-Remote-MacOS/releases/download/v2026.12.03.2/Transmission.Remote-2026.12.03.2.zip"
+        sparkle:edSignature="XnKY5XWebIyV+nBSEwekL1m6VMnkynsMUJaCAJdctt5PedqXM9XXahxsuNpE7B+kJQnEH7y7KmQtCsHpd1AoBg=="
+        length="6042577"
+        type="application/octet-stream"/>
+    </item>
+    <item>
+      <title>2026.12.05.1</title>
+      <sparkle:version>2026.12.05.1</sparkle:version>
+      <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+      <pubDate>Sun, 06 Dec 2026 00:01:41 +0000</pubDate>
+      <description><![CDATA[<p>Adds optional smoothed transfer speeds, a Statistics window (⌘Y) for daemon totals, an Added (Relative) column, and notifications when downloads finish.</p><ul><li>Ask for the notarization key at the start of a release</li><li>Wait for 1Password instead of failing when the release commit can't be signed</li><li>Revise macOS version and Hazel information in docs</li><li>Share a ready-made Route Torrents shortcut for folder routing</li><li>Target macOS 27 and later in the folder-routing guide and drop the Hazel caveat</li><li>Link to Hazel in the folder-routing guide</li><li>Add an Added (Relative) column showing how long ago each torrent was added</li><li>Add an optional setting to smooth transfer speeds in the torrent list</li><li>Add Server ▸ Statistics (⌘Y) showing the daemon's transfer totals</li><li>Add optional notifications when downloads finish, naming each torrent</li><li>Explain what speed smoothing does under its checkbox in Settings</li><li>Turn off Sparkle in Debug builds so a local build is never replaced by a release</li><li>Skip detail-tab fetches while the app is hidden, and load peers by torrent hash</li><li>Document the newly ported features and Debug-only test hooks in AGENTS.md</li><li>Add docs/DECISIONS.md explaining which features were skipped or deferred, and why</li><li>Thanks @x-plora for: Add an Added (Relative) column showing how long ago each torrent was added; Add an optional setting to smooth transfer speeds in the torrent list; Add Server ▸ Statistics (⌘Y) showing the daemon's transfer totals; Add optional notifications when downloads finish, naming each torrent; Turn off Sparkle in Debug builds so a local build is never replaced by a release; Skip detail-tab fetches while the app is hidden, and load peers by torrent hash.</li></ul>]]></description>
+      <enclosure
+        url="https://github.com/nickv2002/Transmission-Remote-MacOS/releases/download/v2026.12.05.1/Transmission.Remote-2026.12.05.1.zip"
+        sparkle:edSignature="bi/8ZFkIo9TfvebVWUB5q5P24/8qRBqEwLt6dp8beZk/LZxBdqyUWfjNVv6sbMxRHm1uFBeYYkd0JrHVMRZWBg=="
+        length="6149067"
+        type="application/octet-stream"/>
+    </item>
+    <item>
+      <title>2026.12.07.1</title>
+      <sparkle:version>2026.12.07.1</sparkle:version>
+      <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+      <pubDate>Tue, 08 Dec 2026 00:03:56 +0000</pubDate>
+      <description><![CDATA[<p>Adds server blocklist settings and an Update Blocklist button, with a warning that blocklists are not protection; pre-JSON-RPC 4.1 beta users are asked to update.</p><ul><li>Remove the Span coding-hooks write-up</li><li>Tell users of pre-JSON-RPC 4.1 betas to update, and record why I don't support them</li><li>Add server blocklist settings and Update Blocklist, with a warning that they are not protection</li><li>Thanks @x-plora for: Add server blocklist settings and Update Blocklist, with a warning that they are not protection.</li></ul>]]></description>
+      <enclosure
+        url="https://github.com/nickv2002/Transmission-Remote-MacOS/releases/download/v2026.12.07.1/Transmission.Remote-2026.12.07.1.zip"
+        sparkle:edSignature="cGiKTbrWxt0xytYtd1HGcLozYHNnxKb0NHpAbmxShTUIN6q+ZymysJ2AD+naCwHnyxy2oE5ArA153JMQzPzvDQ=="
+        length="6179230"
+        type="application/octet-stream"/>
+    </item>
+    <item>
+      <title>2026.12.19.1</title>
+      <sparkle:version>2026.12.19.1</sparkle:version>
+      <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+      <pubDate>Sun, 20 Dec 2026 05:47:40 +0000</pubDate>
+      <description><![CDATA[<p>Adds opt-in torrent labels with a sidebar section and optional column, and the rename sheet now selects the name without its extension.</p><ul><li>Document the Homebrew install and add the app's data folder to the cask's zap list (#52)</li><li>Select the name without its extension in the rename sheet (#54)</li><li>Simplify the rename-sheet selection: no field subclass, no extra RPC, tested range</li><li>Add opt-in torrent labels: sidebar group, optional column, Add/Remove Label…</li><li>Complete label names from the labels already in use when adding a label</li><li>Make labels setting-free: fetch them only while something shows them, and show them in the Info tab</li><li>AGENTS.md: document labels</li><li>Credit gerrydoro and VyacheslavMitin in the release thanks</li><li>Thanks @gerrydoro for: Document the Homebrew install and add the app's data folder to the cask's zap list (#52).</li><li>Thanks @VyacheslavMitin for: Select the name without its extension in the rename sheet (#54).</li></ul>]]></description>
+      <enclosure
+        url="https://github.com/nickv2002/Transmission-Remote-MacOS/releases/download/v2026.12.19.1/Transmission.Remote-2026.12.19.1.zip"
+        sparkle:edSignature="5neuVPv81B1Yg7FMy9sobLk4lQMXATHsRFrskMBf9mf+eankJG4AqHDyQcGE+/H8FZRdm6gP5xpofj+x/30AAA=="
+        length="6244156"
+        type="application/octet-stream"/>
+    </item>
+    <item>
+      <title>2026.12.19.2</title>
+      <sparkle:version>2026.12.19.2</sparkle:version>
+      <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+      <pubDate>Sun, 20 Dec 2026 07:00:41 +0000</pubDate>
+      <description><![CDATA[<p>Adds a docs site and refreshed README, and links the docs from update notes.</p><ul><li>Update the decisions list: labels ported, folder rules and watch folder won't do</li><li>Keep the Labels sidebar section expandable while collapsed</li><li>Add a docs site and refresh the README, with screenshots from a Linux-distro test daemon</li><li>Pixelate peer addresses in the screenshot script itself</li><li>Fix the docs Install layout, say 3.00 and later, and call it a server instead of a daemon</li><li>Docs: fold the server settings reference into the Settings page, leaving two pages: Servers and Settings</li><li>Link the docs from the Sparkle update and the GitHub release notes</li></ul><h4>2026.12.19.1</h4><ul><li>Document the Homebrew install and add the app's data folder to the cask's zap list (#52)</li><li>Select the name without its extension in the rename sheet (#54)</li><li>Simplify the rename-sheet selection: no field subclass, no extra RPC, tested range</li><li>Add opt-in torrent labels: sidebar group, optional column, Add/Remove Label…</li><li>Complete label names from the labels already in use when adding a label</li><li>Make labels setting-free: fetch them only while something shows them, and show them in the Info tab</li><li>AGENTS.md: document labels</li><li>Credit gerrydoro and VyacheslavMitin in the release thanks</li><li>Thanks @gerrydoro for: Document the Homebrew install and add the app's data folder to the cask's zap list (#52).</li><li>Thanks @VyacheslavMitin for: Select the name without its extension in the rename sheet (#54).</li></ul><h4>2026.12.07.1</h4><ul><li>Remove the Span coding-hooks write-up</li><li>Tell users of pre-JSON-RPC 4.1 betas to update, and record why I don't support them</li><li>Add server blocklist settings and Update Blocklist, with a warning that they are not protection</li><li>Thanks @x-plora for: Add server blocklist settings and Update Blocklist, with a warning that they are not protection.</li></ul><p><a href="https://nickv2002.github.io/Transmission-Remote-MacOS/">Documentation</a></p>]]></description>
+      <enclosure
+        url="https://github.com/nickv2002/Transmission-Remote-MacOS/releases/download/v2026.12.19.2/Transmission.Remote-2026.12.19.2.zip"
+        sparkle:edSignature="0IEQu+uqzBunHUquL9lj55mNYWPpjDxqhVZB7tKA+ADmKHT6kuLnJjwzUEjjB630OGeJK3UrqsshifOVZgbBCA=="
+        length="6244441"
+        type="application/octet-stream"/>
+    </item>
+    <item>
+      <title>2026.12.27.1</title>
+      <sparkle:version>2026.12.27.1</sparkle:version>
+      <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+      <pubDate>Mon, 28 Dec 2026 02:33:22 +0000</pubDate>
+      <description><![CDATA[<p>Select multiple sidebar filters, see status icons beside torrent names, and enjoy a redesigned progress bar with optional seed ratio progress and a split status bar.</p><ul><li>Show the previous two releases' notes in the Sparkle update window</li><li>Fix the 2026.12.19.2 update summary, which wrongly described a docs-only change as an app change</li><li>Show the two previous releases' notes in the 2026.12.19.2 update window</li><li>Say the 2026.12.19.2 settings change was in the docs, not the app</li><li>Multi-select sidebar filters with Command-click and Shift-click (#59)</li><li>Show a status icon before each torrent's name</li><li>Make the labels sidebar test independent of the other sidebar tests</li><li>Make status icons a View menu option that matches the sidebar symbols</li><li>Redesign progress bar with tinted glass fill and seeding ratio</li><li>Make seed ratio progress a View menu option</li><li>Split the status bar at the sidebar divider</li><li>AGENTS.md: document the View menu options and split status bar</li><li>Record the decisions on the #58 UI changes</li><li>Docs: describe the status icons, progress bar options and split status bar</li><li>Screenshots: seed the current Kali release (2026.4)</li><li>Credit chyiz in the release thanks</li><li>Update the docs screenshots for status icons and the new progress bar</li><li>Thanks @chyiz for: Multi-select sidebar filters with Command-click and Shift-click (#59); Show a status icon before each torrent's name; Redesign progress bar with tinted glass fill and seeding ratio; Split the status bar at the sidebar divider.</li></ul><h4>2026.12.19.2</h4><ul><li>Update the decisions list: labels ported, folder rules and watch folder won't do</li><li>Keep the Labels sidebar section expandable while collapsed</li><li>Add a docs site and refresh the README, with screenshots from a Linux-distro test daemon</li><li>Pixelate peer addresses in the screenshot script itself</li><li>Fix the docs Install layout, say 3.00 and later, and call it a server instead of a daemon</li><li>Docs: fold the server settings reference into the Settings page, leaving two pages: Servers and Settings</li><li>Link the docs from the Sparkle update and the GitHub release notes</li></ul><h4>2026.12.19.1</h4><ul><li>Document the Homebrew install and add the app's data folder to the cask's zap list (#52)</li><li>Select the name without its extension in the rename sheet (#54)</li><li>Simplify the rename-sheet selection: no field subclass, no extra RPC, tested range</li><li>Add opt-in torrent labels: sidebar group, optional column, Add/Remove Label…</li><li>Complete label names from the labels already in use when adding a label</li><li>Make labels setting-free: fetch them only while something shows them, and show them in the Info tab</li><li>AGENTS.md: document labels</li><li>Credit gerrydoro and VyacheslavMitin in the release thanks</li><li>Thanks @gerrydoro for: Document the Homebrew install and add the app's data folder to the cask's zap list (#52).</li><li>Thanks @VyacheslavMitin for: Select the name without its extension in the rename sheet (#54).</li></ul><p><a href="https://nickv2002.github.io/Transmission-Remote-MacOS/">Documentation</a></p>]]></description>
+      <enclosure
+        url="https://github.com/nickv2002/Transmission-Remote-MacOS/releases/download/v2026.12.27.1/Transmission.Remote-2026.12.27.1.zip"
+        sparkle:edSignature="M1WLQN7XgxBFVuT2PG4sRfN0xn3trpOcE1JqU3q4Ns8VP6+eMjmP4aMX8SwVJpBiWhHJnK2CFti9CeTnyB04CA=="
+        length="6126984"
+        type="application/octet-stream"/>
+    </item>
+  </channel>
+</rss>

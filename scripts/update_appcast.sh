@@ -88,4 +88,8 @@ with open(appcast_path, 'w', encoding='utf-8') as f:
     f.write(updated)
 PYEOF
 
+# The app reads the GitHub Pages copy. Versions up to 2026.12.27.1 read the root
+# one through raw.githubusercontent.com, which throttles macOS 15, so keep both.
+cp "$appcast" "${repo_root}/docs/appcast.xml"
+
 echo "==> appcast.xml updated with ${version}"
