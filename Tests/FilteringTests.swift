@@ -95,4 +95,79 @@ final class FilteringTests: XCTestCase {
     func testSidebarAllIsStatusAll() {
         XCTAssertEqual(SidebarFilter.all, .status(.all))
     }
+
+    func testMultiTrackerMatchesAnyCheckedTracker() {
+        let a = TorrentFactory.make(["trackers": [["announce": "https://a.example/announce"]]])
+        let b = TorrentFactory.make(["trackers": [["announce": "https://b.example/announce"]]])
+        let c = TorrentFactory.make(["trackers": [["announce": "https://c.example/announce"]]])
+        let none = TorrentFactory.make(["trackers": []])
+
+        let filter = SidebarFilter(trackers: ["a.example", "b.example"])
+        XCTAssertTrue(filter.matches(a))
+        XCTAssertTrue(filter.matches(b))
+        XCTAssertFalse(filter.matches(c))
+        XCTAssertFalse(filter.matches(none))
+    }
+
+    func testMultiFolderMatchesAnyCheckedNormalizedFolder() {
+        let movies = TorrentFactory.make(["downloadDir": "/data/movies"])
+        let tv = TorrentFactory.make(["downloadDir": "/data/tv/"])
+        let music = TorrentFactory.make(["downloadDir": "/data/music"])
+
+        let filter = SidebarFilter(folders: ["/data//movies/", "/data/tv"])
+        XCTAssertTrue(filter.matches(movies))
+        XCTAssertTrue(filter.matches(tv))
+        XCTAssertFalse(filter.matches(music))
+        XCTAssertNil(filter.singleFolder)
+    }
+
+    func testStatusTrackersAndFoldersCombineWithAnd() {
+        let match = TorrentFactory.make([
+            "status": TorrentStatus.downloading.rawValue,
+            "trackers": [["announce": "https://a.example/announce"]],
+            "downloadDir": "/data/movies",
+        ])
+        let wrongStatus = TorrentFactory.make([
+            "status": TorrentStatus.stopped.rawValue,
+            "trackers": [["announce": "https://a.example/announce"]],
+            "downloadDir": "/data/movies",
+        ])
+        let wrongTracker = TorrentFactory.make([
+            "status": TorrentStatus.downloading.rawValue,
+            "trackers": [["announce": "https://c.example/announce"]],
+            "downloadDir": "/data/movies",
+        ])
+        let wrongFolder = TorrentFactory.make([
+            "status": TorrentStatus.downloading.rawValue,
+            "trackers": [["announce": "https://a.example/announce"]],
+            "downloadDir": "/data/music",
+        ])
+
+        let filter = SidebarFilter(
+            statuses: [.downloading],
+            trackers: ["a.example", "b.example"],
+            folders: ["/data/movies", "/data/tv"]
+        )
+        XCTAssertTrue(filter.matches(match))
+        XCTAssertFalse(filter.matches(wrongStatus))
+        XCTAssertFalse(filter.matches(wrongTracker))
+        XCTAssertFalse(filter.matches(wrongFolder))
+    }
+
+    func testStatusesMatchAnyAndAllIsEmpty() {
+        let stopped = TorrentFactory.make(["status": TorrentStatus.stopped.rawValue])
+        let downloading = TorrentFactory.make(["status": TorrentStatus.downloading.rawValue])
+        let filter = SidebarFilter(statuses: [.stopped, .downloading])
+        XCTAssertTrue(filter.matches(stopped))
+        XCTAssertTrue(filter.matches(downloading))
+        XCTAssertFalse(SidebarFilter.status(.stopped).matches(downloading))
+        XCTAssertEqual(SidebarFilter(statuses: [.all]), .all)
+    }
+
+    func testPruneKeepsSurvivingSelections() {
+        var filter = SidebarFilter(trackers: ["a.example", "b.example"], folders: ["/data/movies", "/data/tv"])
+        filter.prune(validTrackers: ["b.example"], validFolders: ["/data/tv"])
+        XCTAssertEqual(filter.trackers, ["b.example"])
+        XCTAssertEqual(filter.singleFolder, "/data/tv")
+    }
 }

@@ -36,7 +36,7 @@ final class MainWindowController: NSWindowController {
     /// Shown over the list when a search leaves no rows.
     let searchEmptyState = NSStackView()
     /// The active sidebar filter applied before the search filter.
-    private var activeFilter: SidebarFilter = .all
+    private var activeFilter: SidebarFilter { sidebar.selectedFilter }
     /// Lowercased hashes `reveal(hashes:)` is still waiting to select.
     private var pendingReveal: Set<String> = []
 
@@ -558,7 +558,7 @@ final class MainWindowController: NSWindowController {
         split.autosaveName = "DetailSplit"
 
         // Sidebar filter groups, then the table/detail split, side by side.
-        sidebar.onFilterChange = { [weak self] filter in self?.applyFilter(filter) }
+        sidebar.onFilterChange = { [weak self] _ in self?.applyFilter() }
         sidebar.onLabelsExpansionChange = { [weak self] in self?.applyFieldGroups() }
         refresh.onSessionChanged = { [weak self] in
             guard let self else { return }
@@ -798,8 +798,10 @@ final class MainWindowController: NSWindowController {
         torrents = incoming
         speedHistory.observe(incoming)
         sortTorrents()
+        // These can drop vanished selections from the filter without reporting it.
         sidebar.setShowsLabels(labelsAvailable)
         sidebar.update(with: torrents)
+        refresh.fieldGroups = requiredFieldGroups()
         rebuildDisplayed()
         if displayed.map(\.id) == previousIds {
             // Same rows in the same order: refresh cell content in place.
@@ -816,6 +818,7 @@ final class MainWindowController: NSWindowController {
             restoreSelection(selectedIds)
         }
         updateDetail()
+        updateFreeSpaceTarget()
         loadDetailTabsIfNeeded()
         updateStatusBar(state: refresh.state)
         window?.toolbar?.validateVisibleItems()
@@ -895,26 +898,23 @@ final class MainWindowController: NSWindowController {
         tableView.selectRowIndexes(rows, byExtendingSelection: false)
     }
 
-    /// Apply a sidebar filter selection and re-render the list.
-    private func applyFilter(_ filter: SidebarFilter) {
-        guard filter != activeFilter else { return }
-        activeFilter = filter
+    /// Re-render the list after the sidebar filter changes.
+    private func applyFilter() {
+        updateFreeSpaceTarget()
+        applyFieldGroups()
         let ids = selectedTorrentIds()
         rebuildDisplayed()
         tableView.reloadData()
         restoreSelection(ids)
         updateDetail()
         loadDetailTabsIfNeeded()
-        updateFreeSpaceTarget()
         updateStatusBar(state: refresh.state)
     }
 
     /// Point the free-space figure at the folder in view (issue #20).
     private func updateFreeSpaceTarget() {
-        var sidebarFolder: String?
-        if case .folder(let dir) = activeFilter { sidebarFolder = dir }
         let selection = selectedTorrentIds().compactMap { id in torrents.first { $0.id == id } }
-        let path = FreeSpaceTarget.path(selection: selection, sidebarFolder: sidebarFolder, defaultDir: nil)
+        let path = FreeSpaceTarget.path(selection: selection, sidebarFolder: activeFilter.singleFolder, defaultDir: nil)
         refresh.freeSpacePath = path
     }
 

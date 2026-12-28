@@ -71,23 +71,81 @@ enum StatusFilter: String, CaseIterable, Sendable {
     }
 }
 
-/// The single active sidebar filter applied to the torrent list.
-enum SidebarFilter: Equatable, Sendable {
-    case status(StatusFilter)
-    case tracker(String)
-    case folder(String)
-    case label(String)
+/// The active sidebar filter applied to the torrent list: whatever rows are
+/// selected in the sidebar. Rows within a section match with OR, sections
+/// combine with AND, and an empty section doesn't filter.
+struct SidebarFilter: Equatable, Sendable {
+    /// Never contains `.all`: "all" is the empty set.
+    var statuses: Set<StatusFilter>
+    var trackers: Set<String>
+    /// Normalized via `Torrent.normalizeDownloadDir(_:)` so path variants
+    /// (e.g. trailing slashes) deduplicate and match consistently.
+    var folders: Set<String>
+    var labels: Set<String>
 
-    func matches(_ t: Torrent) -> Bool {
-        switch self {
-        case .status(let f): return f.matches(t)
-        case .tracker(let host): return t.trackerHost == host
-        case .folder(let dir):
-            return t.normalizedDownloadDir == Torrent.normalizeDownloadDir(dir)
-        case .label(let label): return t.labels.contains(label)
-        }
+    init(statuses: Set<StatusFilter> = [], trackers: Set<String> = [], folders: Set<String> = [],
+         labels: Set<String> = []) {
+        self.statuses = statuses.subtracting([.all])
+        self.trackers = trackers
+        self.folders = Set(folders.map(Torrent.normalizeDownloadDir))
+        self.labels = labels
+    }
+
+    static func status(_ status: StatusFilter) -> SidebarFilter {
+        SidebarFilter(statuses: [status])
+    }
+
+    static func tracker(_ host: String) -> SidebarFilter {
+        SidebarFilter(trackers: [host])
+    }
+
+    static func folder(_ dir: String) -> SidebarFilter {
+        SidebarFilter(folders: [dir])
+    }
+
+    static func label(_ label: String) -> SidebarFilter {
+        SidebarFilter(labels: [label])
     }
 
     /// The default "show everything" filter.
-    static let all = SidebarFilter.status(.all)
+    static let all = SidebarFilter()
+
+    /// The single filtered download folder when exactly one folder is selected,
+    /// used to point the status bar's free-space readout at that mount.
+    var singleFolder: String? {
+        folders.count == 1 ? folders.first : nil
+    }
+
+    func matchesStatus(_ t: Torrent) -> Bool {
+        statuses.isEmpty || statuses.contains { $0.matches(t) }
+    }
+
+    /// Takes the already-derived host, so the sidebar can parse it once per torrent.
+    func matchesTracker(host: String?) -> Bool {
+        trackers.isEmpty || (host.map { trackers.contains($0) } ?? false)
+    }
+
+    func matchesFolder(_ normalizedDir: String) -> Bool {
+        folders.isEmpty || folders.contains(normalizedDir)
+    }
+
+    func matchesLabels(_ t: Torrent) -> Bool {
+        labels.isEmpty || t.labels.contains(where: { labels.contains($0) })
+    }
+
+    /// Cheapest checks first: the tracker host and folder are derived on each read.
+    func matches(_ t: Torrent) -> Bool {
+        matchesStatus(t) && matchesLabels(t)
+            && (trackers.isEmpty || matchesTracker(host: t.trackerHost))
+            && (folders.isEmpty || matchesFolder(t.normalizedDownloadDir))
+    }
+
+    /// Drop any selected trackers, folders, or labels that no longer exist on the
+    /// server, keeping the rest of the selection intact.
+    mutating func prune(validTrackers: Set<String>, validFolders: Set<String>,
+                        validLabels: Set<String>? = nil) {
+        trackers.formIntersection(validTrackers)
+        folders.formIntersection(validFolders)
+        if let validLabels { labels.formIntersection(validLabels) }
+    }
 }

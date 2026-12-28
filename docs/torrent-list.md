@@ -13,7 +13,16 @@ The list shows Name, a state-coloured **Progress** bar and the queue position by
 
 ## Sidebar filters
 
-The sidebar groups torrents by **Status** (All, Downloading, Completed, Active, Inactive, Stopped, Error, Waiting), **Trackers**, **Folders** and **Labels**. Each row has a live count. Click one to filter, and drag the groups to reorder them. The Labels group starts collapsed.
+The sidebar groups torrents by **Status** (All, Downloading, Completed, Active, Inactive, Stopped, Error, Waiting), **Trackers**, **Folders** and **Labels**. Each row has a live count, which reflects what is selected in the other groups. Drag the groups to reorder them. The Labels group starts collapsed.
+
+Click a row to filter by it. You can select more than one:
+
+- **⌘-click** adds or removes a row, and **⇧-click** selects a range.
+- Rows in the same group match any of them, and different groups must all match. **Active** and **Stopped** together show both; **Active** plus a tracker shows that tracker's active torrents.
+- **All** can't be combined with other rows. Clicking it clears every filter.
+- Right-click a tracker, folder or label and choose **Invert Selection**. On an unselected row, it selects everything in that group except that one. On a selected row, it selects the rows in the group that aren't selected.
+
+Collapsing a group keeps its filter until you click another row without ⌘ or ⇧.
 
 The toolbar search field filters by name, either fuzzy or exact. The status bar shows the counts per status, free space on the server, the current transfer rates and a small rate graph.
 

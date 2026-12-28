@@ -9,17 +9,28 @@ enum SidebarGroup: String, CaseIterable, Sendable {
     case labels
 }
 
-/// A source-list sidebar (`NSOutlineView`) that groups torrents by status,
-/// tracker, and download folder — the native take on the legacy `filtering.pas`
-/// filter panel. Selecting a row reports the active `SidebarFilter`; the torrent
-/// list filters on it.
+/// A source-list sidebar (`NSOutlineView`) that filters torrents by status,
+/// trackers, and download folders.
+///
+/// Rows multi-select like any list (⌘-click toggles, ⇧-click takes a range).
+/// Rows within a section match any of them (OR) and sections combine (AND).
+/// Each row's badge count reflects the other sections' selection. The Status
+/// "All" row is exclusive: picking it clears everything.
 @MainActor
 final class SidebarController: NSObject {
-    /// A node in the outline: a non-selectable group header or a selectable filter.
+    /// Identifies a filter row in the outline.
+    enum Item: Equatable, Sendable {
+        case status(StatusFilter)
+        case tracker(String)
+        case folder(String)
+        case label(String)
+    }
+
+    /// A node in the outline: a non-selectable group header or a filter row.
     final class Node {
         let title: String
         let symbol: String?
-        let filter: SidebarFilter?
+        let item: Item?
         /// Set only on top-level group headers; identifies the reorderable section.
         let group: SidebarGroup?
         /// Icon tint; set only on status rows. nil rows use the neutral default.
@@ -27,29 +38,30 @@ final class SidebarController: NSObject {
         var count: Int
         var children: [Node]
 
-        init(title: String, symbol: String? = nil, filter: SidebarFilter? = nil,
+        init(title: String, symbol: String? = nil, item: Item? = nil,
              group: SidebarGroup? = nil, tint: NSColor? = nil,
              count: Int = 0, children: [Node] = []) {
             self.title = title
             self.symbol = symbol
-            self.filter = filter
+            self.item = item
             self.group = group
             self.tint = tint
             self.count = count
             self.children = children
         }
 
-        var isGroup: Bool { filter == nil }
+        var isGroup: Bool { item == nil }
     }
 
     let outlineView = NSOutlineView()
     let scrollView = NSScrollView()
 
-    /// Reported whenever the selected filter changes (including back to `.all`).
+    /// Reported whenever the active filter changes (sidebar selection,
+    /// programmatic `select`, or pruning a vanished tracker/folder).
     var onFilterChange: ((SidebarFilter) -> Void)?
 
     private var groups: [Node] = []
-    /// The currently selected filter, preserved across rebuilds.
+    /// The active combined filter, preserved across rebuilds.
     private(set) var selectedFilter: SidebarFilter = .all
 
     /// The persisted top-level section order.
@@ -63,15 +75,20 @@ final class SidebarController: NSObject {
     var onLabelsExpansionChange: (() -> Void)?
     /// Label data is needed: the section is open, or a label filter is active (it can't match without them).
     var needsLabels: Bool {
-        guard showsLabels else { return false }
-        if case .label = selectedFilter { return true }
-        return !collapsedGroups.contains(.labels)
+        showsLabels && (!collapsedGroups.contains(.labels) || !selectedFilter.labels.isEmpty)
     }
-    /// The most recent torrents, retained so a reorder can rebuild without a poll.
+    /// The most recent torrents, retained so filter/order changes rebuild without a poll.
     private var lastTorrents: [Torrent] = []
-    /// Structural fingerprint of the last-built outline. When it's unchanged we
-    /// update counts in place instead of reloading (preserves scroll + expansion).
-    private var currentSignature = ""
+    /// Tracker host and normalized folder per torrent in `lastTorrents`, derived once per poll.
+    private var facets: [(host: String?, dir: String)] = []
+    /// Every row each section can show, in display order.
+    private var trackerHosts: [String] = []
+    private var folderRows: [(dir: String, title: String)] = []
+    private var labelNames: [String] = []
+    /// True while updating outline selection programmatically, so delegate callbacks don't loop.
+    private var isSynchronizingSelection = false
+    /// True during structural `reloadData()`, so collapse/expand callbacks are ignored.
+    private var isReloading = false
 
     private static let groupOrderKey = "SidebarGroupOrder"
     private static let dragType =
@@ -94,14 +111,14 @@ final class SidebarController: NSObject {
         outlineView.floatsGroupRows = false
         outlineView.indentationPerLevel = 14
         outlineView.autosaveExpandedItems = false
+        outlineView.allowsMultipleSelection = true
         outlineView.style = .sourceList
         outlineView.dataSource = self
         outlineView.delegate = self
         outlineView.registerForDraggedTypes([Self.dragType])
         outlineView.setDraggingSourceOperationMask(.move, forLocal: true)
 
-        // Right-click "Move Up / Move Down" on a group header — a keyboard-free
-        // fallback to drag-reordering the sections.
+        // Right-click "Move Up / Move Down" on group headers, "Invert Selection" on rows.
         let menu = NSMenu()
         menu.delegate = self
         menu.autoenablesItems = false
@@ -132,11 +149,12 @@ final class SidebarController: NSObject {
 
 
     /// Show or hide the Labels section as the connected daemon does or doesn't support them.
+    /// Like `update(with:)`, changes the filter without reporting it.
     func setShowsLabels(_ supported: Bool) {
         guard supported != showsLabels else { return }
         showsLabels = supported
-        if !supported, case .label = selectedFilter { selectedFilter = .all; onFilterChange?(.all) }
-        currentSignature = ""
+        if !supported { selectedFilter.labels.removeAll() }
+        indexLabels()
         rebuild()
     }
 
@@ -146,73 +164,95 @@ final class SidebarController: NSObject {
 
     // MARK: - Rebuild from the torrent list
 
-    /// Recompute group rows and counts from the current torrents, preserving the
-    /// expanded state, the active selection, and the scroll position.
+    /// Recompute group rows and faceted counts from the current torrents,
+    /// preserving expansion state, the active filter, and scroll position.
+    /// Selections that vanished from the server are dropped without reporting
+    /// it: the caller re-reads `selectedFilter`.
     func update(with torrents: [Torrent]) {
         lastTorrents = torrents
+        facets = torrents.map { ($0.trackerHost, $0.normalizedDownloadDir) }
+        trackerHosts = Set(facets.compactMap(\.host)).sorted()
+        let dirs = Set(facets.map(\.dir))
+        // Sort by the *displayed* label (the disambiguating suffix), not the full
+        // path, using a natural/localized order so "2024/9" precedes "2024/10".
+        let titles = disambiguatedFolderLabels(Array(dirs))
+        folderRows = dirs.map { (dir: $0, title: titles[$0] ?? $0) }
+            .sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
+        indexLabels()
+        selectedFilter.prune(
+            validTrackers: Set(trackerHosts),
+            validFolders: dirs,
+            validLabels: needsLabels ? Set(labelNames) : nil
+        )
         rebuild()
+    }
+
+    private func indexLabels() {
+        labelNames = showsLabels
+            ? lastTorrents.reduce(into: Set<String>()) { $0.formUnion($1.labels) }
+                .sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+            : []
     }
 
     /// Build the section nodes from `lastTorrents` in the persisted order and apply
     /// them to the outline with the least-disruptive update available.
     private func rebuild() {
-        let torrents = lastTorrents
+        // Faceted counts: each section counts torrents matching the *other* active
+        // sections so selecting one item still shows what adding a second would add.
+        var statusCounts: [StatusFilter: Int] = [:]
+        var trackerCounts: [String: Int] = [:]
+        var folderCounts: [String: Int] = [:]
+        var labelCounts: [String: Int] = [:]
+        for (t, facet) in zip(lastTorrents, facets) {
+            let status = selectedFilter.matchesStatus(t)
+            let tracker = selectedFilter.matchesTracker(host: facet.host)
+            let folder = selectedFilter.matchesFolder(facet.dir)
+            let label = selectedFilter.matchesLabels(t)
+            if tracker && folder && label {
+                for sf in StatusFilter.allCases where sf.matches(t) { statusCounts[sf, default: 0] += 1 }
+            }
+            if status && folder && label, let host = facet.host { trackerCounts[host, default: 0] += 1 }
+            if status && tracker && label { folderCounts[facet.dir, default: 0] += 1 }
+            if showsLabels && status && tracker && folder {
+                for name in Set(t.labels) { labelCounts[name, default: 0] += 1 }
+            }
+        }
 
-        // Status group: every case, with counts.
         let statusNode = Node(title: String(localized: "Status"), group: .status)
         statusNode.children = StatusFilter.allCases.map { sf in
-            Node(title: sf.displayName, symbol: sf.symbol, filter: .status(sf),
-                 tint: sf.color, count: torrents.lazy.filter(sf.matches).count)
+            Node(title: sf.displayName, symbol: sf.symbol, item: .status(sf),
+                 tint: sf.color, count: statusCounts[sf] ?? 0)
         }
 
-        // Trackers group: distinct hosts, sorted, with counts.
-        var trackerCounts: [String: Int] = [:]
-        for t in torrents { if let host = t.trackerHost { trackerCounts[host, default: 0] += 1 } }
         let trackerNode = Node(title: String(localized: "Trackers"), group: .trackers)
-        trackerNode.children = trackerCounts.keys.sorted().map { host in
+        trackerNode.children = trackerHosts.map { host in
             Node(title: host, symbol: "antenna.radiowaves.left.and.right",
-                 filter: .tracker(host), count: trackerCounts[host] ?? 0)
+                 item: .tracker(host), count: trackerCounts[host] ?? 0)
         }
 
-        // Folders group: distinct download dirs, keyed on the *normalized* location
-        // so trailing-slash / doubled-separator variants collapse into one node.
-        var folderCounts: [String: Int] = [:]
-        for t in torrents { folderCounts[t.normalizedDownloadDir, default: 0] += 1 }
         let folderNode = Node(title: String(localized: "Folders"), group: .folders)
-        let folderLabels = disambiguatedFolderLabels(Array(folderCounts.keys))
-        // Sort by the *displayed* label (the disambiguating suffix), not the full
-        // path, using a natural/localized order so "2024/9" precedes "2024/10".
-        folderNode.children = folderCounts.keys
-            .sorted { (folderLabels[$0] ?? $0).localizedStandardCompare(folderLabels[$1] ?? $1) == .orderedAscending }
-            .map { dir in
-                Node(title: folderLabels[dir] ?? dir,
-                     symbol: "folder", filter: .folder(dir), count: folderCounts[dir] ?? 0)
-            }
+        folderNode.children = folderRows.map { row in
+            Node(title: row.title, symbol: "folder", item: .folder(row.dir), count: folderCounts[row.dir] ?? 0)
+        }
 
         var byGroup: [SidebarGroup: Node] = [
             .status: statusNode, .trackers: trackerNode, .folders: folderNode,
         ]
-        let labelCounts = showsLabels ? TorrentLabels.counts(in: torrents) : [:]
         if showsLabels {
             let labelNode = Node(title: String(localized: "Labels"), group: .labels)
-            labelNode.children = labelCounts.keys.sorted { $0.localizedStandardCompare($1) == .orderedAscending }.map { label in
-                Node(title: label, symbol: "tag", filter: .label(label), count: labelCounts[label] ?? 0)
+            labelNode.children = labelNames.map { label in
+                Node(title: label, symbol: "tag", item: .label(label), count: labelCounts[label] ?? 0)
             }
             byGroup[.labels] = labelNode
         }
         let newGroups = groupOrder.compactMap { byGroup[$0] }
 
-        // If the selected tracker/folder vanished, fall back to All.
-        if case .tracker(let h) = selectedFilter, trackerCounts[h] == nil { selectedFilter = .all }
-        if case .folder(let d) = selectedFilter,
-           folderCounts[Torrent.normalizeDownloadDir(d)] == nil { selectedFilter = .all }
-
-        if case .label(let label) = selectedFilter, labelCounts[label] == nil { selectedFilter = .all }
-
-        let signature = Self.signature(of: newGroups)
-        if signature == currentSignature && !groups.isEmpty {
-            // Structure is identical — only counts may differ. Update the existing
-            // nodes in place and redraw just the changed rows; scroll/expansion hold.
+        let sameStructure = groups.elementsEqual(newGroups) {
+            $0.group == $1.group && $0.children.map(\.item) == $1.children.map(\.item)
+        }
+        if sameStructure && !groups.isEmpty {
+            // Structure is identical — only counts may differ. Update in place
+            // so scroll, expansion and selection hold.
             for (gi, group) in groups.enumerated() where gi < newGroups.count {
                 let fresh = newGroups[gi].children
                 for (ci, child) in group.children.enumerated()
@@ -221,42 +261,95 @@ final class SidebarController: NSObject {
                     outlineView.reloadItem(child)
                 }
             }
-            return
+        } else {
+            // Structure changed (folders/trackers/labels added/removed, or reordered): full
+            // reload, capturing and restoring the scroll offset around it.
+            let savedOrigin = scrollView.contentView.bounds.origin
+            groups = newGroups
+            isReloading = true
+            outlineView.reloadData()
+            for group in groups {
+                if let kind = group.group, collapsedGroups.contains(kind) { continue }
+                outlineView.expandItem(group)
+            }
+            isReloading = false
+            reselectFilterRows()
+            scrollView.contentView.scroll(to: savedOrigin)
+            scrollView.reflectScrolledClipView(scrollView.contentView)
         }
 
-        // Structure changed (folders/trackers added/removed, or reordered): full
-        // reload, but capture and restore the scroll offset around it.
-        let savedOrigin = scrollView.contentView.bounds.origin
-        groups = newGroups
-        currentSignature = signature
-        outlineView.reloadData()
-        // The nodes are replaced, so reopen exactly the sections the user hasn't collapsed.
-        for group in groups where !outlineView.isItemExpanded(group) && !(group.group.map(collapsedGroups.contains) ?? false) {
-            outlineView.expandItem(group)
-        }
-        reselectActive()
-        scrollView.contentView.scroll(to: savedOrigin)
-        scrollView.reflectScrolledClipView(scrollView.contentView)
     }
 
-    /// A stable fingerprint of the outline's structure (group order + each group's
-    /// child filters), ignoring counts. Two builds with the same signature differ
-    /// only in their badge counts.
-    private static func signature(of groups: [Node]) -> String {
-        groups.map { g in
-            (g.group?.rawValue ?? g.title) + ":"
-                + g.children.map { filterKey($0.filter) }.joined(separator: ",")
-        }.joined(separator: "|")
+    // MARK: - Filter mutations
+
+    /// Applies the change, brings counts and highlighted rows in line, then reports it.
+    private func updateFilter(_ mutate: (inout SidebarFilter) -> Void) {
+        var next = selectedFilter
+        mutate(&next)
+        let changed = next != selectedFilter
+        selectedFilter = next
+        if changed && !groups.isEmpty { rebuild() }
+        reselectFilterRows()
+        if changed { onFilterChange?(selectedFilter) }
     }
 
-    private static func filterKey(_ f: SidebarFilter?) -> String {
-        switch f {
-        case .none: return "-"
-        case .status(let s): return "s:\(s.rawValue)"
-        case .tracker(let h): return "t:\(h)"
-        case .folder(let d): return "f:\(d)"
-        case .label(let l): return "l:\(l)"
+    /// Applies `filter` programmatically.
+    func select(_ filter: SidebarFilter) {
+        updateFilter { $0 = filter }
+    }
+
+    /// Selects the rest of `item`'s section: the opposite of its selected rows,
+    /// or, for an unselected row, everything except that row.
+    func invertSelection(clicked item: Item) {
+        switch item {
+        case .status: return
+        case .tracker(let host): invert(\.trackers, clicked: host, among: Set(trackerHosts))
+        case .folder(let dir): invert(\.folders, clicked: dir, among: Set(folderRows.map(\.dir)))
+        case .label(let label): invert(\.labels, clicked: label, among: Set(labelNames))
         }
+    }
+
+    private func invert(_ section: WritableKeyPath<SidebarFilter, Set<String>>,
+                        clicked: String, among all: Set<String>) {
+        updateFilter { filter in
+            let selected = filter[keyPath: section]
+            filter[keyPath: section] = all.subtracting(selected.contains(clicked) ? selected : [clicked])
+        }
+    }
+
+    @objc private func invertFromMenu(_ sender: NSMenuItem) {
+        guard let item = sender.representedObject as? Item else { return }
+        invertSelection(clicked: item)
+    }
+
+    private func isInFilter(_ item: Item?) -> Bool {
+        switch item {
+        case .status(.all): selectedFilter == .all
+        case .status(let status): selectedFilter.statuses.contains(status)
+        case .tracker(let host): selectedFilter.trackers.contains(host)
+        case .folder(let dir): selectedFilter.folders.contains(dir)
+        case .label(let label): selectedFilter.labels.contains(label)
+        case .none: false
+        }
+    }
+
+    private func rowsMatchingFilter() -> IndexSet {
+        IndexSet((0..<outlineView.numberOfRows).filter {
+            isInFilter((outlineView.item(atRow: $0) as? Node)?.item)
+        })
+    }
+
+    /// Highlight the rows matching `selectedFilter` without reporting it back.
+    private func reselectFilterRows() {
+        let rows = rowsMatchingFilter()
+        guard rows != outlineView.selectedRowIndexes else { return }
+        isSynchronizingSelection = true
+        defer { isSynchronizingSelection = false }
+        outlineView.selectRowIndexes(rows, byExtendingSelection: false)
+    }
+
+    func selectedItems() -> [Item] {
+        outlineView.selectedRowIndexes.compactMap { (outlineView.item(atRow: $0) as? Node)?.item }
     }
 
     // MARK: - Reordering sections
@@ -274,7 +367,6 @@ final class SidebarController: NSObject {
         guard order != groupOrder else { return }
         groupOrder = order
         saveGroupOrder()
-        currentSignature = ""  // force a structural rebuild
         rebuild()
     }
 
@@ -332,32 +424,6 @@ final class SidebarController: NSObject {
 
         return Dictionary(uniqueKeysWithValues: components.keys.map { ($0, label(for: $0)) })
     }
-
-    /// Selects `filter`'s row as if clicked, reporting it through `onFilterChange`.
-    func select(_ filter: SidebarFilter) {
-        guard filter != selectedFilter else { return }
-        selectedFilter = filter
-        reselectActive()
-    }
-
-    /// Reselect the row matching `selectedFilter` after a reload.
-    private func reselectActive() {
-        for group in groups {
-            for child in group.children where child.filter == selectedFilter {
-                let row = outlineView.row(forItem: child)
-                if row >= 0 {
-                    outlineView.selectRowIndexes([row], byExtendingSelection: false)
-                    return
-                }
-            }
-        }
-    }
-
-    /// The node currently selected, if any.
-    private func selectedNode() -> Node? {
-        let row = outlineView.selectedRow
-        return row >= 0 ? outlineView.item(atRow: row) as? Node : nil
-    }
 }
 
 // MARK: - Data source
@@ -411,27 +477,51 @@ extension SidebarController: NSOutlineViewDataSource {
     }
 }
 
-// MARK: - Context menu (Move Up / Move Down fallback)
+// MARK: - Context menu (Move Up / Move Down, Invert Selection)
 
 extension SidebarController: NSMenuDelegate {
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
         let row = outlineView.clickedRow
-        guard row >= 0, let node = outlineView.item(atRow: row) as? Node,
-              let group = node.group, let idx = groupOrder.firstIndex(of: group) else { return }
+        guard row >= 0, let node = outlineView.item(atRow: row) as? Node else { return }
+        populateContextMenu(menu, for: node)
+    }
 
-        let up = NSMenuItem(title: String(localized: "Move Up"), action: #selector(moveGroupUp(_:)), keyEquivalent: "")
-        up.target = self
-        up.representedObject = group
-        up.isEnabled = idx > 0
+    /// Build the right-click menu for either a section header or a filter row.
+    func populateContextMenu(_ menu: NSMenu, for node: Node) {
+        if let group = node.group, let idx = groupOrder.firstIndex(of: group) {
+            let up = NSMenuItem(title: String(localized: "Move Up"), action: #selector(moveGroupUp(_:)), keyEquivalent: "")
+            up.target = self
+            up.representedObject = group
+            up.isEnabled = idx > 0
 
-        let down = NSMenuItem(title: String(localized: "Move Down"), action: #selector(moveGroupDown(_:)), keyEquivalent: "")
-        down.target = self
-        down.representedObject = group
-        down.isEnabled = idx < groupOrder.count - 1
+            let down = NSMenuItem(title: String(localized: "Move Down"), action: #selector(moveGroupDown(_:)), keyEquivalent: "")
+            down.target = self
+            down.representedObject = group
+            down.isEnabled = idx < groupOrder.count - 1
 
-        menu.addItem(up)
-        menu.addItem(down)
+            menu.addItem(up)
+            menu.addItem(down)
+            return
+        }
+
+        let sectionSize: Int
+        switch node.item {
+        case .tracker: sectionSize = trackerHosts.count
+        case .folder: sectionSize = folderRows.count
+        case .label: sectionSize = labelNames.count
+        case .status, .none: return
+        }
+        let invert = NSMenuItem(
+            title: String(localized: "Invert Selection",
+                          comment: "Context menu item on a sidebar row to select the rest of its section instead"),
+            action: #selector(invertFromMenu(_:)),
+            keyEquivalent: ""
+        )
+        invert.target = self
+        invert.representedObject = node.item
+        invert.isEnabled = sectionSize > 1
+        menu.addItem(invert)
     }
 }
 
@@ -446,6 +536,8 @@ extension SidebarController: NSOutlineViewDelegate {
     func outlineViewItemDidCollapse(_ notification: Notification) { sectionToggled(notification, expanded: false) }
 
     private func sectionToggled(_ notification: Notification, expanded: Bool) {
+        guard !isReloading else { return }
+        if expanded { reselectFilterRows() }
         guard let group = (notification.userInfo?["NSObject"] as? Node)?.group else { return }
         let wasCollapsed = collapsedGroups.contains(group)
         if expanded { collapsedGroups.remove(group) } else { collapsedGroups.insert(group) }
@@ -456,6 +548,25 @@ extension SidebarController: NSOutlineViewDelegate {
 
     func outlineView(_ outlineView: NSOutlineView, shouldSelectItem item: Any) -> Bool {
         !((item as? Node)?.isGroup ?? true)
+    }
+
+    /// Drops headers from a ⇧-click range, and keeps "All" from being selected
+    /// alongside anything else.
+    func outlineView(_ outlineView: NSOutlineView,
+                     selectionIndexesForProposedSelection proposed: IndexSet) -> IndexSet {
+        var rows = IndexSet()
+        var allRow: Int?
+        for row in proposed {
+            guard let node = outlineView.item(atRow: row) as? Node, !node.isGroup else { continue }
+            rows.insert(row)
+            if node.item == .status(.all) { allRow = row }
+        }
+        guard let allRow, rows.count > 1 else { return rows }
+        if outlineView.isRowSelected(allRow) {
+            rows.remove(allRow)
+            return rows
+        }
+        return IndexSet(integer: allRow)
     }
 
     func outlineView(_ outlineView: NSOutlineView, viewFor tableColumn: NSTableColumn?, item: Any) -> NSView? {
@@ -485,7 +596,7 @@ extension SidebarController: NSOutlineViewDelegate {
         cell.configure(symbol: node.symbol, title: node.title, count: node.count, tint: node.tint)
         // For folders show the full path on hover; the visible label is only the
         // minimal disambiguating suffix.
-        if case .folder(let dir) = node.filter {
+        if case .folder(let dir) = node.item {
             cell.toolTip = dir
         } else {
             cell.toolTip = node.title
@@ -494,9 +605,36 @@ extension SidebarController: NSOutlineViewDelegate {
     }
 
     func outlineViewSelectionDidChange(_ notification: Notification) {
-        guard let filter = selectedNode()?.filter else { return }
-        selectedFilter = filter
-        onFilterChange?(filter)
+        // AppKit also reports a change after a collapse hides rows: what's left still
+        // matches the filter, so the hidden rows' filters stay.
+        guard !isSynchronizingSelection, !isReloading,
+              outlineView.selectedRowIndexes != rowsMatchingFilter() else { return }
+        var items = selectedItems()
+        // ⌘/⇧-click only adds to or trims what's visible: keep what a collapsed section holds.
+        let modifiers = NSApp?.currentEvent?.modifierFlags ?? []
+        if !modifiers.isDisjoint(with: [.command, .shift]), items != [.status(.all)] {
+            for group in groups where !outlineView.isItemExpanded(group) {
+                items += group.children.compactMap { isInFilter($0.item) ? $0.item : nil }
+            }
+        }
+        updateFilter { $0 = SidebarFilter(items: items) }
+    }
+}
+
+extension SidebarFilter {
+    /// The filter a set of selected sidebar rows stands for.
+    init(items: [SidebarController.Item]) {
+        var statuses: Set<StatusFilter> = []
+        var trackers: Set<String> = [], folders: Set<String> = [], labels: Set<String> = []
+        for item in items {
+            switch item {
+            case .status(let status): statuses.insert(status)
+            case .tracker(let host): trackers.insert(host)
+            case .folder(let dir): folders.insert(dir)
+            case .label(let label): labels.insert(label)
+            }
+        }
+        self.init(statuses: statuses, trackers: trackers, folders: folders, labels: labels)
     }
 }
 

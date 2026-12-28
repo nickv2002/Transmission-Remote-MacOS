@@ -17119,6 +17119,59 @@
         }
       }
     },
+    "Invert Selection": {
+      "comment": "Context menu item on a sidebar row to select the rest of its section instead",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auswahl umkehren"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invertir selección"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inverser la sélection"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "選択を反転"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inverter seleção"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Инвертировать выбор"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Інвертувати вибір"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "反向选择"
+          }
+        }
+      }
+    },
     "It only refuses connections with addresses on the list. Your server’s IP address stays visible to trackers, other peers and your internet provider, so governments, copyright-monitoring firms and others can still find it, and it won’t prevent legal notices or other action. To hide that address, use a VPN on the machine running Transmission. A VPN on this Mac doesn’t cover a server running elsewhere.": {
       "localizations": {
         "de": {
