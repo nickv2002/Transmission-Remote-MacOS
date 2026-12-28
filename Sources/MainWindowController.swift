@@ -106,6 +106,8 @@ final class MainWindowController: NSWindowController {
     var showPieceMap = true
     /// View ▸ Show Status Icons.
     private var showStatusIcons = true
+    /// View ▸ Show Seed Ratio Progress.
+    private var showSeedRatioProgress = false
     /// Down/Up as shown in the list; passes raw rates through unless smoothing is on.
     private var speedHistory = TorrentSpeedHistory()
     var showPeerCountry = false
@@ -336,6 +338,7 @@ final class MainWindowController: NSWindowController {
         self.filesFoldersFirst = config.filesFoldersFirst
         self.showPieceMap = config.showPieceMap
         self.showStatusIcons = config.showStatusIcons
+        self.showSeedRatioProgress = config.showSeedRatioProgress
         self.speedHistory = TorrentSpeedHistory(isEnabled: config.smoothTorrentSpeeds)
         self.showPeerCountry = config.showPeerCountry
         self.sidebar = SidebarController()
@@ -398,10 +401,12 @@ final class MainWindowController: NSWindowController {
         }
         if showStatusIcons != config.showStatusIcons {
             showStatusIcons = config.showStatusIcons
-            // Only the Name cells change, so the rows and selection stay put.
-            let name = tableView.column(withIdentifier: NSUserInterfaceItemIdentifier(Column.name.rawValue))
-            tableView.reloadData(forRowIndexes: IndexSet(integersIn: 0..<tableView.numberOfRows),
-                                 columnIndexes: IndexSet(integer: name))
+            reloadCells(of: .name)
+        }
+        if showSeedRatioProgress != config.showSeedRatioProgress {
+            showSeedRatioProgress = config.showSeedRatioProgress
+            applyFieldGroups()
+            reloadCells(of: .progress)
         }
         if speedHistory.isEnabled != config.smoothTorrentSpeeds {
             // Start over from the current sample, and redraw and re-sort with it.
@@ -739,6 +744,13 @@ final class MainWindowController: NSWindowController {
         }
     }
 
+    /// Redraw one column; the rows and selection stay put.
+    private func reloadCells(of column: Column) {
+        let index = tableView.column(withIdentifier: NSUserInterfaceItemIdentifier(column.rawValue))
+        tableView.reloadData(forRowIndexes: IndexSet(integersIn: 0..<tableView.numberOfRows),
+                             columnIndexes: IndexSet(integer: index))
+    }
+
     /// Size each visible column to fit its header and the widest displayed value.
     @objc func autoSizeColumns(_ sender: Any?) {
         let font = NSFont.systemFont(ofSize: NSFont.systemFontSize)
@@ -1066,7 +1078,8 @@ final class MainWindowController: NSWindowController {
             switch column {
             case .seeds, .peers: groups.insert(.seedsAndPeers)
             case .uploaded: groups.insert(.uploaded)
-            case .progress, .ratioLimit: groups.insert(.ratioLimit)
+            case .ratioLimit: groups.insert(.ratioLimit)
+            case .progress where showSeedRatioProgress: groups.insert(.ratioLimit)
             case .added, .addedRelative: groups.insert(.added)
             case .completed: groups.insert(.completed)
             case .seedingTime: groups.insert(.seedingTime)
@@ -1435,7 +1448,8 @@ extension MainWindowController: NSTableViewDataSource, NSTableViewDelegate {
                 }()
             cell.configure(fraction: t.displayProgress,
                            color: progressColor(for: t),
-                           ratioProgress: t.seedingRatioProgress(session: refresh.session))
+                           ratioProgress: showSeedRatioProgress
+                               ? t.seedingRatioProgress(session: refresh.session) : nil)
             return cell
         }
 

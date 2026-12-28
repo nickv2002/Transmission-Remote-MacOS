@@ -295,20 +295,13 @@ struct Torrent: Codable, Sendable, Identifiable, Equatable {
     func seedingRatioProgress(session: SessionInfo?) -> Double? {
         guard status == .seeding, !hasError,
               let mode = seedRatioModeRaw.flatMap(SeedRatioMode.init(rawValue:)) else { return nil }
-        let limit: Double?
+        let limit: Double
         switch mode {
-        case .single:
-            limit = seedRatioLimit > 0 ? seedRatioLimit : nil
-        case .global:
-            if session?.seedRatioLimited == true, let global = session?.seedRatioLimit, global > 0 {
-                limit = global
-            } else {
-                limit = nil
-            }
-        case .unlimited:
-            limit = nil
+        case .single: limit = seedRatioLimit
+        case .global: limit = session?.seedRatioLimited == true ? session?.seedRatioLimit ?? 0 : 0
+        case .unlimited: return nil
         }
-        guard let limit else { return nil }
+        guard limit > 0 else { return nil }
         return min(max(uploadRatio / limit, 0), 1)
     }
 

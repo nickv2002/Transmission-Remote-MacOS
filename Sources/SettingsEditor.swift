@@ -38,6 +38,7 @@ struct SettingsEditor: Equatable {
                                    smoothTorrentSpeeds: config.smoothTorrentSpeeds,
                                    notifyOnDownloadCompletion: config.notifyOnDownloadCompletion,
                                    showStatusIcons: config.showStatusIcons,
+                                   showSeedRatioProgress: config.showSeedRatioProgress,
                                    toolbarLayout: config.toolbarLayout)
         self.working = normalized
         self.savedBaseline = normalized
@@ -61,6 +62,7 @@ struct SettingsEditor: Equatable {
     var notifyOnDownloadCompletion: Bool { working.notifyOnDownloadCompletion }
     var toolbarLayout: ToolbarLayout { working.toolbarLayout }
     var showStatusIcons: Bool { working.showStatusIcons }
+    var showSeedRatioProgress: Bool { working.showSeedRatioProgress }
 
     func server(at index: Int) -> ServerConfig? {
         working.servers.indices.contains(index) ? working.servers[index] : nil
@@ -81,6 +83,7 @@ struct SettingsEditor: Equatable {
                   smoothTorrentSpeeds: working.smoothTorrentSpeeds,
                   notifyOnDownloadCompletion: working.notifyOnDownloadCompletion,
                   showStatusIcons: working.showStatusIcons,
+                  showSeedRatioProgress: working.showSeedRatioProgress,
                   toolbarLayout: working.toolbarLayout)
     }
 
@@ -157,6 +160,7 @@ struct SettingsEditor: Equatable {
                   smoothTorrentSpeeds: c.smoothTorrentSpeeds,
                   notifyOnDownloadCompletion: c.notifyOnDownloadCompletion,
                   showStatusIcons: c.showStatusIcons,
+                  showSeedRatioProgress: c.showSeedRatioProgress,
                   toolbarLayout: c.toolbarLayout)
     }
 
@@ -364,6 +368,11 @@ struct SettingsEditor: Equatable {
     @discardableResult
     mutating func setShowStatusIcons(_ enabled: Bool) -> AppConfig {
         applyImmediately(\.showStatusIcons, enabled)
+    }
+
+    @discardableResult
+    mutating func setShowSeedRatioProgress(_ enabled: Bool) -> AppConfig {
+        applyImmediately(\.showSeedRatioProgress, enabled)
     }
 
     @discardableResult

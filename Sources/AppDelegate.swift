@@ -15,6 +15,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                                                action: #selector(toggleToolbarLabels(_:)), keyEquivalent: "")
     private let statusIconsItem = NSMenuItem(title: String(localized: "Show Status Icons"),
                                              action: #selector(toggleStatusIcons(_:)), keyEquivalent: "")
+    private let ratioProgressItem = NSMenuItem(title: String(localized: "Show Seed Ratio Progress"),
+                                               action: #selector(toggleRatioProgress(_:)), keyEquivalent: "")
     /// The one Settings window (General + per-server settings), created lazily on first open.
     private var settingsController: SettingsWindowController?
     private var statisticsController: ServerStatisticsWindowController?
@@ -469,6 +471,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let viewMenu = NSMenu(title: String(localized: "View"))
         statusIconsItem.target = self
         viewMenu.addItem(statusIconsItem)
+        ratioProgressItem.target = self
+        viewMenu.addItem(ratioProgressItem)
         viewMenu.addItem(.separator())
         // Three checkable toggles, all "Show …": the two layout settings and the toolbar itself.
         titleBarItem.target = self
@@ -713,6 +717,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         settingsController?.showStatusIcons(config.showStatusIcons)
     }
 
+    @objc private func toggleRatioProgress(_ sender: NSMenuItem) {
+        config.showSeedRatioProgress.toggle()
+        persistConfigChange()
+        settingsController?.showSeedRatioProgress(config.showSeedRatioProgress)
+    }
+
     /// Persist toolbar-picker and View menu changes, and mirror them in Settings.
     private func setToolbarLayout(_ layout: ToolbarLayout) {
         config.toolbarLayout = layout
@@ -768,6 +778,7 @@ extension AppDelegate: NSMenuItemValidation {
             }
             item.state = config.toolbarLayout.showsTitle ? .on : .off
         case statusIconsItem: item.state = config.showStatusIcons ? .on : .off
+        case ratioProgressItem: item.state = config.showSeedRatioProgress ? .on : .off
         case toolbarLabelsItem: item.state = config.toolbarLayout.showsLabels ? .on : .off
         case toolbarItem:
             let toolbar = NSApp.keyWindow?.toolbar

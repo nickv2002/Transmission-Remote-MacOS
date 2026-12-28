@@ -210,13 +210,17 @@ struct AppConfig: Codable, Sendable, Equatable {
     var notifyOnDownloadCompletion: Bool
     /// Torrent list: an icon for each torrent's state before its name. On by default.
     var showStatusIcons: Bool
+    /// Torrent list: a seeding torrent's progress toward its seed ratio limit, in the
+    /// Progress column. Off by default; off also skips fetching the ratio fields for it.
+    var showSeedRatioProgress: Bool
     /// Title bar shown/hidden and toolbar button labels shown/hidden.
     var toolbarLayout: ToolbarLayout
 
     enum CodingKeys: String, CodingKey {
         case servers, refreshSeconds, currentServer, autoCheckForUpdates
         case removeTorrentFileMethod, showAddOptions, addLinksFromClipboard, filesFoldersFirst
-        case showPieceMap, showPeerCountry, smoothTorrentSpeeds, notifyOnDownloadCompletion, showStatusIcons
+        case showPieceMap, showPeerCountry, smoothTorrentSpeeds, notifyOnDownloadCompletion
+        case showStatusIcons, showSeedRatioProgress
         case titleBar, toolbarLabels
         case toolbarLayout   // legacy single "default"/"compact" setting, decode-only
     }
@@ -232,6 +236,7 @@ struct AppConfig: Codable, Sendable, Equatable {
          smoothTorrentSpeeds: Bool = false,
          notifyOnDownloadCompletion: Bool = false,
          showStatusIcons: Bool = true,
+         showSeedRatioProgress: Bool = false,
          toolbarLayout: ToolbarLayout = .default) {
         self.servers = Self.normalizedServers(servers.isEmpty ? [.localhost] : servers)
         self.refreshSeconds = max(1, refreshSeconds)
@@ -246,6 +251,7 @@ struct AppConfig: Codable, Sendable, Equatable {
         self.smoothTorrentSpeeds = smoothTorrentSpeeds
         self.notifyOnDownloadCompletion = notifyOnDownloadCompletion
         self.showStatusIcons = showStatusIcons
+        self.showSeedRatioProgress = showSeedRatioProgress
         self.toolbarLayout = toolbarLayout
     }
 
@@ -312,6 +318,7 @@ struct AppConfig: Codable, Sendable, Equatable {
         smoothTorrentSpeeds = try c.decodeIfPresent(Bool.self, forKey: .smoothTorrentSpeeds) ?? false
         notifyOnDownloadCompletion = try c.decodeIfPresent(Bool.self, forKey: .notifyOnDownloadCompletion) ?? false
         showStatusIcons = try c.decodeIfPresent(Bool.self, forKey: .showStatusIcons) ?? true
+        showSeedRatioProgress = try c.decodeIfPresent(Bool.self, forKey: .showSeedRatioProgress) ?? false
         // Raw string, like `removeTorrentFileMethod`: unknown values fall back.
         // The legacy `toolbarLayout` ("compact") only ever meant icon-only buttons
         // (and, wrongly, a hidden title), so it now maps to labels off.
@@ -340,6 +347,7 @@ struct AppConfig: Codable, Sendable, Equatable {
         try c.encode(smoothTorrentSpeeds, forKey: .smoothTorrentSpeeds)
         try c.encode(notifyOnDownloadCompletion, forKey: .notifyOnDownloadCompletion)
         try c.encode(showStatusIcons, forKey: .showStatusIcons)
+        try c.encode(showSeedRatioProgress, forKey: .showSeedRatioProgress)
         try c.encode(toolbarLayout.titleBar, forKey: .titleBar)
         try c.encode(toolbarLayout.showsLabels, forKey: .toolbarLabels)
     }

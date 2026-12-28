@@ -136,4 +136,35 @@ struct ProgressCellViewTests {
         cell.backgroundStyle = .normal
         #expect(cell.textField?.textColor == .labelColor)
     }
+
+    @Test func turningRatioProgressOffHidesItAndSkipsItsFields() throws {
+        var config = AppConfig.default
+        let controller = MainWindowController(config: config)
+        defer { controller.window?.close() }
+        controller.refresh.onTorrents?([
+            TorrentFactory.make(["status": TorrentStatus.seeding.rawValue, "percentDone": 1.0,
+                                 "seedRatioMode": SeedRatioMode.single.rawValue,
+                                 "seedRatioLimit": 2.0, "uploadRatio": 0.5]),
+        ])
+        let column = try #require(controller.tableView.tableColumn(withIdentifier: NSUserInterfaceItemIdentifier("progress")))
+        func cell() throws -> ProgressCellView {
+            try #require(controller.tableView(controller.tableView, viewFor: column, row: 0) as? ProgressCellView)
+        }
+        #expect(try cell().ratioProgress == nil)
+        #expect(!controller.refresh.fieldGroups.contains(.ratioLimit))
+
+        config.showSeedRatioProgress = true
+        controller.applyConfig(config)
+        #expect(try cell().ratioProgress == 0.25)
+        #expect(controller.refresh.fieldGroups.contains(.ratioLimit))
+    }
+
+    @Test func ratioProgressSettingDefaultsOffAndRoundTrips() throws {
+        let missing = try JSONDecoder().decode(AppConfig.self, from: Data("{}".utf8))
+        #expect(!missing.showSeedRatioProgress)
+        var editor = SettingsEditor(.default)
+        let on = editor.setShowSeedRatioProgress(true)
+        #expect(editor.save().showSeedRatioProgress)
+        #expect(try PreferencesStore.decode(PreferencesStore.encode(on)).showSeedRatioProgress)
+    }
 }

@@ -482,6 +482,11 @@ final class SettingsWindowController: NSWindowController {
         editor.setShowStatusIcons(enabled)
     }
 
+    /// Same for View ▸ Show Seed Ratio Progress.
+    func showSeedRatioProgress(_ enabled: Bool) {
+        editor.setShowSeedRatioProgress(enabled)
+    }
+
     /// ⌘, (last selection), Server Settings… (active server's last tab), Manage
     /// Servers… (Connection), Edit Presets… (Speed, presets focused). If another
     /// server has unsaved edits, asks first.

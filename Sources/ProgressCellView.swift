@@ -60,8 +60,7 @@ final class ProgressCellView: NSTableCellView {
         bar.ratioProgress = clampedRatio
         currentPrecise = nil      // force re-render on reuse
         applyLabel()
-        applyEmphasis()
-        bar.needsDisplay = true
+        applyEmphasis()   // also redraws the bar
         // So VoiceOver reads the bar itself as a progress indicator, not just the
         // adjacent percentage text field.
         bar.setAccessibilityRole(.progressIndicator)
