@@ -54,12 +54,12 @@ WAS_DARK=$(osascript -e 'tell application "System Events" to tell appearance pre
 trap 'set_dark "$WAS_DARK"' EXIT
 for style in ${STYLES:-light dark}; do
   if [ "$style" = dark ]; then set_dark true; else set_dark false; fi
-  shot main        $style info       "kali-linux-2026.3-installer-amd64"
-  shot info        $style info       "kali-linux-2026.3-installer-amd64"
-  shot files       $style files      "kali-linux-2026.3-installer-amd64"
-  shot trackers    $style trackers   "kali-linux-2026.3-installer-amd64"
-  shot peers       $style peers      "kali-linux-2026.3-installer-amd64"
-  shot properties  $style properties "kali-linux-2026.3-installer-amd64"
+  shot main        $style info       "kali-linux-2026.4-installer-amd64"
+  shot info        $style info       "kali-linux-2026.4-installer-amd64"
+  shot files       $style files      "kali-linux-2026.4-installer-amd64"
+  shot trackers    $style trackers   "kali-linux-2026.4-installer-amd64"
+  shot peers       $style peers      "kali-linux-2026.4-installer-amd64"
+  shot properties  $style properties "kali-linux-2026.4-installer-amd64"
   shot settings-general $style info "" general
   shot settings-speed   $style info "" speed
 done

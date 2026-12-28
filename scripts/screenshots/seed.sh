@@ -23,8 +23,8 @@ add $D/current-live/amd64/bt-hybrid/debian-live-13.8.0-amd64-cinnamon.iso.torren
 add https://releases.ubuntu.com/24.04/ubuntu-24.04.4-desktop-amd64.iso.torrent desktop
 add https://releases.ubuntu.com/24.04/ubuntu-24.04.4-live-server-amd64.iso.torrent server
 add https://archlinux.org/releng/releases/2026.12.01/torrent/ desktop
-add https://cdimage.kali.org/current/kali-linux-2026.3-installer-netinst-amd64.iso.torrent security
-add https://cdimage.kali.org/current/kali-linux-2026.3-installer-amd64.iso.torrent security
+add https://cdimage.kali.org/current/kali-linux-2026.4-installer-netinst-amd64.iso.torrent security
+add https://cdimage.kali.org/current/kali-linux-2026.4-installer-amd64.iso.torrent security
 add $D/current/amd64/bt-cd/debian-edu-13.8.0-amd64-netinst.iso.torrent education
 rpc '{"method":"torrent-start","arguments":{}}' >/dev/null
 # A couple stopped, so the list shows more than one state.
