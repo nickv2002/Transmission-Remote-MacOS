@@ -24,10 +24,13 @@ prev_tag=$(git describe --tags --abbrev=0 2>/dev/null || true)
 
 echo "==> releasing ${tag} (previous tag: ${prev_tag:-none})"
 
-# First, so the 1Password prompt appears right away; failing here changes nothing.
-notary_key_dir=$(mktemp -d)
-trap 'rm -rf "$notary_key_dir"' EXIT
-scripts/notary_key.sh "$notary_key_dir"
+# First, so any 1Password prompt appears right away; failing here changes nothing.
+notary_key_dir=""
+if ! xcrun notarytool history --keychain-profile "${NOTARY_PROFILE:-transgui-notary}" >/dev/null 2>&1; then
+  notary_key_dir=$(mktemp -d)
+  trap 'rm -rf "$notary_key_dir"' EXIT
+  scripts/notary_key.sh "$notary_key_dir"
+fi
 
 # Drafted now, while the owner is still at the terminal, so any manual prompt
 # happens before the long build. Stored apart from the changelog body, which
@@ -70,6 +73,8 @@ git add project.yml CHANGELOG.md appcast.xml
 # The commit is signed through 1Password, which may have locked during the build.
 # Each retry brings its prompt back, so retry for a while so the owner can unlock it.
 attempts=20
+# Unsigned commits (no commit.gpgsign) have no prompt to wait for.
+[[ "$(git config --get commit.gpgsign || true)" == "true" ]] || attempts=1
 for ((attempt = 1; ; attempt++)); do
   git commit -m "Release ${version}" && break
   if ((attempt == attempts)); then
@@ -86,7 +91,7 @@ git tag "$tag"
 
 echo "==> pushing"
 git push
-git push --tags
+git push origin "$tag"
 
 echo "==> creating GitHub release"
 release_body_file="build/release-body.md"

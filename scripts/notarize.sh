@@ -3,9 +3,9 @@
 # dist/Transmission.Remote-<version>.zip — the artifact uploaded to GitHub.
 # (Dot separator matches what GitHub names the asset after upload.)
 #
-# The App Store Connect API key comes from NOTARY_KEY_DIR (release.sh fetches it
-# up front), or else scripts/notary_key.sh fetches it into a temp dir that's
-# deleted on exit.
+# Credentials: the keychain profile transgui-notary (NOTARY_PROFILE overrides) if
+# it exists; else the API key in NOTARY_KEY_DIR (release.sh fetches it up front),
+# else scripts/notary_key.sh fetches it into a temp dir that's deleted on exit.
 #
 # Usage: scripts/notarize.sh <version>
 set -euo pipefail
@@ -24,24 +24,28 @@ if [[ ! -d "$app_path" ]]; then
   exit 1
 fi
 
-key_dir="${NOTARY_KEY_DIR:-}"
-if [[ -z "$key_dir" ]]; then
-  key_dir=$(mktemp -d)
-  trap 'rm -rf "$key_dir"' EXIT
-  scripts/notary_key.sh "$key_dir"
+# Preferred: a keychain profile (xcrun notarytool store-credentials transgui-notary ...).
+profile="${NOTARY_PROFILE:-transgui-notary}"
+auth=(--keychain-profile "$profile")
+if ! xcrun notarytool history "${auth[@]}" >/dev/null 2>&1; then
+  key_dir="${NOTARY_KEY_DIR:-}"
+  if [[ -z "$key_dir" ]]; then
+    key_dir=$(mktemp -d)
+    trap 'rm -rf "$key_dir"' EXIT
+    scripts/notary_key.sh "$key_dir"
+  fi
+  key_path=$(echo "$key_dir"/AuthKey_*.p8)
+  key_id=$(basename "$key_path" .p8)
+  key_id="${key_id#AuthKey_}"
+  auth=(--key "$key_path" --key-id "$key_id" --issuer "$(<"$key_dir/issuer_id")")
 fi
-key_path=$(echo "$key_dir"/AuthKey_*.p8)
-key_id=$(basename "$key_path" .p8)
-key_id="${key_id#AuthKey_}"
-issuer_id=$(<"$key_dir/issuer_id")
 
 echo "==> zipping for submission"
 rm -f "$submit_zip"
 ditto -c -k --keepParent "$app_path" "$submit_zip"
 
-echo "==> submitting to notarytool (key id: $key_id)"
-xcrun notarytool submit "$submit_zip" \
-  --key "$key_path" --key-id "$key_id" --issuer "$issuer_id" --wait
+echo "==> submitting to notarytool"
+xcrun notarytool submit "$submit_zip" "${auth[@]}" --wait
 
 echo "==> stapling ticket"
 xcrun stapler staple "$app_path"

@@ -4,11 +4,22 @@
 #
 # The caller owns <dir> (use `mktemp -d`, which is 0700) and must delete it.
 #
+# Without 1Password (e.g. over plain SSH): put AuthKey_<id>.p8 and `issuer_id` in
+# a directory and point NOTARY_KEY_SRC at it, or use the default
+# ~/.config/transmission-remote-mac/notary. It is used when it exists; keep it 0700.
+#
 # Usage: scripts/notary_key.sh <dir>
 set -euo pipefail
 umask 077
 
 dir="${1:?usage: notary_key.sh <dir>}"
+src="${NOTARY_KEY_SRC:-$HOME/.config/transmission-remote-mac/notary}"
+if [[ -f "$src/issuer_id" ]] && compgen -G "$src/AuthKey_*.p8" >/dev/null; then
+  echo "==> using App Store Connect API key from ${src}"
+  cp "$src"/issuer_id "$src"/AuthKey_*.p8 "$dir"/
+  exit 0
+fi
+
 op_account="nickfam.1password.com"
 op_vault="Private"
 op_item_name="App Store Connect API Key File"
