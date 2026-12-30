@@ -6,8 +6,18 @@ import Foundation
 /// so it shows in Console.app even when the app is launched via `open`.
 let trPerfLogEnabled = ProcessInfo.processInfo.environment["TR_PERF_LOG"] == "1"
 func perfLog(_ message: @autoclosure () -> String) {
-    if trPerfLogEnabled { NSLog("[perf] %@", message()) }
+    if trPerfLogEnabled { NSLog("[perf] +%.0fms %@", Date().timeIntervalSince(processStartTime) * 1000, message()) }
 }
+
+/// When the kernel started this process, so launch milestones include dyld.
+private let processStartTime: Date = {
+    var info = kinfo_proc()
+    var size = MemoryLayout<kinfo_proc>.stride
+    var mib = [CTL_KERN, KERN_PROC, KERN_PROC_PID, getpid()]
+    guard sysctl(&mib, u_int(mib.count), &info, &size, nil, 0) == 0 else { return Date() }
+    let start = info.kp_proc.p_starttime
+    return Date(timeIntervalSince1970: Double(start.tv_sec) + Double(start.tv_usec) / 1_000_000)
+}()
 
 /// Errors surfaced by `TransmissionClient`.
 enum TransmissionError: LocalizedError {

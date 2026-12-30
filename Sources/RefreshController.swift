@@ -54,6 +54,7 @@ final class RefreshController {
     var fieldGroups: Torrent.FieldGroups = .all
 
     private var config: AppConfig
+    private let sessionConfiguration: @Sendable () -> URLSessionConfiguration
     private var client: TransmissionClient?
 
     /// The active server's id, resolved from UserDefaults → config → first server.
@@ -119,8 +120,11 @@ final class RefreshController {
         didSet { if oldValue != state { onState?(state) } }
     }
 
-    init(config: AppConfig) {
+    /// Tests route requests through a stub with `sessionConfiguration`.
+    init(config: AppConfig,
+         sessionConfiguration: @escaping @Sendable () -> URLSessionConfiguration = { .ephemeral }) {
         self.config = config
+        self.sessionConfiguration = sessionConfiguration
         self.selectedServerID = Self.resolveSelectedID(config: config)
         accessObserver = NotificationCenter.default.addObserver(
             forName: AccessSessions.changedNotification, object: nil, queue: .main) { [weak self] note in
@@ -207,12 +211,20 @@ final class RefreshController {
     }
 
     func start() {
+        // `restart` drops any earlier attempt; this one is for the same server.
+        let early = earlyAttempt
+        earlyAttempt = nil
         restart()
+        earlyAttempt = early
     }
 
     func stop() {
         loopTask?.cancel()
         loopTask = nil
+        earlyAttempt?.cancel()
+        earlyAttempt = nil
+        firstList?.cancel()
+        firstList = nil
     }
 
     /// Pause/resume polling without tearing down the connection — used when the
@@ -284,6 +296,28 @@ final class RefreshController {
         let info: SessionInfo
     }
 
+    /// One run of `connect`: the host that answered (if any) with its first list
+    /// already on the way, or why Cloudflare Access turned a host away.
+    private struct ConnectionAttempt: Sendable {
+        var connection: ResolvedConnection?
+        var firstList: Task<[Torrent], Error>?
+        var accessFailure: AccessSignInReason?
+    }
+
+    /// The attempt `connectEarly` started, until the poll loop takes it over.
+    private var earlyAttempt: Task<ConnectionAttempt, Never>?
+
+    /// The adopted connection's first list, until the first poll takes it over.
+    private var firstList: Task<[Torrent], Error>?
+
+    /// Start connecting before there is any UI. The attempt runs off the main
+    /// thread, so the handshake and the first list overlap with building the
+    /// window instead of waiting for it. `start()` picks up the result.
+    func connectEarly() {
+        guard loopTask == nil, earlyAttempt == nil else { return }
+        earlyAttempt = connect()
+    }
+
     private func restart() {
         stop()
         client = nil
@@ -327,6 +361,8 @@ final class RefreshController {
                         // have changed, e.g. left the tailnet) next iteration.
                         if !ok { self.client = nil }
                     }
+                    // Not taken by a poll (minimized): it would be stale later.
+                    firstList = nil
                 }
             }
             let seconds = config.refreshSeconds
@@ -343,42 +379,66 @@ final class RefreshController {
         fetchSpanCount -= 1
     }
 
-    /// Probe the active server's host candidates in order and adopt the first that
-    /// answers a `session-get`. Sets `client`/`resolvedServer`/state on success.
-    private func resolveReachableClient() async {
-        let started = Date()
+    /// Race the active server's host candidates off the main thread and, as soon
+    /// as one answers a `session-get`, ask it for the first torrent list (once per
+    /// `restart`).
+    private func connect() -> Task<ConnectionAttempt, Never> {
         let candidates = activeServer.connectionCandidates
-
         // The host that worked last time gets a head start over the others, so on a
         // stable network it wins ties — but it is raced, not probed alone first, so
         // a now-unreachable last-good host (e.g. the network changed while the app
         // was closed) costs nothing instead of a full timeout before the others start.
         // The last-good host is keyed by server id (see `LastGoodHostStore`).
-        let accessFailures = AccessFailures()
         let lastGoodKey: String? = TestIsolation.isActive
             ? nil : LastGoodHostStore.read(for: activeServer, defaults: .standard)
-
-        if Task.isCancelled { return }
-
-        // Race every candidate concurrently; the fastest responder wins, so a
-        // dead/hanging host never blocks a reachable one behind it.
-        let raced = await ConnectionResolver.firstToRespond(
-            candidates, preferred: lastGoodKey, headStart: nonPreferredDelay
-        ) { [probeTimeout, operationalTimeout] candidate in
-            await Self.probe(candidate, probeTimeout: probeTimeout, operationalTimeout: operationalTimeout,
-                             accessFailures: accessFailures)
+        // Reconnecting after a failed poll goes straight to a full poll instead.
+        let wantsFirstList = !hasFetchedTorrentsOnce
+        perfLog("connecting")
+        return Task.detached(priority: .userInitiated) { [nonPreferredDelay, probeTimeout, operationalTimeout, sessionConfiguration] in
+            let started = Date()
+            let accessFailures = AccessFailures()
+            // Race every candidate concurrently; the fastest responder wins, so a
+            // dead/hanging host never blocks a reachable one behind it.
+            let raced = await ConnectionResolver.firstToRespond(
+                candidates, preferred: lastGoodKey, headStart: nonPreferredDelay
+            ) { candidate in
+                await Self.probe(candidate, probeTimeout: probeTimeout, operationalTimeout: operationalTimeout,
+                                 configuration: sessionConfiguration(), accessFailures: accessFailures)
+            }
+            guard let raced, !Task.isCancelled else {
+                return ConnectionAttempt(accessFailure: accessFailures.first)
+            }
+            perfLog("resolved in \(Self.ms(since: started)) via \(Self.endpoint(raced.server)) (raced \(candidates.count))")
+            guard wantsFirstList else { return ConnectionAttempt(connection: raced) }
+            // A slim field set, for a faster cold paint; later polls ask for the rest.
+            let firstList = Task.detached(priority: .userInitiated) {
+                try await raced.client.fetchTorrents(fields: Torrent.firstFetchFields)
+            }
+            return ConnectionAttempt(connection: raced, firstList: firstList)
         }
-        // A reconnect cancels this loop; its winner belongs to the old server.
+    }
+
+    /// Adopt the first host candidate that answers (see `connect`). Sets
+    /// `client`/`resolvedServer`/state on success.
+    private func resolveReachableClient() async {
         if Task.isCancelled { return }
-        if let raced {
-            adopt(raced)
-            perfLog("resolved in \(ms(since: started)) via \(endpoint(raced.server)) (raced \(candidates.count))")
+        let pending = earlyAttempt ?? connect()
+        earlyAttempt = nil
+        let attempt = await withTaskCancellationHandler { await pending.value } onCancel: { pending.cancel() }
+        // A reconnect cancels this loop; its winner belongs to the old server.
+        if Task.isCancelled {
+            attempt.firstList?.cancel()
+            return
+        }
+        if let connection = attempt.connection {
+            firstList = attempt.firstList
+            adopt(connection)
             return
         }
 
         // Cloudflare Access turned a host away: say so now, even before the first
         // success, since retrying won't help until the user signs in.
-        if let reason = accessFailures.first {
+        if let reason = attempt.accessFailure {
             accessSignInRequired = reason
             state = .failed(ConnectionDiagnostics.accessMessage(reason, server: activeServer))
             return
@@ -387,8 +447,9 @@ final class RefreshController {
         // No candidate responded. Before the first-ever success, stay `.connecting`
         // (the loop keeps retrying) so the first paint never flashes an error.
         let detail = String(localized: "Could not reach any configured host.")
-        let message = candidates.count > 1
-            ? String(localized: "Could not reach any of the \(candidates.count) configured hosts. \(detail)")
+        let hostCount = activeServer.connectionCandidates.count
+        let message = hostCount > 1
+            ? String(localized: "Could not reach any of the \(hostCount) configured hosts. \(detail)")
             : detail
         state = hasConnectedOnce ? .failed(message) : .connecting
     }
@@ -415,22 +476,22 @@ final class RefreshController {
     /// client on success or nil on any failure. `nonisolated static` so it is
     /// `Sendable`-safe to call from concurrent probe tasks.
     nonisolated private static func probe(_ candidate: ServerConfig, probeTimeout: TimeInterval, operationalTimeout: TimeInterval,
-                                          accessFailures: AccessFailures? = nil) async -> ResolvedConnection? {
+                                          configuration: URLSessionConfiguration, accessFailures: AccessFailures) async -> ResolvedConnection? {
         do {
-            let client = try TransmissionClient(server: candidate, timeout: operationalTimeout)
+            let client = try TransmissionClient(server: candidate, timeout: operationalTimeout, configuration: configuration)
             let info = try await client.fetchSession(timeout: probeTimeout)
             return ResolvedConnection(client: client, server: candidate, info: info)
         } catch {
-            if let reason = error.accessSignInReason { accessFailures?.append(reason) }
+            if let reason = error.accessSignInReason { accessFailures.append(reason) }
             return nil
         }
     }
 
-    private func ms(since start: Date) -> String {
+    nonisolated private static func ms(since start: Date) -> String {
         "\(Int(Date().timeIntervalSince(start) * 1000))ms"
     }
 
-    private func endpoint(_ s: ServerConfig) -> String {
+    nonisolated private static func endpoint(_ s: ServerConfig) -> String {
         "\(s.useHTTPS ? "https" : "http")://\(s.host):\(s.port)"
     }
 
@@ -449,19 +510,14 @@ final class RefreshController {
     /// caller can re-resolve a reachable host.
     @discardableResult
     private func poll(client: TransmissionClient) async -> Bool {
-        // The first poll after a fresh connect uses a slim field set for a faster
-        // cold paint; later polls request the base fields plus the groups whose
-        // columns or tab are on screen.
-        let firstFetch = !hasFetchedTorrentsOnce
+        if !hasFetchedTorrentsOnce { return await firstPoll(client: client) }
+        // The base fields plus the groups whose columns or tab are on screen.
         // Labels are asked for only once the session says the daemon has them.
         let wanted = session?.supportsLabels == true ? fieldGroups : fieldGroups.subtracting(.labels)
-        let fields = firstFetch ? Torrent.firstFetchFields
-            : Torrent.fields(for: notifiesCompletions ? wanted.union(.completion) : wanted)
-        let started = Date()
+        let fields = Torrent.fields(for: notifiesCompletions ? wanted.union(.completion) : wanted)
 
         do {
-            // Fetch torrents and free space concurrently so free space no longer
-            // adds a serial round-trip in front of the first paint.
+            // Concurrent, so free space doesn't add a serial round-trip.
             let dir = freeSpaceDir
             async let torrentsTask = client.fetchTorrents(fields: fields)
             async let freeTask: Int64? = {
@@ -480,20 +536,45 @@ final class RefreshController {
                 session = fresh
                 onSessionChanged?()
             }
-            rateHistory.append(
-                down: torrents.reduce(0) { $0 + $1.rateDownload },
-                up: torrents.reduce(0) { $0 + $1.rateUpload })
-            if firstFetch {
-                perfLog("first list: \(torrents.count) torrents, fetch \(ms(since: started)) (slim)")
-                hasFetchedTorrentsOnce = true
-            }
-            onTorrents?(torrents)
-            if notifiesCompletions { observeCompletions(torrents.map(\.completionSample)) }
+            show(torrents)
             return true
         } catch {
             pollFailed(client: client, error: error)
             return false
         }
+    }
+
+    /// The first poll after a fresh connect only waits for the list, which `connect`
+    /// already asked for: the handshake just brought the session, and free space
+    /// follows once the list is on screen.
+    private func firstPoll(client: TransmissionClient) async -> Bool {
+        do {
+            let pending = firstList
+            firstList = nil
+            let torrents = if let pending {
+                try await pending.value
+            } else {
+                try await client.fetchTorrents(fields: Torrent.firstFetchFields)
+            }
+            guard client === self.client else { return true }
+            hasFetchedTorrentsOnce = true
+            perfLog("first list: \(torrents.count) torrents")
+            show(torrents)
+            DispatchQueue.main.async { perfLog("first list on screen") }
+            refreshFreeSpace()
+            return true
+        } catch {
+            pollFailed(client: client, error: error)
+            return false
+        }
+    }
+
+    private func show(_ torrents: [Torrent]) {
+        rateHistory.append(
+            down: torrents.reduce(0) { $0 + $1.rateDownload },
+            up: torrents.reduce(0) { $0 + $1.rateUpload })
+        onTorrents?(torrents)
+        if notifiesCompletions { observeCompletions(torrents.map(\.completionSample)) }
     }
 
     /// The minimized-window poll: only what `observeCompletions` needs.

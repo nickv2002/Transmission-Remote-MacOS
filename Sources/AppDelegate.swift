@@ -31,8 +31,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// `applicationDidFinishLaunching` has built the controller.
     private var pendingURLs: [URL] = []
 
+    /// The stored preferences as `main.swift` loaded them.
+    private let preferences: Result<(config: AppConfig, isFirstRun: Bool), Error>
+    /// Already connecting while the UI is built; handed to the window controller.
+    private var earlyRefresh: RefreshController?
+
+    init(preferences: Result<(config: AppConfig, isFirstRun: Bool), Error>, refresh: RefreshController?) {
+        self.preferences = preferences
+        self.earlyRefresh = refresh
+    }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
-        var isFirstRun = false
+        perfLog("didFinishLaunching")
         // Single-window app: keeps AppKit from adding Show Tab Bar / Show All Tabs
         // to the View menu.
         NSWindow.allowsAutomaticWindowTabbing = false
@@ -60,11 +70,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
            let icon = NSImage(contentsOf: url) {
             NSApp.applicationIconImage = icon
         }
+        perfLog("icon set")
         applyFinderIconIfNeeded()
         setupMainMenu()
+        perfLog("menu built")
 
+        let isFirstRun: Bool
         do {
-            (config, isFirstRun) = try PreferencesStore.loadReportingFirstRun()
+            (config, isFirstRun) = try preferences.get()
         } catch {
             presentStartupError(error)
             return
@@ -86,7 +99,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         updaterController?.updater.automaticallyChecksForUpdates = config.autoCheckForUpdates
         updaterController?.startUpdater()
 
-        let controller = MainWindowController(config: config)
+        let controller = MainWindowController(config: config, refresh: earlyRefresh)
+        earlyRefresh = nil
+        perfLog("window built")
         windowController = controller
         controller.onToolbarLayoutChange = { [weak self] in self?.setToolbarLayout($0) }
         controller.onServerSettings = { [weak self] in self?.showServerSettings(nil) }
@@ -96,8 +111,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             settings.sessionObserved(info, serverID: windowController?.refresh.activeServerConfig.id)
         }
         configureDownloadNotifications(for: controller.refresh)
+        perfLog("notifications configured")
         controller.showWindow(nil)
+        perfLog("window shown")
         rebuildServerMenu()
+        DispatchQueue.main.async { perfLog("launch finished") }
 
         // First launch: the placeholder server can't work, so send the user
         // straight to its Connection tab to add theirs.

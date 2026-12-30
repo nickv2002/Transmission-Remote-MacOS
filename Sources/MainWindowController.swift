@@ -333,8 +333,9 @@ final class MainWindowController: NSWindowController {
 
     // MARK: - Init
 
-    init(config: AppConfig) {
-        self.refresh = RefreshController(config: config)
+    /// `refresh` is the controller launch already started connecting with, if any.
+    init(config: AppConfig, refresh: RefreshController? = nil) {
+        self.refresh = refresh ?? RefreshController(config: config)
         self.removeTorrentFileMethod = config.removeTorrentFileMethod
         self.showAddOptions = config.showAddOptions
         self.filesFoldersFirst = config.filesFoldersFirst
@@ -366,9 +367,12 @@ final class MainWindowController: NSWindowController {
         }
         super.init(window: window)
 
+        perfLog("  window created")
         buildToolbar()
         applyToolbarLayout(config.toolbarLayout)
+        perfLog("  toolbar built")
         buildLayout()
+        perfLog("  layout built")
         wireRefresh()
         propertiesPane.onApplied = { [weak self] in self?.refresh.refreshNow() }
         propertiesPane.onKeepEditing = { [weak self] hashes in self?.reselect(hashes: hashes) }
