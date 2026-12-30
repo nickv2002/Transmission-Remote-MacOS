@@ -324,6 +324,20 @@ actor TransmissionClient: ServerOptionsService, TorrentPropertiesService {
         return response.arguments?.torrents ?? []
     }
 
+    /// The list without waiting for `fetchSession` to settle the dialect. Assumes
+    /// JSON-RPC 2.0, so a daemon older than 4.1 rejects it and this throws; ask
+    /// again with `fetchTorrents` once connected.
+    func fetchTorrentsBeforeHandshake(fields: [String]) async throws -> [Torrent] {
+        let method = "torrent-get"
+        let packet = try await dispatchRequest(method: method, arguments: ["fields": fields], dialect: .modern, timeout: nil)
+        let response: RPCResponse<TorrentListArguments> = try TransmissionRPCWire.decode(
+            TorrentListArguments.self, from: packet.data, dialect: .modern, method: method, id: packet.id)
+        guard let torrents = response.arguments?.torrents else {
+            throw TransmissionError.decodingFailed("missing torrents")
+        }
+        return torrents
+    }
+
     /// Just what download notifications need, for the poll that runs while the
     /// main window is minimized.
     func fetchTorrentCompletionSamples() async throws -> [TorrentCompletionSample] {

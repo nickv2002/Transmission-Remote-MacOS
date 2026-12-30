@@ -16,6 +16,7 @@ final class StubURLProtocol: URLProtocol, @unchecked Sendable {
 
     private struct HostState: Sendable {
         var replies: [Reply] = []
+        var responder: (@Sendable (String) -> Reply)?
         var requests: [URLRequest] = []
     }
 
@@ -26,6 +27,11 @@ final class StubURLProtocol: URLProtocol, @unchecked Sendable {
     /// Queue `replies` for `host`; a request with none left gets HTTP 599.
     static func set(_ replies: [Reply], for host: String) {
         state.withLock { $0[host] = HostState(replies: replies) }
+    }
+
+    /// Answer every request to `host` from its body, for requests that race.
+    static func setByRequest(for host: String, _ responder: @escaping @Sendable (String) -> Reply) {
+        state.withLock { $0[host] = HostState(responder: responder) }
     }
 
     static func requests(for host: String) -> [URLRequest] {
@@ -60,7 +66,8 @@ final class StubURLProtocol: URLProtocol, @unchecked Sendable {
         let reply = Self.state.withLock { all in
             var s = all[host] ?? HostState()
             s.requests.append(recorded)
-            let reply = s.replies.isEmpty ? Reply(status: 599) : s.replies.removeFirst()
+            let reply = s.responder?(String(decoding: recorded.httpBody ?? Data(), as: UTF8.self))
+                ?? (s.replies.isEmpty ? Reply(status: 599) : s.replies.removeFirst())
             all[host] = s
             return reply
         }

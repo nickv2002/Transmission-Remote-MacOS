@@ -3,12 +3,13 @@ import Testing
 
 /// Launch starts connecting before the UI exists (`RefreshController.connectEarly`).
 @Suite @MainActor struct EarlyConnectTests {
-    private static let session = StubURLProtocol.Reply(
-        body: #"{"jsonrpc":"2.0","result":{"version":"4.1.3","rpc_version":18,"download_dir":"/d"},"id":1}"#, echoRPCID: true)
-    private static let emptyList = StubURLProtocol.Reply(
-        body: #"{"jsonrpc":"2.0","result":{"torrents":[]},"id":1}"#, echoRPCID: true)
-    private static let freeSpace = StubURLProtocol.Reply(
-        body: #"{"jsonrpc":"2.0","result":{"path":"/d","size_bytes":42},"id":1}"#, echoRPCID: true)
+    /// Answers any of the launch requests, since the first two race each other.
+    nonisolated private static let any = StubURLProtocol.Reply(
+        body: #"{"jsonrpc":"2.0","result":{"version":"4.1.3","rpc_version":18,"download_dir":"/d","torrents":[],"path":"/d","size_bytes":42},"id":1}"#,
+        echoRPCID: true)
+    nonisolated private static let modernRejected = StubURLProtocol.Reply(body: #"{"result":"method name not recognized","arguments":{}}"#)
+    nonisolated private static let anyLegacy = StubURLProtocol.Reply(
+        body: #"{"result":"success","arguments":{"version":"4.0.6","rpc-version":17,"download-dir":"/d","torrents":[],"path":"/d","size-bytes":42}}"#)
 
     private func makeRefresh(_ host: String) -> RefreshController {
         let server = ServerConfig(name: host, host: host, port: 9091, useHTTPS: false, rpcPath: "/r")
@@ -29,12 +30,12 @@ import Testing
 
     @Test func startTakesOverTheEarlyAttempt() async throws {
         let host = StubURLProtocol.uniqueHost()
-        StubURLProtocol.set([Self.session, Self.emptyList, Self.freeSpace], for: host)
+        StubURLProtocol.set([Self.any, Self.any, Self.any], for: host)
         let refresh = makeRefresh(host)
         defer { refresh.stop(); LastGoodHostStore.forget(refresh.activeServerConfig) }
         refresh.connectEarly()
         try await wait { methods(host).count == 2 }
-        #expect(methods(host) == ["session_get", "torrent_get"], "the list is asked for before start()")
+        #expect(methods(host).sorted() == ["session_get", "torrent_get"], "the list is asked for before start()")
         #expect(refresh.state == .idle, "nothing is published before start()")
 
         var lists = 0
@@ -43,13 +44,13 @@ import Testing
         try await wait { refresh.freeSpace == 42 }
         #expect(lists == 1)
         #expect(refresh.state == .connected(version: "4.1.3"))
-        #expect(methods(host) == ["session_get", "torrent_get", "free_space"])
+        #expect(methods(host).sorted() == ["free_space", "session_get", "torrent_get"], "nothing is asked twice")
     }
 
     @Test func aChangedServerDropsTheEarlyAttempt() async throws {
         let old = StubURLProtocol.uniqueHost(), new = StubURLProtocol.uniqueHost()
-        StubURLProtocol.set([Self.session, Self.emptyList], for: old)
-        StubURLProtocol.set([Self.session, Self.emptyList, Self.freeSpace], for: new)
+        StubURLProtocol.set([Self.any, Self.any], for: old)
+        StubURLProtocol.set([Self.any, Self.any, Self.any], for: new)
         let refresh = makeRefresh(old)
         defer { refresh.stop(); LastGoodHostStore.forget(refresh.activeServerConfig) }
         refresh.connectEarly()
@@ -60,9 +61,29 @@ import Testing
         #expect(refresh.resolvedServer?.host == new)
     }
 
-    @Test func aFailedFirstListKeepsConnecting() async throws {
+    /// Transmission before 4.1 rejects the list sent ahead of the handshake.
+    @Test func anOlderDaemonIsAskedAgainInItsOwnDialect() async throws {
         let host = StubURLProtocol.uniqueHost()
-        StubURLProtocol.set([Self.session], for: host)   // the list request gets a 599
+        StubURLProtocol.setByRequest(for: host) { body in
+            body.contains(#""jsonrpc""#) ? Self.modernRejected : Self.anyLegacy
+        }
+        let refresh = makeRefresh(host)
+        defer { refresh.stop(); LastGoodHostStore.forget(refresh.activeServerConfig) }
+        var lists = 0
+        refresh.onTorrents = { _ in lists += 1 }
+        refresh.connectEarly()
+        refresh.start()
+        try await wait { refresh.freeSpace == 42 }
+        #expect(lists == 1)
+        #expect(refresh.state == .connected(version: "4.0.6"))
+        #expect(methods(host).filter { $0 == "torrent-get" }.count == 1)
+    }
+
+    @Test func aFailedFirstListReconnects() async throws {
+        let host = StubURLProtocol.uniqueHost()
+        StubURLProtocol.setByRequest(for: host) { body in
+            body.contains("session_get") ? Self.any : StubURLProtocol.Reply(status: 599)
+        }
         let refresh = makeRefresh(host)
         defer { refresh.stop(); LastGoodHostStore.forget(refresh.activeServerConfig) }
         var fetching = false, finished = false
