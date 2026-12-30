@@ -1,5 +1,6 @@
 import CoreFoundation
 import Foundation
+import Synchronization
 
 /// Converts only documented RPC field names at the boundary. The app's models
 /// continue to use the original Transmission names in both dialects.
@@ -70,7 +71,9 @@ enum TransmissionRPCWire {
                                              method: String, id: Int) throws -> RPCResponse<Arguments> {
         if case .legacy = dialect {
             let response: RPCResponse<Arguments>
-            do { response = try JSONDecoder().decode(RPCResponse<Arguments>.self, from: data) }
+            let decoder = JSONDecoder()
+            decoder.userInfo[rowNamesKey] = RowNames([:])
+            do { response = try decoder.decode(RPCResponse<Arguments>.self, from: data) }
             catch { throw TransmissionError.decodingFailed(error.localizedDescription) }
             guard response.result == "success" else { throw TransmissionError.rpcError(response.result) }
             return response
@@ -125,7 +128,7 @@ enum TransmissionRPCWire {
     /// tell this path from the fallback.
     static func decodeInOnePass<Result: Decodable>(_ type: Result.Type, from data: Data, id: Int) -> Result? {
         let decoder = JSONDecoder()
-        decoder.userInfo[rowNamesKey] = modernRowNames
+        decoder.userInfo[rowNamesKey] = RowNames(modernRowNames)
         guard let reply = try? decoder.decode(Reply<Result>.self, from: data),
               reply.jsonrpc == "2.0", reply.id == id, !reply.hasError else { return nil }
         return reply.result
@@ -369,14 +372,35 @@ enum TransmissionRPCWire {
     }
 }
 
+/// How the response being decoded names its row fields.
+private final class RowNames: Sendable {
+    /// App spelling → this dialect's.
+    let names: [String: String]
+    /// Column of each field, once a table's header row has been read.
+    let columns = Mutex<[String: Int]?>(nil)
+
+    init(_ names: [String: String]) { self.names = names }
+}
+
 /// A row's fields, looked up under the spelling of the response being decoded.
+/// The row is an object, or an array when the daemon sent a table.
 struct RPCRowContainer<Key: CodingKey> {
-    private let base: KeyedDecodingContainer<StringCodingKey>
+    private enum Base {
+        case object(KeyedDecodingContainer<StringCodingKey>)
+        case table(RPCTableRow)
+    }
+
+    private let base: Base
     private let names: [String: String]
 
-    fileprivate init(_ decoder: Decoder) throws {
-        base = try decoder.container(keyedBy: StringCodingKey.self)
-        names = decoder.userInfo[TransmissionRPCWire.rowNamesKey] as? [String: String] ?? [:]
+    fileprivate init(_ decoder: Decoder, isTableRow: Bool) throws {
+        let info = decoder.userInfo[TransmissionRPCWire.rowNamesKey] as? RowNames
+        names = info?.names ?? [:]
+        if isTableRow, let columns = info?.columns.withLock({ $0 }) {
+            base = .table(RPCTableRow(values: try decoder.unkeyedContainer(), columns: columns))
+        } else {
+            base = .object(try decoder.container(keyedBy: StringCodingKey.self))
+        }
     }
 
     private func name(_ key: Key) -> StringCodingKey {
@@ -386,56 +410,119 @@ struct RPCRowContainer<Key: CodingKey> {
     // The concrete overloads matter: through the generic ones alone, even legacy
     // list decoding was about 1.6x slower.
     func decodeIfPresent(_ type: Bool.Type, forKey key: Key) throws -> Bool? {
-        try base.decodeIfPresent(type, forKey: name(key))
-    }
-
-    func decode(_ type: Int.Type, forKey key: Key) throws -> Int {
-        try base.decode(type, forKey: name(key))
+        switch base {
+        case .object(let row): try row.decodeIfPresent(type, forKey: name(key))
+        case .table(let row): try row.seek(name(key)) ? row.values.decodeIfPresent(type) : nil
+        }
     }
 
     func decodeIfPresent(_ type: Int.Type, forKey key: Key) throws -> Int? {
-        try base.decodeIfPresent(type, forKey: name(key))
-    }
-
-    func decode(_ type: Int64.Type, forKey key: Key) throws -> Int64 {
-        try base.decode(type, forKey: name(key))
+        switch base {
+        case .object(let row): try row.decodeIfPresent(type, forKey: name(key))
+        case .table(let row): try row.seek(name(key)) ? row.values.decodeIfPresent(type) : nil
+        }
     }
 
     func decodeIfPresent(_ type: Int64.Type, forKey key: Key) throws -> Int64? {
-        try base.decodeIfPresent(type, forKey: name(key))
-    }
-
-    func decode(_ type: Double.Type, forKey key: Key) throws -> Double {
-        try base.decode(type, forKey: name(key))
+        switch base {
+        case .object(let row): try row.decodeIfPresent(type, forKey: name(key))
+        case .table(let row): try row.seek(name(key)) ? row.values.decodeIfPresent(type) : nil
+        }
     }
 
     func decodeIfPresent(_ type: Double.Type, forKey key: Key) throws -> Double? {
-        try base.decodeIfPresent(type, forKey: name(key))
-    }
-
-    func decode(_ type: String.Type, forKey key: Key) throws -> String {
-        try base.decode(type, forKey: name(key))
+        switch base {
+        case .object(let row): try row.decodeIfPresent(type, forKey: name(key))
+        case .table(let row): try row.seek(name(key)) ? row.values.decodeIfPresent(type) : nil
+        }
     }
 
     func decodeIfPresent(_ type: String.Type, forKey key: Key) throws -> String? {
-        try base.decodeIfPresent(type, forKey: name(key))
+        switch base {
+        case .object(let row): try row.decodeIfPresent(type, forKey: name(key))
+        case .table(let row): try row.seek(name(key)) ? row.values.decodeIfPresent(type) : nil
+        }
     }
 
     func decodeIfPresent<T: Decodable>(_ type: T.Type, forKey key: Key) throws -> T? {
-        try base.decodeIfPresent(type, forKey: name(key))
+        switch base {
+        case .object(let row): try row.decodeIfPresent(type, forKey: name(key))
+        case .table(let row): try row.seek(name(key)) ? row.values.decodeIfPresent(type) : nil
+        }
+    }
+
+    func decode(_ type: Int.Type, forKey key: Key) throws -> Int { try required(decodeIfPresent(type, forKey: key), key) }
+    func decode(_ type: Int64.Type, forKey key: Key) throws -> Int64 { try required(decodeIfPresent(type, forKey: key), key) }
+    func decode(_ type: Double.Type, forKey key: Key) throws -> Double { try required(decodeIfPresent(type, forKey: key), key) }
+    func decode(_ type: String.Type, forKey key: Key) throws -> String { try required(decodeIfPresent(type, forKey: key), key) }
+
+    private func required<T>(_ value: T?, _ key: Key) throws -> T {
+        guard let value else {
+            throw DecodingError.keyNotFound(key, .init(codingPath: [], debugDescription: "missing row field"))
+        }
+        return value
+    }
+}
+
+/// One array row of a table. Reads run forward, so fields asked for in column
+/// order cost one pass; going back starts the row over.
+private final class RPCTableRow {
+    var values: UnkeyedDecodingContainer
+    private let start: UnkeyedDecodingContainer
+    private let columns: [String: Int]
+
+    init(values: UnkeyedDecodingContainer, columns: [String: Int]) {
+        self.values = values
+        start = values
+        self.columns = columns
+    }
+
+    /// Moves to the field's column; false when the table doesn't have it.
+    func seek(_ name: StringCodingKey) throws -> Bool {
+        guard let column = columns[name.stringValue] else { return false }
+        if column < values.currentIndex { values = start }
+        while values.currentIndex < column { _ = try values.superDecoder() }
+        return true
     }
 }
 
 extension Decoder {
-    /// Use in place of `container(keyedBy:)` for types on the single-pass path.
+    /// Use in place of `container(keyedBy:)` for a row of a `RowSpelledResult`.
     func rowContainer<Key: CodingKey>(keyedBy _: Key.Type) throws -> RPCRowContainer<Key> {
-        try RPCRowContainer(self)
+        try RPCRowContainer(self, isTableRow: true)
+    }
+
+    /// The same for an object nested inside a row; those are never tables.
+    func nestedRowContainer<Key: CodingKey>(keyedBy _: Key.Type) throws -> RPCRowContainer<Key> {
+        try RPCRowContainer(self, isTableRow: false)
     }
 }
 
-/// A result whose rows read their fields through `Decoder.rowContainer`, so it
-/// can be decoded straight from either dialect's spelling.
+/// `torrent-get` rows that read their fields through `Decoder.rowContainer`, so
+/// they can be decoded straight from either dialect's spelling, and from objects
+/// or the smaller table format (a header row of field names, then arrays).
 protocol RowSpelledResult: Decodable {}
+
+struct TorrentRows<Row: Decodable & Sendable>: RowSpelledResult, Sendable {
+    let torrents: [Row]
+
+    private enum CodingKeys: CodingKey { case torrents }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        guard let info = decoder.userInfo[TransmissionRPCWire.rowNamesKey] as? RowNames,
+              var rows = try? container.nestedUnkeyedContainer(forKey: .torrents), !rows.isAtEnd,
+              let header = try? rows.decode([String].self) else {
+            torrents = try container.decode([Row].self, forKey: .torrents)
+            return
+        }
+        info.columns.withLock { $0 = Dictionary(zip(header, 0...), uniquingKeysWith: { first, _ in first }) }
+        var torrents: [Row] = []
+        torrents.reserveCapacity(rows.count.map { $0 - 1 } ?? 0)
+        while !rows.isAtEnd { torrents.append(try rows.decode(Row.self)) }
+        self.torrents = torrents
+    }
+}
 
 struct StringCodingKey: CodingKey {
     let stringValue: String

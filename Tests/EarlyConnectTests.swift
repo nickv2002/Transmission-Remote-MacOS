@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 import Testing
 
 /// Launch starts connecting before the UI exists (`RefreshController.connectEarly`).
@@ -77,6 +78,28 @@ import Testing
         #expect(lists == 1)
         #expect(refresh.state == .connected(version: "4.0.6"))
         #expect(methods(host).filter { $0 == "torrent-get" }.count == 1)
+    }
+
+    /// A weak daemon builds the list before it gets to the handshake, which can
+    /// then outlast a probe. It answered with its session id, so it's still there.
+    @Test func aSlowDaemonIsNotGivenUpOn() async throws {
+        let host = StubURLProtocol.uniqueHost()
+        let handshakes = Mutex(0)
+        StubURLProtocol.setByRequest(for: host) { body in
+            guard body.contains("session_get") else { return Self.any }
+            return switch handshakes.withLock({ $0 += 1; return $0 }) {
+            case 1: StubURLProtocol.Reply(status: 409, headers: ["X-Transmission-Session-Id": "s"])
+            case 2: StubURLProtocol.Reply(failure: .timedOut)
+            default: Self.any
+            }
+        }
+        let refresh = makeRefresh(host)
+        defer { refresh.stop(); LastGoodHostStore.forget(refresh.activeServerConfig) }
+        refresh.connectEarly()
+        refresh.start()
+        try await wait { refresh.freeSpace == 42 }
+        #expect(methods(host).sorted() == ["free_space", "session_get", "session_get", "session_get", "torrent_get"],
+                "the list already on its way is kept")
     }
 
     @Test func aFailedFirstListReconnects() async throws {

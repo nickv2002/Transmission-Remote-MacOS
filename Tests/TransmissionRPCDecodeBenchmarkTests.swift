@@ -14,8 +14,11 @@ final class TransmissionRPCDecodeBenchmarkTests: XCTestCase {
         let rows = (0..<1200).map(TorrentRowFixture.legacy)
         let legacy = try TorrentRowFixture.response(rows, dialect: .legacy)
         let modern = try TorrentRowFixture.response(rows, dialect: .modern)
+        let columns = Torrent.inDecodeOrder(Torrent.requestedFields)
         for (label, data, dialect) in [("legacy", legacy, TransmissionRPCWire.Dialect.legacy),
-                                       ("JSON-RPC 2.0", modern, .modern)] {
+                                       ("JSON-RPC 2.0", modern, .modern),
+                                       ("legacy table", try TorrentRowFixture.table(rows, columns: columns, dialect: .legacy), .legacy),
+                                       ("JSON-RPC 2.0 table", try TorrentRowFixture.table(rows, columns: columns, dialect: .modern), .modern)] {
             try Self.report(label, data: data, dialect: dialect)
         }
     }

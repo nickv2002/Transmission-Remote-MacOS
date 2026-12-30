@@ -175,7 +175,7 @@ struct Torrent: Codable, Sendable, Identifiable, Equatable {
     /// Only in the `.labels` group; empty when not requested or the daemon has none.
     let labels: [String]
 
-    enum CodingKeys: String, CodingKey {
+    enum CodingKeys: String, CodingKey, CaseIterable {
         case id
         case name
         case statusRaw = "status"
@@ -220,6 +220,7 @@ struct Torrent: Codable, Sendable, Identifiable, Equatable {
     /// poll fills them in — and makes decoding robust to protocol variance.
     init(from decoder: Decoder) throws {
         let c = try decoder.rowContainer(keyedBy: CodingKeys.self)
+        // In `CodingKeys` order, which `inDecodeOrder` relies on.
         id = try c.decode(Int.self, forKey: .id)
         name = try c.decode(String.self, forKey: .name)
         statusRaw = try c.decode(Int.self, forKey: .statusRaw)
@@ -233,20 +234,18 @@ struct Torrent: Codable, Sendable, Identifiable, Equatable {
         eta = try c.decode(Int.self, forKey: .eta)
         uploadRatio = try c.decode(Double.self, forKey: .uploadRatio)
         downloadDir = try c.decode(String.self, forKey: .downloadDir)
-        // Present in the slim set, but defaulted to stay tolerant.
         errorString = try c.decodeIfPresent(String.self, forKey: .errorString) ?? ""
+        peersConnected = try c.decodeIfPresent(Int.self, forKey: .peersConnected) ?? 0
+        peersSendingToUs = try c.decodeIfPresent(Int.self, forKey: .peersSendingToUs) ?? 0
+        peersGettingFromUs = try c.decodeIfPresent(Int.self, forKey: .peersGettingFromUs) ?? 0
         addedDate = try c.decodeIfPresent(Double.self, forKey: .addedDate) ?? 0
         hashString = try c.decodeIfPresent(String.self, forKey: .hashString) ?? ""
         queuePosition = try c.decodeIfPresent(Int.self, forKey: .queuePosition) ?? 0
         bandwidthPriorityRaw = try c.decodeIfPresent(Int.self, forKey: .bandwidthPriorityRaw) ?? 0
-        errorCode = try c.decodeIfPresent(Int.self, forKey: .errorCode) ?? 0
-        // Omitted by the slim first poll; arrive on the next full poll.
         trackers = try c.decodeIfPresent([TrackerInfo].self, forKey: .trackers) ?? []
         trackerStats = try c.decodeIfPresent([TrackerStatsInfo].self, forKey: .trackerStats) ?? []
         comment = try c.decodeIfPresent(String.self, forKey: .comment) ?? ""
-        peersConnected = try c.decodeIfPresent(Int.self, forKey: .peersConnected) ?? 0
-        peersSendingToUs = try c.decodeIfPresent(Int.self, forKey: .peersSendingToUs) ?? 0
-        peersGettingFromUs = try c.decodeIfPresent(Int.self, forKey: .peersGettingFromUs) ?? 0
+        errorCode = try c.decodeIfPresent(Int.self, forKey: .errorCode) ?? 0
         doneDate = try c.decodeIfPresent(Double.self, forKey: .doneDate) ?? 0
         activityDate = try c.decodeIfPresent(Double.self, forKey: .activityDate) ?? 0
         secondsSeeding = try c.decodeIfPresent(Int.self, forKey: .secondsSeeding) ?? 0
@@ -542,6 +541,12 @@ struct Torrent: Codable, Sendable, Identifiable, Equatable {
         return all.filter { seen.insert($0).inserted }
     }
 
+    /// The order `init(from:)` reads fields in, so a table's rows decode in one pass.
+    static func inDecodeOrder(_ fields: [String]) -> [String] {
+        let wanted = Set(fields)
+        return CodingKeys.allCases.map(\.rawValue).filter(wanted.contains)
+    }
+
     /// Every field the UI can read; equal to the list the app used before groups.
     static let requestedFields = fields(for: .all)
 
@@ -604,7 +609,7 @@ struct TrackerStatsInfo: Codable, Sendable, Equatable, Identifiable {
     }
 
     init(from decoder: Decoder) throws {
-        let c = try decoder.rowContainer(keyedBy: CodingKeys.self)
+        let c = try decoder.nestedRowContainer(keyedBy: CodingKeys.self)
         id = try c.decodeIfPresent(Int.self, forKey: .id) ?? 0
         announce = try c.decodeIfPresent(String.self, forKey: .announce) ?? ""
         announceState = try c.decodeIfPresent(Int.self, forKey: .announceState) ?? 0
@@ -986,9 +991,7 @@ struct RPCResponse<Arguments: Decodable>: Decodable {
 }
 
 /// Decoded `arguments` for `torrent-get`.
-struct TorrentListArguments: RowSpelledResult, Sendable {
-    let torrents: [Torrent]
-}
+typealias TorrentListArguments = TorrentRows<Torrent>
 
 // MARK: - Files RPC decoding
 

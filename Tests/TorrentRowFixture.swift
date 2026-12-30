@@ -37,6 +37,18 @@ enum TorrentRowFixture {
         return try JSONSerialization.data(withJSONObject: object)
     }
 
+    /// The same rows in the daemon's table format: one header row, then arrays.
+    static func table(_ rows: [[String: Any]], columns: [String], dialect: TransmissionRPCWire.Dialect) throws -> Data {
+        let rows = dialect == .modern ? rows.map(modern) : rows
+        let columns = dialect == .modern ? columns.map { modernNames[$0] ?? $0 } : columns
+        let torrents: [[Any]] = [columns] + rows.map { row in columns.map { row[$0] ?? NSNull() } }
+        let object: [String: Any] = switch dialect {
+        case .legacy: ["result": "success", "arguments": ["torrents": torrents]]
+        case .modern: ["jsonrpc": "2.0", "id": requestID, "result": ["torrents": torrents]]
+        }
+        return try JSONSerialization.data(withJSONObject: object)
+    }
+
     static func decode(_ data: Data, dialect: TransmissionRPCWire.Dialect) throws -> [Torrent] {
         let reply = try TransmissionRPCWire.decode(TorrentListArguments.self, from: data, dialect: dialect,
                                                    method: "torrent-get", id: requestID)

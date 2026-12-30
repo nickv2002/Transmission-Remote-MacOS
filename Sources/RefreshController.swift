@@ -493,7 +493,15 @@ final class RefreshController {
                     try await client.fetchTorrentsBeforeHandshake(fields: Torrent.firstFetchFields)
                 }
             }
-            let info = try await client.fetchSession(timeout: probeTimeout)
+            let info: SessionInfo
+            do {
+                info = try await client.fetchSession(timeout: probeTimeout)
+            } catch TransmissionError.connectionFailed(let detail) {
+                guard await client.hasAnswered else { throw TransmissionError.connectionFailed(detail) }
+                // Alive but slow: a weak daemon answers one request at a time, so a
+                // large list can hold up the handshake for longer than a probe waits.
+                info = try await client.fetchSession()
+            }
             return ResolvedConnection(client: client, server: candidate, info: info, list: list)
         } catch {
             list?.cancel()

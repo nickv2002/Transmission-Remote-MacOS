@@ -112,6 +112,8 @@ actor TransmissionClient: ServerOptionsService, TorrentPropertiesService {
     private let authHeader: String?
     private let session: URLSession
     private var sessionId: String?
+    /// The daemon has replied at least once, if only with its session id.
+    var hasAnswered: Bool { sessionId != nil }
     private var nextRequestID = 0
     /// Set once, by the first successful probe (or up front by a test).
     private(set) var negotiatedDialect: TransmissionRPCWire.Dialect?
@@ -319,9 +321,16 @@ actor TransmissionClient: ServerOptionsService, TorrentPropertiesService {
     }
 
     func fetchTorrents(fields: [String] = Torrent.requestedFields) async throws -> [Torrent] {
-        let args: [String: Any] = ["fields": fields]
+        let args = Self.tableArguments(Torrent.inDecodeOrder(fields))
         let response: RPCResponse<TorrentListArguments> = try await send(method: "torrent-get", arguments: args)
         return response.arguments?.torrents ?? []
+    }
+
+    /// Asks for rows as arrays under one header row, which takes the daemon about
+    /// half the work and sends less. Daemons too old for it (before 3.00) ignore
+    /// `format` and send objects; `TorrentRows` reads both.
+    private static func tableArguments(_ fields: [String]) -> [String: Any] {
+        ["fields": fields, "format": "table"]
     }
 
     /// The list without waiting for `fetchSession` to settle the dialect. Assumes
@@ -329,7 +338,8 @@ actor TransmissionClient: ServerOptionsService, TorrentPropertiesService {
     /// again with `fetchTorrents` once connected.
     func fetchTorrentsBeforeHandshake(fields: [String]) async throws -> [Torrent] {
         let method = "torrent-get"
-        let packet = try await dispatchRequest(method: method, arguments: ["fields": fields], dialect: .modern, timeout: nil)
+        let packet = try await dispatchRequest(method: method, arguments: Self.tableArguments(Torrent.inDecodeOrder(fields)),
+                                               dialect: .modern, timeout: nil)
         let response: RPCResponse<TorrentListArguments> = try TransmissionRPCWire.decode(
             TorrentListArguments.self, from: packet.data, dialect: .modern, method: method, id: packet.id)
         guard let torrents = response.arguments?.torrents else {
@@ -341,7 +351,7 @@ actor TransmissionClient: ServerOptionsService, TorrentPropertiesService {
     /// Just what download notifications need, for the poll that runs while the
     /// main window is minimized.
     func fetchTorrentCompletionSamples() async throws -> [TorrentCompletionSample] {
-        let args: [String: Any] = ["fields": TorrentCompletionSample.fields]
+        let args = Self.tableArguments(TorrentCompletionSample.fields)
         let response: RPCResponse<TorrentCompletionSample.Arguments> = try await send(method: "torrent-get", arguments: args)
         return response.arguments?.torrents ?? []
     }

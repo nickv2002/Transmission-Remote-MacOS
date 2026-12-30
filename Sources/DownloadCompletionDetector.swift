@@ -18,9 +18,7 @@ struct TorrentCompletionSample: Decodable, Sendable, Equatable {
 
     static let fields = CodingKeys.allCases.map(\.rawValue)
 
-    struct Arguments: RowSpelledResult, Sendable {
-        let torrents: [TorrentCompletionSample]
-    }
+    typealias Arguments = TorrentRows<TorrentCompletionSample>
 }
 
 extension TorrentCompletionSample {

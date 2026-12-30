@@ -267,6 +267,37 @@ struct TransmissionRPCNegotiationTests {
             id: TorrentRowFixture.requestID) != nil)
     }
 
+    /// The poll asks for the table format, which has to read like objects do, in
+    /// whatever column order the daemon answers.
+    @Test(arguments: [TransmissionRPCWire.Dialect.legacy, .modern])
+    func aTableDecodesLikeObjects(_ dialect: TransmissionRPCWire.Dialect) throws {
+        let rows = [4, 5].map(TorrentRowFixture.legacy)
+        let expected = try TorrentRowFixture.decode(TorrentRowFixture.response(rows, dialect: dialect), dialect: dialect)
+        let ordered = Torrent.inDecodeOrder(Torrent.requestedFields)
+        #expect(Set(ordered) == Set(Torrent.requestedFields))
+        for columns in [ordered, ordered.reversed()] {
+            let table = try TorrentRowFixture.table(rows, columns: columns, dialect: dialect)
+            #expect(try TorrentRowFixture.decode(table, dialect: dialect) == expected)
+        }
+        let slim = Torrent.inDecodeOrder(Torrent.firstFetchFields)
+        let first = try TorrentRowFixture.decode(TorrentRowFixture.table(rows, columns: slim, dialect: dialect), dialect: dialect)
+        #expect(first.map(\.hashString) == expected.map(\.hashString))
+        #expect(first.allSatisfy { $0.trackers.isEmpty && $0.seedRatioModeRaw == nil })
+        #expect(try TorrentRowFixture.decode(TorrentRowFixture.table([], columns: slim, dialect: dialect), dialect: dialect).isEmpty)
+        #expect(throws: TransmissionError.self) {
+            try TorrentRowFixture.decode(TorrentRowFixture.table(rows, columns: ["id"], dialect: dialect), dialect: dialect)
+        }
+    }
+
+    @Test func listsAreAskedForAsATable() async throws {
+        let table = Self.modern(#"{"torrents":[["name","status","size_when_done","left_until_done","hash_string"],["a",6,5,0,"abc"]]}"#)
+        let (client, host) = try client([Self.modernSession, table])
+        let sample = try #require(try await client.fetchTorrentCompletionSamples().first)
+        #expect(sample.hashString == "abc" && sample.sizeWhenDone == 5 && sample.downloadedEver == nil)
+        let sent = try #require(try payloads(host).last?["params"] as? [String: Any])
+        #expect(sent["format"] as? String == "table")
+    }
+
     @Test(arguments: [
         #"{"jsonrpc":"2.0","id":8,"result":{"torrents":[]}}"#,
         #"{"jsonrpc":"2.0","id":true,"result":{"torrents":[]}}"#,
