@@ -143,9 +143,9 @@ struct Torrent: Codable, Sendable, Identifiable, Equatable {
     let totalSize: Int64
     let sizeWhenDone: Int64
     let leftUntilDone: Int64
-    let rateDownload: Int64
-    let rateUpload: Int64
-    let eta: Int
+    var rateDownload: Int64
+    var rateUpload: Int64
+    var eta: Int
     let uploadRatio: Double
     let downloadDir: String
     let errorString: String
@@ -153,12 +153,12 @@ struct Torrent: Codable, Sendable, Identifiable, Equatable {
     let peersSendingToUs: Int
     let peersGettingFromUs: Int
     let addedDate: Double
-    let hashString: String
+    var hashString: String
     let queuePosition: Int
     let bandwidthPriorityRaw: Int
-    let trackers: [TrackerInfo]
-    let trackerStats: [TrackerStatsInfo]
-    let comment: String
+    var trackers: [TrackerInfo]
+    var trackerStats: [TrackerStatsInfo]
+    var comment: String
     let errorCode: Int
     let doneDate: Double
     let activityDate: Double
@@ -222,30 +222,32 @@ struct Torrent: Codable, Sendable, Identifiable, Equatable {
         let c = try decoder.rowContainer(keyedBy: CodingKeys.self)
         // In `CodingKeys` order, which `inDecodeOrder` relies on.
         id = try c.decode(Int.self, forKey: .id)
-        name = try c.decode(String.self, forKey: .name)
-        statusRaw = try c.decode(Int.self, forKey: .statusRaw)
-        isFinished = try c.decodeIfPresent(Bool.self, forKey: .isFinished) ?? false
-        percentDone = try c.decode(Double.self, forKey: .percentDone)
-        totalSize = try c.decode(Int64.self, forKey: .totalSize)
-        sizeWhenDone = try c.decode(Int64.self, forKey: .sizeWhenDone)
-        leftUntilDone = try c.decode(Int64.self, forKey: .leftUntilDone)
-        rateDownload = try c.decode(Int64.self, forKey: .rateDownload)
-        rateUpload = try c.decode(Int64.self, forKey: .rateUpload)
-        eta = try c.decode(Int.self, forKey: .eta)
-        uploadRatio = try c.decode(Double.self, forKey: .uploadRatio)
-        downloadDir = try c.decode(String.self, forKey: .downloadDir)
-        errorString = try c.decodeIfPresent(String.self, forKey: .errorString) ?? ""
+        // The second pass leaves out what the first list brought.
+        let known = (decoder.userInfo[Self.knownRowsKey] as? [Int: Torrent])?[id]
+        name = try c.decode(String.self, forKey: .name, or: known?.name)
+        statusRaw = try c.decode(Int.self, forKey: .statusRaw, or: known?.statusRaw)
+        isFinished = try c.decodeIfPresent(Bool.self, forKey: .isFinished) ?? known?.isFinished ?? false
+        percentDone = try c.decode(Double.self, forKey: .percentDone, or: known?.percentDone)
+        totalSize = try c.decode(Int64.self, forKey: .totalSize, or: known?.totalSize)
+        sizeWhenDone = try c.decode(Int64.self, forKey: .sizeWhenDone, or: known?.sizeWhenDone)
+        leftUntilDone = try c.decode(Int64.self, forKey: .leftUntilDone, or: known?.leftUntilDone)
+        rateDownload = try c.decode(Int64.self, forKey: .rateDownload, or: known?.rateDownload)
+        rateUpload = try c.decode(Int64.self, forKey: .rateUpload, or: known?.rateUpload)
+        eta = try c.decode(Int.self, forKey: .eta, or: known?.eta)
+        uploadRatio = try c.decode(Double.self, forKey: .uploadRatio, or: known?.uploadRatio)
+        downloadDir = try c.decode(String.self, forKey: .downloadDir, or: known?.downloadDir)
+        errorString = try c.decodeIfPresent(String.self, forKey: .errorString) ?? known?.errorString ?? ""
         peersConnected = try c.decodeIfPresent(Int.self, forKey: .peersConnected) ?? 0
         peersSendingToUs = try c.decodeIfPresent(Int.self, forKey: .peersSendingToUs) ?? 0
         peersGettingFromUs = try c.decodeIfPresent(Int.self, forKey: .peersGettingFromUs) ?? 0
-        addedDate = try c.decodeIfPresent(Double.self, forKey: .addedDate) ?? 0
+        addedDate = try c.decodeIfPresent(Double.self, forKey: .addedDate) ?? known?.addedDate ?? 0
         hashString = try c.decodeIfPresent(String.self, forKey: .hashString) ?? ""
-        queuePosition = try c.decodeIfPresent(Int.self, forKey: .queuePosition) ?? 0
-        bandwidthPriorityRaw = try c.decodeIfPresent(Int.self, forKey: .bandwidthPriorityRaw) ?? 0
+        queuePosition = try c.decodeIfPresent(Int.self, forKey: .queuePosition) ?? known?.queuePosition ?? 0
+        bandwidthPriorityRaw = try c.decodeIfPresent(Int.self, forKey: .bandwidthPriorityRaw) ?? known?.bandwidthPriorityRaw ?? 0
         trackers = try c.decodeIfPresent([TrackerInfo].self, forKey: .trackers) ?? []
         trackerStats = try c.decodeIfPresent([TrackerStatsInfo].self, forKey: .trackerStats) ?? []
         comment = try c.decodeIfPresent(String.self, forKey: .comment) ?? ""
-        errorCode = try c.decodeIfPresent(Int.self, forKey: .errorCode) ?? 0
+        errorCode = try c.decodeIfPresent(Int.self, forKey: .errorCode) ?? known?.errorCode ?? 0
         doneDate = try c.decodeIfPresent(Double.self, forKey: .doneDate) ?? 0
         activityDate = try c.decodeIfPresent(Double.self, forKey: .activityDate) ?? 0
         secondsSeeding = try c.decodeIfPresent(Int.self, forKey: .secondsSeeding) ?? 0
@@ -254,7 +256,7 @@ struct Torrent: Codable, Sendable, Identifiable, Equatable {
         uploadedEver = try c.decodeIfPresent(Int64.self, forKey: .uploadedEver) ?? 0
         seedRatioLimit = try c.decodeIfPresent(Double.self, forKey: .seedRatioLimit) ?? 0
         seedRatioModeRaw = try c.decodeIfPresent(Int.self, forKey: .seedRatioModeRaw)
-        recheckProgress = try c.decodeIfPresent(Double.self, forKey: .recheckProgress) ?? 0
+        recheckProgress = try c.decodeIfPresent(Double.self, forKey: .recheckProgress) ?? known?.recheckProgress ?? 0
         labels = (try? c.decodeIfPresent([String].self, forKey: .labels)) ?? []
     }
 
@@ -544,6 +546,9 @@ struct Torrent: Codable, Sendable, Identifiable, Equatable {
         var seen = Set<String>()
         return all.filter { seen.insert($0).inserted }
     }
+
+    /// Decoder `userInfo`: rows by id that fill in what a response left out.
+    static let knownRowsKey = CodingUserInfoKey(rawValue: "Torrent.knownRows")!
 
     /// The order `init(from:)` reads fields in, so a table's rows decode in one pass.
     static func inDecodeOrder(_ fields: [String]) -> [String] {

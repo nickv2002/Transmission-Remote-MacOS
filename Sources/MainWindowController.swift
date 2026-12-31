@@ -139,6 +139,12 @@ final class MainWindowController: NSWindowController {
         return (mid: width(Formatters.compactDateTime(epoch)), full: width(Formatters.date(epoch)))
     }()
 
+    /// The rows are last time's, shown dimmed at launch until the server answers.
+    /// They can't be selected or acted on: their ids may name other torrents by now.
+    private(set) var showsSavedList = false {
+        didSet { if showsSavedList != oldValue { tableView.alphaValue = showsSavedList ? 0.5 : 1 } }
+    }
+
     /// What the table actually renders: `torrents` after applying `filterText`.
     /// Keeping this derived list lets the search filter the view without touching
     /// the model, the refresh loop, or the sort.
@@ -450,6 +456,7 @@ final class MainWindowController: NSWindowController {
     /// Forget the old connection's torrents, so nothing can act on their ids against the new one.
     private func dropServerContents() {
         tableView.deselectAll(nil)
+        showsSavedList = false
         applyTorrents([])
     }
 
@@ -805,6 +812,11 @@ final class MainWindowController: NSWindowController {
 
     private func wireRefresh() {
         refresh.onTorrents = { [weak self] torrents in
+            self?.showsSavedList = false
+            self?.applyTorrents(torrents)
+        }
+        refresh.onSavedTorrents = { [weak self] torrents in
+            self?.showsSavedList = true
             self?.applyTorrents(torrents)
         }
         refresh.onState = { [weak self] state in
@@ -1164,7 +1176,7 @@ final class MainWindowController: NSWindowController {
     }
 
     func torrentAt(row: Int) -> Torrent? {
-        displayed.indices.contains(row) ? displayed[row] : nil
+        !showsSavedList && displayed.indices.contains(row) ? displayed[row] : nil
     }
 
     // MARK: - Toast
@@ -1438,6 +1450,10 @@ extension MainWindowController: NSTableViewDataSource, NSTableViewDelegate {
         if tableView === trackersTable { return displayedTrackers.count }
         if tableView === peersTable { return displayedPeers.count }
         return displayed.count
+    }
+
+    func tableView(_ tableView: NSTableView, shouldSelectRow row: Int) -> Bool {
+        tableView !== self.tableView || !showsSavedList
     }
 
     func tableView(_ tableView: NSTableView, sortDescriptorsDidChange oldDescriptors: [NSSortDescriptor]) {

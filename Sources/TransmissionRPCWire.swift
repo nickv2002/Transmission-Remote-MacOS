@@ -68,10 +68,12 @@ enum TransmissionRPCWire {
     }
 
     static func decode<Arguments: Decodable>(_ type: Arguments.Type, from data: Data, dialect: Dialect,
-                                             method: String, id: Int) throws -> RPCResponse<Arguments> {
+                                             method: String, id: Int,
+                                             userInfo: [CodingUserInfoKey: any Sendable] = [:]) throws -> RPCResponse<Arguments> {
         if case .legacy = dialect {
             let response: RPCResponse<Arguments>
             let decoder = JSONDecoder()
+            decoder.userInfo = userInfo
             decoder.userInfo[rowNamesKey] = RowNames([:])
             do { response = try decoder.decode(RPCResponse<Arguments>.self, from: data) }
             catch { throw TransmissionError.decodingFailed(error.localizedDescription) }
@@ -81,7 +83,7 @@ enum TransmissionRPCWire {
 
         // The poll's list is the one large response, so it skips the rewrite below.
         if method == Method.torrentGet.rawValue, type is any RowSpelledResult.Type,
-           let arguments = decodeInOnePass(type, from: data, id: id) {
+           let arguments = decodeInOnePass(type, from: data, id: id, userInfo: userInfo) {
             return RPCResponse(result: "success", arguments: arguments)
         }
 
@@ -126,8 +128,10 @@ enum TransmissionRPCWire {
     /// path and gets its error there; that path also owns the full envelope
     /// rules (`ModernResponse`), so keep the two in step. Internal so a test can
     /// tell this path from the fallback.
-    static func decodeInOnePass<Result: Decodable>(_ type: Result.Type, from data: Data, id: Int) -> Result? {
+    static func decodeInOnePass<Result: Decodable>(_ type: Result.Type, from data: Data, id: Int,
+                                                   userInfo: [CodingUserInfoKey: any Sendable] = [:]) -> Result? {
         let decoder = JSONDecoder()
+        decoder.userInfo = userInfo
         decoder.userInfo[rowNamesKey] = RowNames(modernRowNames)
         guard let reply = try? decoder.decode(Reply<Result>.self, from: data),
               reply.jsonrpc == "2.0", reply.id == id, !reply.hasError else { return nil }
@@ -456,6 +460,12 @@ struct RPCRowContainer<Key: CodingKey> {
     func decode(_ type: Double.Type, forKey key: Key) throws -> Double { try required(decodeIfPresent(type, forKey: key), key) }
     func decode(_ type: String.Type, forKey key: Key) throws -> String { try required(decodeIfPresent(type, forKey: key), key) }
 
+    /// `known` stands in for a field the response left out.
+    func decode(_ type: Int.Type, forKey key: Key, or known: Int?) throws -> Int { try required(decodeIfPresent(type, forKey: key) ?? known, key) }
+    func decode(_ type: Int64.Type, forKey key: Key, or known: Int64?) throws -> Int64 { try required(decodeIfPresent(type, forKey: key) ?? known, key) }
+    func decode(_ type: Double.Type, forKey key: Key, or known: Double?) throws -> Double { try required(decodeIfPresent(type, forKey: key) ?? known, key) }
+    func decode(_ type: String.Type, forKey key: Key, or known: String?) throws -> String { try required(decodeIfPresent(type, forKey: key) ?? known, key) }
+
     private func required<T>(_ value: T?, _ key: Key) throws -> T {
         guard let value else {
             throw DecodingError.keyNotFound(key, .init(codingPath: [], debugDescription: "missing row field"))
@@ -505,11 +515,14 @@ protocol RowSpelledResult: Decodable {}
 
 struct TorrentRows<Row: Decodable & Sendable>: RowSpelledResult, Sendable {
     let torrents: [Row]
+    /// Ids removed lately; only in a "recently-active" reply.
+    let removed: [Int]?
 
-    private enum CodingKeys: CodingKey { case torrents }
+    private enum CodingKeys: CodingKey { case torrents, removed }
 
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
+        removed = try container.decodeIfPresent([Int].self, forKey: .removed)
         guard let info = decoder.userInfo[TransmissionRPCWire.rowNamesKey] as? RowNames,
               var rows = try? container.nestedUnkeyedContainer(forKey: .torrents), !rows.isAtEnd,
               let header = try? rows.decode([String].self) else {

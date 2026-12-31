@@ -114,6 +114,8 @@ actor TransmissionClient: ServerOptionsService, TorrentPropertiesService {
     private var sessionId: String?
     /// The daemon has replied at least once, if only with its session id.
     var hasAnswered: Bool { sessionId != nil }
+    /// Changes when the daemon restarts, after which its torrent ids mean something else.
+    var currentSessionID: String? { sessionId }
     private var nextRequestID = 0
     /// Set once, by the first successful probe (or up front by a test).
     private(set) var negotiatedDialect: TransmissionRPCWire.Dialect?
@@ -324,6 +326,27 @@ actor TransmissionClient: ServerOptionsService, TorrentPropertiesService {
         let args = Self.tableArguments(Torrent.inDecodeOrder(fields))
         let response: RPCResponse<TorrentListArguments> = try await send(method: "torrent-get", arguments: args)
         return response.arguments?.torrents ?? []
+    }
+
+    /// The second pass at launch: `critical` completed with the rest of `fields`.
+    /// Throws when a torrent has been added since; ask for everything then.
+    func fetchTorrents(completing critical: [Torrent], fields: [String]) async throws -> [Torrent] {
+        let known = Dictionary(critical.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let rest = Set(fields).subtracting(Torrent.firstFetchFields).union(["id"])
+        let response: RPCResponse<TorrentListArguments> = try await send(
+            method: "torrent-get", arguments: Self.tableArguments(Torrent.inDecodeOrder(Array(rest))),
+            userInfo: [Torrent.knownRowsKey: known])
+        guard let torrents = response.arguments?.torrents else { throw TransmissionError.decodingFailed("missing torrents") }
+        return torrents
+    }
+
+    /// Torrents that changed in the last minute, and the ids removed in it.
+    func fetchRecentlyActive(fields: [String]) async throws -> TorrentListArguments {
+        var arguments = Self.tableArguments(Torrent.inDecodeOrder(fields))
+        arguments["ids"] = "recently-active"
+        let response: RPCResponse<TorrentListArguments> = try await send(method: "torrent-get", arguments: arguments)
+        guard let changes = response.arguments else { throw TransmissionError.decodingFailed("missing torrents") }
+        return changes
     }
 
     /// Asks for rows as arrays under one header row, which takes the daemon about
@@ -636,7 +659,8 @@ actor TransmissionClient: ServerOptionsService, TorrentPropertiesService {
     private func send<Arguments: Decodable>(
         method: String,
         arguments: [String: Any],
-        timeout: TimeInterval? = nil
+        timeout: TimeInterval? = nil,
+        userInfo: [CodingUserInfoKey: any Sendable] = [:]
     ) async throws -> RPCResponse<Arguments> {
         let dialect: TransmissionRPCWire.Dialect
         if let negotiatedDialect {
@@ -647,7 +671,7 @@ actor TransmissionClient: ServerOptionsService, TorrentPropertiesService {
         let packet = try await dispatchRequest(method: method, arguments: arguments, dialect: dialect,
                                                timeout: timeout)
         return try TransmissionRPCWire.decode(Arguments.self, from: packet.data, dialect: dialect,
-                                              method: method, id: packet.id)
+                                              method: method, id: packet.id, userInfo: userInfo)
     }
 
     private func dispatchRequest(method: String, arguments: [String: Any], dialect: TransmissionRPCWire.Dialect,

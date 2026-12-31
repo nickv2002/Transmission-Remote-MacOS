@@ -227,6 +227,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// explicitly here (paired with `setFrameUsingName` restore on launch).
     func applicationWillTerminate(_ notification: Notification) {
         windowController?.window?.saveFrame(usingName: "MainWindow")
+        windowController?.refresh.saveList()
     }
 
     /// Clicked `magnet:` links, and Dock drop / "Open With" of `.torrent` files.

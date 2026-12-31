@@ -82,6 +82,15 @@ final class FixtureRPCDialectTests: XCTestCase {
         XCTAssertEqual(fromList.sizeWhenDone, sample.sizeWhenDone)
         XCTAssertNotNil(fromList.metadataPercentComplete)
         XCTAssertNotNil(fromList.downloadedEver)
+        // The passes and the changes-only refresh the list is kept up to date with.
+        let critical = try await client.fetchTorrents(fields: Torrent.firstFetchFields)
+        XCTAssertEqual(critical.first { $0.id == id }?.isIdentified, false)
+        let completed = try await client.fetchTorrents(completing: critical, fields: Torrent.requestedFields)
+        let whole = try await client.fetchTorrents()
+        XCTAssertEqual(completed, whole)
+        let changes = try await client.fetchRecentlyActive(fields: Torrent.requestedFields)
+        XCTAssertTrue(changes.torrents.contains { $0.id == id })
+        XCTAssertEqual(RefreshController.merge(changes, into: whole).map(\.id), whole.map(\.id))
         let files = try await client.fetchFiles(id: id)
         XCTAssertEqual(files.map(\.name), [name])
         try await client.setFilesWanted(id: id, fileIndices: [0], wanted: false)
@@ -124,6 +133,9 @@ final class FixtureRPCDialectTests: XCTestCase {
         try await client.remove(hashes: [hash], deleteLocalData: true)
         let remaining = try await client.fetchTorrents()
         XCTAssertFalse(remaining.contains { $0.hashString == hash })
+        let afterRemoval = try await client.fetchRecentlyActive(fields: Torrent.requestedFields)
+        XCTAssertEqual(afterRemoval.removed?.contains(id), true)
+        XCTAssertFalse(RefreshController.merge(afterRemoval, into: whole).contains { $0.id == id })
         XCTAssertFalse(FileManager.default.fileExists(atPath: payload.path))
     }
 
