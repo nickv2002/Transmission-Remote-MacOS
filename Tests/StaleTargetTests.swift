@@ -103,6 +103,34 @@ struct StaleTargetTests {
         #expect(c.peersTarget == nil)
     }
 
+    /// The first list after connecting has no hashes. Nothing may then mistake one
+    /// torrent for another, or name one by an empty hash.
+    @Test func aListWithoutHashesTargetsOnlyWhatWasPicked() throws {
+        let c = MainWindowController(config: .default)
+        defer { c.window?.close() }
+        let slim = [TorrentFactory.make(["id": 1, "name": "A", "hashString": ""]),
+                    TorrentFactory.make(["id": 2, "name": "B", "hashString": ""])]
+        c.refresh.onTorrents?(slim)
+        try select("A", in: c)
+        let menu = try #require(c.tableView.menu)
+        c.menuNeedsUpdate(menu)
+        func item(_ title: String) throws -> NSMenuItem { try #require(menu.items.first { $0.title == title }) }
+        let remove = try item("Remove Torrent")
+        #expect(c.selectionForAction(remove).map(\.name) == ["A"])
+        #expect(c.identifiedSelection(remove).isEmpty)
+        for title in ["Rename…", "Move…", "Remove Torrent", "Remove Torrent + Data…"] {
+            #expect(!c.validateMenuItem(try item(title)), "\(title) needs the hash")
+        }
+        #expect(c.validateMenuItem(try item("Verify")))
+        c.loadPropertiesIfNeeded()
+        #expect(c.propertiesPane.target == nil)
+
+        // The hashes arrive under the open menu.
+        c.refresh.onTorrents?([a, b])
+        #expect(c.identifiedSelection(remove).map(\.hashString) == ["aaa"])
+        #expect(c.validateMenuItem(remove))
+    }
+
     @Test func fileMenuItemsKeepTheFilesTheMenuOpenedOn() throws {
         let c = controller()
         defer { c.window?.close() }

@@ -343,6 +343,7 @@ final class RefreshController {
             // (both steps run back-to-back) shows one continuous spinner instead
             // of flickering off between the two.
             // Minimized, only the small completion check runs, at most every 30 s.
+            let hadList = hasFetchedTorrentsOnce
             let checksCompletions = paused && notifiesCompletions && Date.now >= nextCompletionCheck
             if client == nil || !paused || checksCompletions {
                 await withFetchingSpan {
@@ -367,6 +368,8 @@ final class RefreshController {
                     firstList = nil
                 }
             }
+            // The first list is slim (`Torrent.firstFetchFields`); get the rest now.
+            if !hadList, hasFetchedTorrentsOnce { continue }
             let seconds = config.refreshSeconds
             try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
         }
@@ -568,8 +571,8 @@ final class RefreshController {
     }
 
     /// The first poll after a fresh connect only waits for the list, which `connect`
-    /// already asked for: the handshake just brought the session, and free space
-    /// follows once the list is on screen.
+    /// already asked for. The loop follows it with a full poll straight away, for
+    /// everything the list left out and free space.
     private func firstPoll(client: TransmissionClient) async -> Bool {
         do {
             let pending = firstList
@@ -584,7 +587,6 @@ final class RefreshController {
             perfLog("first list: \(torrents.count) torrents")
             show(torrents)
             DispatchQueue.main.async { perfLog("first list on screen") }
-            refreshFreeSpace()
             return true
         } catch {
             pollFailed(client: client, error: error)

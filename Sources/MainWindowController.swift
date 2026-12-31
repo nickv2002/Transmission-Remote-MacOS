@@ -230,7 +230,8 @@ final class MainWindowController: NSWindowController {
     /// A torrent added while the window was minimized isn't in the list until
     /// the next refresh, so a reveal missing one waits for that once.
     private func revealPending(waitForMissing: Bool) {
-        guard !pendingReveal.isEmpty else { return }
+        // A list without hashes can't say whether they are there.
+        guard !pendingReveal.isEmpty, torrents.allSatisfy(\.isIdentified) else { return }
         let matches = torrents.filter { pendingReveal.contains($0.hashString.lowercased()) }
         if waitForMissing, matches.count < pendingReveal.count { return }
         pendingReveal = []

@@ -843,11 +843,16 @@ extension AppDelegate {
     // -objectSpecifier (is it not overridden?)").
 
     @objc var torrents: NSArray {
-        NSArray(array: (windowController?.torrents ?? []).map(ScriptableTorrent.init))
+        NSArray(array: scriptable(windowController?.torrents))
+    }
+
+    /// Scripts name torrents by hash, so they see none before the hashes arrive.
+    private func scriptable(_ torrents: [Torrent]?) -> [ScriptableTorrent] {
+        (torrents ?? []).filter(\.isIdentified).map(ScriptableTorrent.init)
     }
 
     @objc func valueInTorrents(withUniqueID uniqueID: Any) -> Any? {
-        guard let hash = uniqueID as? String,
+        guard let hash = uniqueID as? String, !hash.isEmpty,
               let torrent = windowController?.torrents.first(where: { $0.hashString == hash }) else {
             return nil
         }
@@ -855,7 +860,7 @@ extension AppDelegate {
     }
 
     @objc var selection: NSArray {
-        get { NSArray(array: (windowController?.selectedTorrents ?? []).map(ScriptableTorrent.init)) }
+        get { NSArray(array: scriptable(windowController?.selectedTorrents)) }
         set {
             let ids = (newValue as? [ScriptableTorrent])?.map { $0.torrent.id } ?? []
             windowController?.selectTorrents(withIds: Set(ids))

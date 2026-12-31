@@ -365,10 +365,11 @@ extension MainWindowController: NSToolbarDelegate, NSToolbarItemValidation, NSMe
         // Files-tab Rename: enabled only when a single node is targeted
         // (`torrent-rename-path` renames folders too).
         if action == #selector(renameFile(_:)) {
-            return targetedSingleNode(sender) != nil
+            return targetedSingleNode(sender) != nil && selectedTorrents.first?.isIdentified == true
         }
         let selection = selectionForAction(sender)
         guard !selection.isEmpty else { return false }
+        let identified = selection.allSatisfy(\.isIdentified)
         switch action {
         case #selector(revealInFinderSelected(_:)), #selector(openSelected(_:)):
             // Enabled only when a mapping resolves the torrent's remote path.
@@ -381,11 +382,12 @@ extension MainWindowController: NSToolbarDelegate, NSToolbarItemValidation, NSMe
         case #selector(forceStartSelected(_:)):
             return true
         case #selector(renameSelected(_:)):
-            return selection.count == 1
-        case #selector(addLabelSelected(_:)):
-            return labelsAvailable
-        case #selector(removeLabelSelected(_:)):
-            return labelsAvailable
+            return identified && selection.count == 1
+        case #selector(moveSelected(_:)), #selector(copyMagnetLinkSelected(_:)),
+             #selector(assignBandwidthGroupSelected(_:)):
+            return identified
+        case #selector(addLabelSelected(_:)), #selector(removeLabelSelected(_:)):
+            return identified && labelsAvailable
         case #selector(verifySelected(_:)), #selector(reannounceSelected(_:)),
              #selector(queueMoveSelected(_:)), #selector(setPrioritySelected(_:)):
             return true
@@ -393,7 +395,7 @@ extension MainWindowController: NSToolbarDelegate, NSToolbarItemValidation, NSMe
              #selector(removeTorrentDirectly(_:)),
              #selector(removeTorrentWithDataConfirm(_:)),
              #selector(removeTorrentWithDataDirectly(_:)):
-            return window?.attachedSheet == nil
+            return identified && window?.attachedSheet == nil
         default:
             return true
         }
@@ -403,12 +405,28 @@ extension MainWindowController: NSToolbarDelegate, NSToolbarItemValidation, NSMe
     /// reorder rows under an open menu, so `clickedRow` may name another torrent by then.
     private struct PinnedRows {
         let server: ServerConfig
-        let hashes: Set<String>
+        let torrents: [TorrentRef]
+    }
+
+    /// A torrent named by hash, or by id when the first list, which has no hashes,
+    /// was still showing.
+    struct TorrentRef {
+        let id: Int
+        let hash: String
+
+        init(_ torrent: Torrent) {
+            id = torrent.id
+            hash = torrent.hashString
+        }
+
+        func matches(_ torrent: Torrent) -> Bool {
+            hash.isEmpty ? torrent.id == id : torrent.hashString == hash
+        }
     }
 
     func pinRows(in menu: NSMenu) {
         pin(PinnedRows(server: refresh.activeServerConfig,
-                       hashes: Set(selectionForAction().map(\.hashString))), to: menu)
+                       torrents: selectionForAction().map(TorrentRef.init)), to: menu)
     }
 
     /// Stamp `target` on every item, submenus included.
@@ -425,7 +443,9 @@ extension MainWindowController: NSToolbarDelegate, NSToolbarItemValidation, NSMe
     func selectionForAction(_ sender: Any? = nil) -> [Torrent] {
         if let rows = (sender as? NSMenuItem)?.representedObject as? PinnedRows {
             guard !refresh.activeServerConfig.requiresReconnect(from: rows.server) else { return [] }
-            return displayed.filter { rows.hashes.contains($0.hashString) }
+            let hashes = Set(rows.torrents.map(\.hash)).subtracting([""])
+            let ids = Set(rows.torrents.filter(\.hash.isEmpty).map(\.id))
+            return displayed.filter { hashes.contains($0.hashString) || ids.contains($0.id) }
         }
         let clicked = clickedTorrent()
         let selected = selectedTorrents
@@ -433,6 +453,13 @@ extension MainWindowController: NSToolbarDelegate, NSToolbarItemValidation, NSMe
             return [clicked]
         }
         return selected
+    }
+
+    /// `selectionForAction`, for actions that name torrents by hash: nothing until
+    /// the poll right after the first list brings the hashes.
+    func identifiedSelection(_ sender: Any? = nil) -> [Torrent] {
+        let selection = selectionForAction(sender)
+        return selection.allSatisfy(\.isIdentified) ? selection : []
     }
 
     // MARK: - Actions
@@ -458,7 +485,7 @@ extension MainWindowController: NSToolbarDelegate, NSToolbarItemValidation, NSMe
     }
 
     @objc func renameSelected(_ sender: Any?) {
-        guard let t = selectionForAction(sender).first else { return }
+        guard let t = identifiedSelection(sender).first else { return }
         let server = refresh.activeServerConfig
         promptText(title: String(localized: "Rename Torrent"),
                    message: String(localized: "New name for “\(t.name)”:"),
@@ -478,7 +505,7 @@ extension MainWindowController: NSToolbarDelegate, NSToolbarItemValidation, NSMe
     }
 
     @objc func moveSelected(_ sender: Any?) {
-        let targets = selectionForAction(sender)
+        let targets = identifiedSelection(sender)
         guard !targets.isEmpty else { return }
         let server = refresh.activeServerConfig
         let message = targets.count == 1
@@ -534,7 +561,7 @@ extension MainWindowController: NSToolbarDelegate, NSToolbarItemValidation, NSMe
     }
 
     private func removalTarget(from sender: Any?) -> RemovalTarget? {
-        let torrents = selectionForAction(sender)
+        let torrents = identifiedSelection(sender)
         guard let first = torrents.first else { return nil }
         return RemovalTarget(server: refresh.activeServerConfig,
                              hashes: torrents.map(\.hashString), firstName: first.name)
@@ -618,7 +645,7 @@ extension MainWindowController: NSToolbarDelegate, NSToolbarItemValidation, NSMe
     }
 
     @objc func copyMagnetLinkSelected(_ sender: Any?) {
-        let links = selectionForAction(sender).map(\.magnetLink)
+        let links = identifiedSelection(sender).map(\.magnetLink)
         guard !links.isEmpty else { return }
         copyLines(links)
         showToast(links.count == 1 ? String(localized: "Copied Magnet Link") : String(localized: "Copied \(links.count) Magnet Links"))
@@ -690,7 +717,7 @@ extension MainWindowController: NSToolbarDelegate, NSToolbarItemValidation, NSMe
     }
 
     @objc func assignBandwidthGroupSelected(_ sender: Any?) {
-        let hashes = selectionForAction(sender).map(\.hashString)
+        let hashes = identifiedSelection(sender).map(\.hashString)
         guard !hashes.isEmpty, let client = refresh.activeClient, let window, window.attachedSheet == nil else { return }
         let serverName = refresh.activeServerConfig.name
         Task { @MainActor [self] in

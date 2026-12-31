@@ -79,7 +79,7 @@ struct ProgressCellViewTests {
             "isFinished": false, "percentDone": 1.0, "totalSize": 1000, "sizeWhenDone": 1000,
             "leftUntilDone": 0, "rateDownload": 0, "rateUpload": 512, "eta": -1,
             "uploadRatio": 1.0, "downloadDir": "/downloads", "error": 0, "errorString": "",
-            "addedDate": 1_700_000_000, "hashString": "deadbeef", "queuePosition": 0,
+            "addedDate": 1_700_000_000, "queuePosition": 0,
             "bandwidthPriority": 0, "recheckProgress": 0.0,
         ]
         #expect(Set(slimPayload.keys) == Set(Torrent.firstFetchFields))

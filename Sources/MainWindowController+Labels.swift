@@ -10,10 +10,10 @@ extension MainWindowController {
     @objc func removeLabelSelected(_ sender: Any?) { editLabels(sender, removing: true) }
 
     private func editLabels(_ sender: Any?, removing: Bool) {
-        let selected = selectionForAction(sender)
+        let selected = identifiedSelection(sender)
         guard labelsAvailable, !selected.isEmpty, let window, window.attachedSheet == nil,
               let client = refresh.activeClient else { return }
-        let hashes = selected.map(\.hashString).filter { !$0.isEmpty }
+        let hashes = selected.map(\.hashString)
         let server = refresh.activeServerConfig
         Task { @MainActor in
             do {

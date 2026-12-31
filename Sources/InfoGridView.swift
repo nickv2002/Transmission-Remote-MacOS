@@ -497,9 +497,9 @@ final class InfoGridView: NSView {
         // Bottom row: comment + hash share it, two columns each (mirrors name/location).
         if !t.comment.isEmpty {
             short(String(localized: "Comment"), t.comment, span: 2, breakBefore: true)
-            short(String(localized: "Hash"), t.hashString, span: 2)
+            short(String(localized: "Hash"), dash(t.hashString), span: 2)
         } else {
-            short(String(localized: "Hash"), t.hashString, span: 2, breakBefore: true)
+            short(String(localized: "Hash"), dash(t.hashString), span: 2, breakBefore: true)
         }
         return fields
     }

@@ -31,7 +31,7 @@ import Testing
 
     @Test func startTakesOverTheEarlyAttempt() async throws {
         let host = StubURLProtocol.uniqueHost()
-        StubURLProtocol.set([Self.any, Self.any, Self.any], for: host)
+        StubURLProtocol.setByRequest(for: host) { _ in Self.any }
         let refresh = makeRefresh(host)
         defer { refresh.stop(); LastGoodHostStore.forget(refresh.activeServerConfig) }
         refresh.connectEarly()
@@ -43,15 +43,19 @@ import Testing
         refresh.onTorrents = { _ in lists += 1 }
         refresh.start()
         try await wait { refresh.freeSpace == 42 }
-        #expect(lists == 1)
+        try await wait { lists == 2 }
         #expect(refresh.state == .connected(version: "4.1.3"))
-        #expect(methods(host).sorted() == ["free_space", "session_get", "torrent_get"], "nothing is asked twice")
+        // Refreshing every 60 s, so the full poll came straight after the slim list.
+        #expect(methods(host).sorted() == ["free_space", "session_get", "session_get", "torrent_get", "torrent_get"])
+        let fields = StubURLProtocol.requests(for: host).compactMap { $0.httpBody.map { String(decoding: $0, as: UTF8.self) } }
+            .filter { $0.contains("torrent_get") }.map { $0.contains("hash_string") }
+        #expect(fields == [false, true])
     }
 
     @Test func aChangedServerDropsTheEarlyAttempt() async throws {
         let old = StubURLProtocol.uniqueHost(), new = StubURLProtocol.uniqueHost()
         StubURLProtocol.set([Self.any, Self.any], for: old)
-        StubURLProtocol.set([Self.any, Self.any, Self.any], for: new)
+        StubURLProtocol.setByRequest(for: new) { _ in Self.any }
         let refresh = makeRefresh(old)
         defer { refresh.stop(); LastGoodHostStore.forget(refresh.activeServerConfig) }
         refresh.connectEarly()
@@ -75,9 +79,9 @@ import Testing
         refresh.connectEarly()
         refresh.start()
         try await wait { refresh.freeSpace == 42 }
-        #expect(lists == 1)
+        try await wait { lists == 2 }
         #expect(refresh.state == .connected(version: "4.0.6"))
-        #expect(methods(host).filter { $0 == "torrent-get" }.count == 1)
+        #expect(methods(host).filter { $0 == "torrent-get" }.count == 2, "the slim list, then the full poll")
     }
 
     /// A weak daemon builds the list before it gets to the handshake, which can
@@ -98,7 +102,7 @@ import Testing
         refresh.connectEarly()
         refresh.start()
         try await wait { refresh.freeSpace == 42 }
-        #expect(methods(host).sorted() == ["free_space", "session_get", "session_get", "session_get", "torrent_get"],
+        #expect(methods(host).sorted() == ["free_space"] + Array(repeating: "session_get", count: 4) + ["torrent_get", "torrent_get"],
                 "the list already on its way is kept")
     }
 

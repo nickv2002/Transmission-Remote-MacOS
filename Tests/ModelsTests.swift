@@ -227,7 +227,7 @@ final class ModelsTests: XCTestCase {
         {"result":"success","arguments":{"torrents":[
           {"id":7,"name":"A","status":4,"percentDone":0.1,"totalSize":10,"sizeWhenDone":10,
            "leftUntilDone":9,"rateDownload":1,"rateUpload":2,"eta":100,"uploadRatio":0.0,
-           "downloadDir":"/d","error":0,"errorString":"","addedDate":0,"hashString":"h",
+           "downloadDir":"/d","error":0,"errorString":"","addedDate":0,
            "queuePosition":0,"bandwidthPriority":0}
         ]}}
         """
@@ -237,6 +237,7 @@ final class ModelsTests: XCTestCase {
         XCTAssertEqual(t.id, 7)
         XCTAssertEqual(t.name, "A")
         // Omitted fields default rather than failing to decode.
+        XCTAssertFalse(t.isIdentified)
         XCTAssertEqual(t.trackers, [])
         XCTAssertEqual(t.comment, "")
         XCTAssertNil(t.trackerHost)
@@ -254,6 +255,7 @@ final class ModelsTests: XCTestCase {
         XCTAssertTrue(slim.isSubset(of: full))
         XCTAssertFalse(slim.contains("trackers"))
         XCTAssertFalse(slim.contains("comment"))
+        XCTAssertFalse(slim.contains("hashString"))
         XCTAssertLessThan(slim.count, full.count)
     }
 

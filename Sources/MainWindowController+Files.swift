@@ -186,7 +186,8 @@ extension MainWindowController {
     /// directories too. The next fetch arrives with new paths, so the tree
     /// rebuilds structurally (the in-place merge rightly refuses).
     @objc func renameFile(_ sender: Any?) {
-        guard let torrent = selectedTorrents.first, let node = targetedSingleNode(sender) else { return }
+        guard let torrent = selectedTorrents.first, torrent.isIdentified,
+              let node = targetedSingleNode(sender) else { return }
         let hash = torrent.hashString
         let server = refresh.activeServerConfig
         let oldPath = node.path
@@ -221,12 +222,12 @@ extension MainWindowController {
     /// A node a reload has since replaced still names the same path and file indices.
     private struct PinnedFiles {
         let server: ServerConfig
-        let hash: String?
+        let torrent: TorrentRef?
         let nodes: [FileNode]
     }
 
     func pinFiles(in menu: NSMenu) {
-        pin(PinnedFiles(server: refresh.activeServerConfig, hash: selectedTorrents.first?.hashString,
+        pin(PinnedFiles(server: refresh.activeServerConfig, torrent: selectedTorrents.first.map(TorrentRef.init),
                         nodes: targetedNodes()), to: menu)
     }
 
@@ -292,7 +293,7 @@ extension MainWindowController {
     private func targetedNodes(_ sender: Any? = nil) -> [FileNode] {
         if let pinned = (sender as? NSMenuItem)?.representedObject as? PinnedFiles {
             guard !refresh.activeServerConfig.requiresReconnect(from: pinned.server),
-                  selectedTorrents.first?.hashString == pinned.hash else { return [] }
+                  let torrent = selectedTorrents.first, pinned.torrent?.matches(torrent) == true else { return [] }
             return pinned.nodes
         }
         let clicked = filesOutline.clickedRow

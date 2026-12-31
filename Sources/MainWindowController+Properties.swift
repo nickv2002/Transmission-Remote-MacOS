@@ -7,7 +7,10 @@ extension MainWindowController {
     /// edits are still asked about when the selection moves on.
     func loadPropertiesIfNeeded() {
         let visible = detailTabView.selectedTabViewItem?.identifier as? String == "properties"
-        let hashes = selectedTorrents.map(\.hashString)
+        let selection = selectedTorrents
+        // The poll right after the first list brings the hashes and comes back here.
+        guard selection.allSatisfy(\.isIdentified) else { return }
+        let hashes = selection.map(\.hashString)
         guard !hashes.isEmpty else { propertiesPane.retarget(nil); return }
         guard let client = refresh.activeClient else { return }
         let key = hashes.sorted().joined(separator: ",")

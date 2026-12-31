@@ -258,6 +258,10 @@ struct Torrent: Codable, Sendable, Identifiable, Equatable {
         labels = (try? c.decodeIfPresent([String].self, forKey: .labels)) ?? []
     }
 
+    /// False in the first list after a connect, which leaves out hashes (see
+    /// `firstFetchFields`). Anything that names a torrent by hash has to wait.
+    var isIdentified: Bool { !hashString.isEmpty }
+
     var status: TorrentStatus { TorrentStatus(rawValue: statusRaw) ?? .stopped }
 
     /// Stopped by the daemon because a seed limit was reached, as opposed to stopped
@@ -556,10 +560,13 @@ struct Torrent: Codable, Sendable, Identifiable, Equatable {
     /// peer/ever/date extras not shown in the default columns. The sidebar tracker
     /// grouping and Info-pane comment fill in on the next (full) poll. Decoding
     /// tolerates the omitted fields via `init(from:)`.
+    ///
+    /// Hashes don't compress, so they'd be almost half of what is sent; without
+    /// them, `isIdentified` holds back what needs them until that poll.
     static let firstFetchFields = [
         "id", "name", "status", "isFinished", "percentDone", "totalSize", "sizeWhenDone",
         "leftUntilDone", "rateDownload", "rateUpload", "eta", "uploadRatio",
-        "downloadDir", "error", "errorString", "addedDate", "hashString",
+        "downloadDir", "error", "errorString", "addedDate",
         "queuePosition", "bandwidthPriority", "recheckProgress",
     ]
 }

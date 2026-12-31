@@ -129,7 +129,7 @@ extension MainWindowController {
     func loadPeersIfNeeded() {
         let isPeersTabVisible = detailTabView.selectedTabViewItem?.identifier as? String == "peers"
         let selection = selectedTorrents
-        guard isPeersTabVisible, selection.count == 1, let torrent = selection.first, !torrent.hashString.isEmpty else {
+        guard isPeersTabVisible, selection.count == 1, let torrent = selection.first, torrent.isIdentified else {
             if peersTarget != nil || !peers.isEmpty {
                 peersFetchTask?.cancel()
                 peersTarget = nil

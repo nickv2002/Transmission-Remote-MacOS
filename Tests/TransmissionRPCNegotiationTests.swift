@@ -281,7 +281,7 @@ struct TransmissionRPCNegotiationTests {
         }
         let slim = Torrent.inDecodeOrder(Torrent.firstFetchFields)
         let first = try TorrentRowFixture.decode(TorrentRowFixture.table(rows, columns: slim, dialect: dialect), dialect: dialect)
-        #expect(first.map(\.hashString) == expected.map(\.hashString))
+        #expect(first.map(\.id) == expected.map(\.id) && first.allSatisfy { !$0.isIdentified })
         #expect(first.allSatisfy { $0.trackers.isEmpty && $0.seedRatioModeRaw == nil })
         #expect(try TorrentRowFixture.decode(TorrentRowFixture.table([], columns: slim, dialect: dialect), dialect: dialect).isEmpty)
         #expect(throws: TransmissionError.self) {
