@@ -405,7 +405,9 @@ extension MainWindowController: NSToolbarDelegate, NSToolbarItemValidation, NSMe
     /// reorder rows under an open menu, so `clickedRow` may name another torrent by then.
     private struct PinnedRows {
         let server: ServerConfig
-        let torrents: [TorrentRef]
+        let hashes: Set<String>
+        /// Rows whose hash wasn't in yet (see `TorrentRef`).
+        let ids: Set<Int>
     }
 
     /// A torrent named by hash, or by id when the first list, which has no hashes,
@@ -425,8 +427,10 @@ extension MainWindowController: NSToolbarDelegate, NSToolbarItemValidation, NSMe
     }
 
     func pinRows(in menu: NSMenu) {
+        let rows = selectionForAction()
         pin(PinnedRows(server: refresh.activeServerConfig,
-                       torrents: selectionForAction().map(TorrentRef.init)), to: menu)
+                       hashes: Set(rows.filter(\.isIdentified).map(\.hashString)),
+                       ids: Set(rows.filter { !$0.isIdentified }.map(\.id))), to: menu)
     }
 
     /// Stamp `target` on every item, submenus included.
@@ -443,9 +447,7 @@ extension MainWindowController: NSToolbarDelegate, NSToolbarItemValidation, NSMe
     func selectionForAction(_ sender: Any? = nil) -> [Torrent] {
         if let rows = (sender as? NSMenuItem)?.representedObject as? PinnedRows {
             guard !refresh.activeServerConfig.requiresReconnect(from: rows.server) else { return [] }
-            let hashes = Set(rows.torrents.map(\.hash)).subtracting([""])
-            let ids = Set(rows.torrents.filter(\.hash.isEmpty).map(\.id))
-            return displayed.filter { hashes.contains($0.hashString) || ids.contains($0.id) }
+            return displayed.filter { rows.hashes.contains($0.hashString) || rows.ids.contains($0.id) }
         }
         let clicked = clickedTorrent()
         let selected = selectedTorrents

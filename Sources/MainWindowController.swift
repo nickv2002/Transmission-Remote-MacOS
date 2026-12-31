@@ -1164,17 +1164,14 @@ final class MainWindowController: NSWindowController {
     // MARK: - Selection helpers
 
     private func selectedTorrentIds() -> Set<Int> {
-        Set(tableView.selectedRowIndexes.compactMap { row in
-            displayed.indices.contains(row) ? displayed[row].id : nil
-        })
+        Set(selectedTorrents.map(\.id))
     }
 
     var selectedTorrents: [Torrent] {
-        tableView.selectedRowIndexes.compactMap { row in
-            displayed.indices.contains(row) ? displayed[row] : nil
-        }
+        tableView.selectedRowIndexes.compactMap(torrentAt(row:))
     }
 
+    /// The torrent in a row, for anything that acts on it: nil for a saved row.
     func torrentAt(row: Int) -> Torrent? {
         !showsSavedList && displayed.indices.contains(row) ? displayed[row] : nil
     }
@@ -1597,8 +1594,8 @@ extension MainWindowController: NSTableViewDataSource, NSTableViewDelegate {
     /// row has nothing local to drag at all.
     func tableView(_ tableView: NSTableView, pasteboardWriterForRow row: Int) -> NSPasteboardWriting? {
         if tableView === peersTable || tableView === trackersTable { return nil }
-        guard displayed.indices.contains(row) else { return nil }
-        return resolvedDragWriter(forRemotePath: remotePath(for: displayed[row]))
+        guard let torrent = torrentAt(row: row) else { return nil }
+        return resolvedDragWriter(forRemotePath: remotePath(for: torrent))
     }
 
     /// The pasteboard writer for a row's remote path: the resolved local file's
@@ -1635,8 +1632,8 @@ extension MainWindowController: NSTableViewDataSource, NSTableViewDelegate {
     }
 
     private func resolvedURL(_ tableView: NSTableView, row: Int) -> URL? {
-        guard displayed.indices.contains(row) else { return nil }
-        return resolvedExistingLocalURL(forRemotePath: remotePath(for: displayed[row]))
+        guard let torrent = torrentAt(row: row) else { return nil }
+        return resolvedExistingLocalURL(forRemotePath: remotePath(for: torrent))
     }
 
     /// The message for whichever row didn't resolve for drag — either the same
@@ -1649,8 +1646,8 @@ extension MainWindowController: NSTableViewDataSource, NSTableViewDelegate {
             guard PathPermissions.blocksCrossProcessDrag(atPath: url.path) else { return nil }
             return String(localized: "Can't drag out — restrictive permissions on \(url.path): try Reveal in Finder instead")
         }
-        guard displayed.indices.contains(row) else { return nil }
-        return unavailableToastMessage(forRemotePath: remotePath(for: displayed[row]))
+        guard let torrent = torrentAt(row: row) else { return nil }
+        return unavailableToastMessage(forRemotePath: remotePath(for: torrent))
     }
 
     /// Called by AppKit right as a drag session visually begins — reliably, since

@@ -455,16 +455,12 @@ struct RPCRowContainer<Key: CodingKey> {
         }
     }
 
-    func decode(_ type: Int.Type, forKey key: Key) throws -> Int { try required(decodeIfPresent(type, forKey: key), key) }
-    func decode(_ type: Int64.Type, forKey key: Key) throws -> Int64 { try required(decodeIfPresent(type, forKey: key), key) }
-    func decode(_ type: Double.Type, forKey key: Key) throws -> Double { try required(decodeIfPresent(type, forKey: key), key) }
-    func decode(_ type: String.Type, forKey key: Key) throws -> String { try required(decodeIfPresent(type, forKey: key), key) }
 
     /// `known` stands in for a field the response left out.
-    func decode(_ type: Int.Type, forKey key: Key, or known: Int?) throws -> Int { try required(decodeIfPresent(type, forKey: key) ?? known, key) }
-    func decode(_ type: Int64.Type, forKey key: Key, or known: Int64?) throws -> Int64 { try required(decodeIfPresent(type, forKey: key) ?? known, key) }
-    func decode(_ type: Double.Type, forKey key: Key, or known: Double?) throws -> Double { try required(decodeIfPresent(type, forKey: key) ?? known, key) }
-    func decode(_ type: String.Type, forKey key: Key, or known: String?) throws -> String { try required(decodeIfPresent(type, forKey: key) ?? known, key) }
+    func decode(_ type: Int.Type, forKey key: Key, or known: Int? = nil) throws -> Int { try required(decodeIfPresent(type, forKey: key) ?? known, key) }
+    func decode(_ type: Int64.Type, forKey key: Key, or known: Int64? = nil) throws -> Int64 { try required(decodeIfPresent(type, forKey: key) ?? known, key) }
+    func decode(_ type: Double.Type, forKey key: Key, or known: Double? = nil) throws -> Double { try required(decodeIfPresent(type, forKey: key) ?? known, key) }
+    func decode(_ type: String.Type, forKey key: Key, or known: String? = nil) throws -> String { try required(decodeIfPresent(type, forKey: key) ?? known, key) }
 
     private func required<T>(_ value: T?, _ key: Key) throws -> T {
         guard let value else {

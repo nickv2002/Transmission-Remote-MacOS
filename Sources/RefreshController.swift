@@ -219,21 +219,19 @@ final class RefreshController {
         return false
     }
 
+    /// Starts the poll loop, once, taking over from `connectEarly` if it ran.
     func start() {
-        // `restart` drops any earlier attempt; this one is for the same server.
-        let early = earlyAttempt, saved = savedList
-        earlyAttempt = nil
-        savedList = nil
-        restart()
-        earlyAttempt = early
-        guard let saved else { return }
-        savedList = saved
+        guard loopTask == nil else { return }
+        beginLoop()
+        guard let saved = savedList else { return }
         Task {
             let torrents = await saved.value
             // On a LAN the live list is usually here already; don't draw twice.
             try? await Task.sleep(for: .milliseconds(20))
             // The server was faster, or it's another one by now.
-            guard savedList == saved, !hasFetchedTorrentsOnce, !torrents.isEmpty else { return }
+            guard savedList == saved else { return }
+            savedList = nil
+            guard !torrents.isEmpty else { return }
             onSavedTorrents?(torrents)
             DispatchQueue.main.async { perfLog("saved list on screen") }
         }
@@ -241,7 +239,7 @@ final class RefreshController {
 
     /// Keep the current list for the next launch. Synchronous, for quitting.
     func saveList() {
-        guard lastFullPoll != nil else { return }
+        guard stage.isComplete else { return }
         listCache?.save(torrents, for: activeServer)
     }
 
@@ -265,13 +263,14 @@ final class RefreshController {
     /// Force an immediate refresh (e.g. right after an action). If the poll fails,
     /// drop the client so the loop re-resolves a reachable host next tick.
     func refreshNow() {
+        // Counted even when a poll is already running: its answer may predate the
+        // action, so the next one has to ask for everything too.
+        refreshRequests += 1
         guard let client, !isPolling else { return }
         Task {
             await self.withFetchingSpan {
                 self.isPolling = true
                 defer { self.isPolling = false }
-                // After an action, so ask for everything rather than what the daemon calls recent.
-                self.lastFullPoll = nil
                 if !(await self.poll(client: client)) { self.client = nil }
             }
         }
@@ -313,28 +312,39 @@ final class RefreshController {
     /// especially on underpowered hardware — so this needs real headroom.
     private let operationalTimeout: TimeInterval = 30
 
-    /// Set once the first torrent list has been fetched. The very first poll after
-    /// a fresh connect requests a slim field set (`Torrent.firstFetchFields`) for a
-    /// faster cold paint; subsequent polls request the full set.
-    private var hasFetchedTorrentsOnce = false
-
     /// The list as last shown.
     private var torrents: [Torrent] = []
 
-    /// The first pass's list, until the second completes it. Launch loads the list
-    /// in three: what the default columns need, then the other fields, then (at the
-    /// first regular refresh) everything again, to verify what the two put together.
-    private var criticalList: (torrents: [Torrent], sessionID: String?)?
+    /// How much of the list is in. It loads in three passes: what the default columns
+    /// need (`Torrent.firstFetchFields`), then the other fields, then, at the first
+    /// regular refresh, everything again to verify what the two put together. Later
+    /// refreshes ask only for recently active torrents until the next full one.
+    private enum ListStage {
+        case none
+        case critical(sessionID: String?)
+        case unverified
+        case full(FullPoll)
 
-    /// The last poll that asked for everything. Refreshes until the next one ask
-    /// only for recently active torrents.
+        var isEmpty: Bool { if case .none = self { true } else { false } }
+        var isComplete: Bool {
+            switch self {
+            case .none, .critical: false
+            case .unverified, .full: true
+            }
+        }
+    }
+    private var stage = ListStage.none
+
     private struct FullPoll {
         let at: ContinuousClock.Instant
         let fields: [String]
         let sessionID: String?
+        /// `refreshRequests` when it was sent.
+        let request: Int
+        /// The last poll since, full or not.
+        var lastPollAt: ContinuousClock.Instant
     }
-    private var lastFullPoll: FullPoll?
-    private var lastPollAt = ContinuousClock.now
+    private var refreshRequests = 0
     private var savedThisConnection = false
 
     /// How long changes are merged before the whole list is fetched again, for
@@ -350,16 +360,15 @@ final class RefreshController {
         let client: TransmissionClient
         let server: ServerConfig
         let info: SessionInfo
-        /// The list asked for alongside the handshake (see `connect(early:)`).
+        /// The first list, already on its way.
         var list: Task<[Torrent], Error>?
     }
 
-    /// One run of `connect`: the host that answered (if any) with its first list
-    /// already on the way, or why Cloudflare Access turned a host away.
-    private struct ConnectionAttempt: Sendable {
-        var connection: ResolvedConnection?
-        var firstList: Task<[Torrent], Error>?
-        var accessFailure: AccessSignInReason?
+    /// One run of `connect`: the host that answered, or why Cloudflare Access turned
+    /// one away.
+    private enum ConnectionAttempt: Sendable {
+        case connected(ResolvedConnection)
+        case failed(AccessSignInReason?)
     }
 
     /// The attempt `connectEarly` started, until the poll loop takes it over.
@@ -387,16 +396,18 @@ final class RefreshController {
         stop()
         client = nil
         resolvedServer = nil
-        hasFetchedTorrentsOnce = false
         torrents = []
-        criticalList = nil
-        lastFullPoll = nil
+        stage = .none
         savedThisConnection = false
         session = nil
         defaultDownloadDir = nil
         freeSpace = nil
         rateHistory.removeAll()
         completionDetector = DownloadCompletionDetector()
+        beginLoop()
+    }
+
+    private func beginLoop() {
         onSessionChanged?()
         state = .connecting
         loopTask = Task { [weak self] in
@@ -410,7 +421,7 @@ final class RefreshController {
             // (both steps run back-to-back) shows one continuous spinner instead
             // of flickering off between the two.
             // Minimized, only the small completion check runs, at most every 30 s.
-            let hadList = hasFetchedTorrentsOnce
+            let hadList = !stage.isEmpty
             let checksCompletions = paused && notifiesCompletions && Date.now >= nextCompletionCheck
             if client == nil || !paused || checksCompletions {
                 await withFetchingSpan {
@@ -436,7 +447,7 @@ final class RefreshController {
                 }
             }
             // The first list is only the critical fields; get the others now.
-            if !hadList, hasFetchedTorrentsOnce { continue }
+            if !hadList, !stage.isEmpty { continue }
             let seconds = config.refreshSeconds
             try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
         }
@@ -465,13 +476,12 @@ final class RefreshController {
         let lastGoodKey: String? = TestIsolation.isActive
             ? nil : LastGoodHostStore.read(for: activeServer, defaults: .standard)
         // Reconnecting after a failed poll goes straight to a full poll instead.
-        let wantsFirstList = !hasFetchedTorrentsOnce
+        let wantsFirstList = stage.isEmpty
         // Not through Cloudflare Access: two requests could both renew its token.
         let likelyWinner = early && !activeServer.useCloudflareAccess
             ? (candidates.count == 1 ? candidates[0].connectionKey : lastGoodKey) : nil
         perfLog("connecting")
         return Task.detached(priority: .userInitiated) { [nonPreferredDelay, probeTimeout, operationalTimeout, sessionConfiguration] in
-            let started = Date()
             let accessFailures = AccessFailures()
             // Race every candidate concurrently; the fastest responder wins, so a
             // dead/hanging host never blocks a reachable one behind it.
@@ -482,17 +492,17 @@ final class RefreshController {
                                  probeTimeout: probeTimeout, operationalTimeout: operationalTimeout,
                                  configuration: sessionConfiguration(), accessFailures: accessFailures)
             }
-            guard let raced, !Task.isCancelled else {
-                return ConnectionAttempt(accessFailure: accessFailures.first)
+            guard var raced, !Task.isCancelled else {
+                return .failed(accessFailures.first)
             }
-            perfLog("resolved in \(Self.ms(since: started)) via \(Self.endpoint(raced.server)) (raced \(candidates.count))")
-            guard wantsFirstList else { return ConnectionAttempt(connection: raced) }
+            perfLog("resolved via \(Self.endpoint(raced.server)) (raced \(candidates.count))")
+            guard wantsFirstList else { return .connected(raced) }
             // A slim field set, for a faster cold paint; later polls ask for the rest.
-            let firstList = Task.detached(priority: .userInitiated) {
-                if let list = try? await raced.list?.value { return list }
-                return try await raced.client.fetchTorrents(fields: Torrent.firstFetchFields)
+            raced.list = Task.detached(priority: .userInitiated) { [client = raced.client, early = raced.list] in
+                if let list = try? await early?.value { return list }
+                return try await client.fetchTorrents(fields: Torrent.firstFetchFields)
             }
-            return ConnectionAttempt(connection: raced, firstList: firstList)
+            return .connected(raced)
         }
     }
 
@@ -505,18 +515,21 @@ final class RefreshController {
         let attempt = await withTaskCancellationHandler { await pending.value } onCancel: { pending.cancel() }
         // A reconnect cancels this loop; its winner belongs to the old server.
         if Task.isCancelled {
-            attempt.firstList?.cancel()
+            if case .connected(let connection) = attempt { connection.list?.cancel() }
             return
         }
-        if let connection = attempt.connection {
-            firstList = attempt.firstList
+        let accessFailure: AccessSignInReason?
+        switch attempt {
+        case .connected(let connection):
             adopt(connection)
             return
+        case .failed(let reason):
+            accessFailure = reason
         }
 
         // Cloudflare Access turned a host away: say so now, even before the first
         // success, since retrying won't help until the user signs in.
-        if let reason = attempt.accessFailure {
+        if let reason = accessFailure {
             accessSignInRequired = reason
             state = .failed(ConnectionDiagnostics.accessMessage(reason, server: activeServer))
             return
@@ -538,7 +551,8 @@ final class RefreshController {
     /// probe used the shorter timeout.
     private func adopt(_ resolved: ResolvedConnection) {
         client = resolved.client
-        lastFullPoll = nil
+        firstList = resolved.list
+        if stage.isComplete { stage = .unverified }
         resolvedServer = resolved.server
         defaultDownloadDir = resolved.info.downloadDir
         session = resolved.info
@@ -581,10 +595,6 @@ final class RefreshController {
         }
     }
 
-    nonisolated private static func ms(since start: Date) -> String {
-        "\(Int(Date().timeIntervalSince(start) * 1000))ms"
-    }
-
     nonisolated private static func endpoint(_ s: ServerConfig) -> String {
         "\(s.useHTTPS ? "https" : "http")://\(s.host):\(s.port)"
     }
@@ -604,35 +614,23 @@ final class RefreshController {
     /// caller can re-resolve a reachable host.
     @discardableResult
     private func poll(client: TransmissionClient) async -> Bool {
-        if !hasFetchedTorrentsOnce { return await firstPoll(client: client) }
         // The base fields plus the groups whose columns or tab are on screen.
         // Labels are asked for only once the session says the daemon has them.
         let wanted = session?.supportsLabels == true ? fieldGroups : fieldGroups.subtracting(.labels)
         let fields = Torrent.fields(for: notifiesCompletions ? wanted.union(.completion) : wanted)
-
-        if criticalList != nil { return await secondPoll(client: client, fields: fields) }
-
-        do {
-            // Concurrent, so free space doesn't add a serial round-trip.
-            let dir = freeSpaceDir
-            async let torrentsTask = fetchList(client: client, fields: fields)
-            async let freeTask: Int64? = {
-                guard let dir else { return nil }
-                return try? await client.freeSpace(path: dir)
-            }()
-            // Best-effort: a daemon that can't answer this must not fail the poll.
-            async let sessionTask: SessionInfo? = try? await client.fetchSession()
-            let torrents = try await torrentsTask
-            let free = await freeTask
-            let fresh = await sessionTask
-            // A reply that outlived a reconnect belongs to the old server.
-            guard client === self.client else { return true }
-            freeSpace = free
-            if let fresh {
-                session = fresh
-                onSessionChanged?()
+        return await reportingFailure(of: client) {
+            switch stage {
+            case .none: try await firstPoll(client: client)
+            case .critical: try await secondPoll(client: client, fields: fields)
+            case .unverified, .full: try await regularPoll(client: client, fields: fields)
             }
-            show(torrents)
+        }
+    }
+
+    /// Runs one poll; false, with the failure published, when it throws.
+    private func reportingFailure(of client: TransmissionClient, _ poll: () async throws -> Void) async -> Bool {
+        do {
+            try await poll()
             return true
         } catch {
             pollFailed(client: client, error: error)
@@ -640,46 +638,88 @@ final class RefreshController {
         }
     }
 
+    // In each poll, a reply that outlived a reconnect belongs to the old server.
+
+    private func regularPoll(client: TransmissionClient, fields: [String]) async throws {
+        // Concurrent, so free space doesn't add a serial round-trip.
+        let dir = freeSpaceDir
+        async let torrentsTask = fetchList(client: client, fields: fields)
+        async let freeTask: Int64? = {
+            guard let dir else { return nil }
+            return try? await client.freeSpace(path: dir)
+        }()
+        // Best-effort: a daemon that can't answer this must not fail the poll.
+        async let sessionTask: SessionInfo? = try? await client.fetchSession()
+        let torrents = try await torrentsTask
+        let free = await freeTask
+        let fresh = await sessionTask
+        guard client === self.client else { return }
+        freeSpace = free
+        if let fresh {
+            session = fresh
+            onSessionChanged?()
+        }
+        show(torrents)
+    }
+
+    /// The first poll after a fresh connect only waits for the list, which `connect`
+    /// already asked for. The loop follows it with the second pass straight away.
+    private func firstPoll(client: TransmissionClient) async throws {
+        let pending = firstList
+        firstList = nil
+        let torrents = if let pending {
+            try await pending.value
+        } else {
+            try await client.fetchTorrents(fields: Torrent.firstFetchFields)
+        }
+        let sessionID = await client.currentSessionID
+        guard client === self.client else { return }
+        stage = .critical(sessionID: sessionID)
+        savedList = nil
+        perfLog("first list: \(torrents.count) torrents")
+        show(torrents)
+        DispatchQueue.main.async { perfLog("first list on screen") }
+    }
+
     /// The second pass asks for nothing but the list, so it gets the connection the
     /// first one warmed up. The session is moments old; free space can follow.
-    private func secondPoll(client: TransmissionClient, fields: [String]) async -> Bool {
-        do {
-            let torrents = try await fetchList(client: client, fields: fields)
-            guard client === self.client else { return true }
-            show(torrents)
-            refreshFreeSpace()
-            return true
-        } catch {
-            pollFailed(client: client, error: error)
-            return false
-        }
+    private func secondPoll(client: TransmissionClient, fields: [String]) async throws {
+        let torrents = try await fetchList(client: client, fields: fields)
+        guard client === self.client else { return }
+        show(torrents)
+        refreshFreeSpace()
     }
 
     /// The complete list, by the cheapest request that can bring it up to date.
     private func fetchList(client: TransmissionClient, fields: [String]) async throws -> [Torrent] {
         let now = ContinuousClock.now
-        let sinceLastPoll = now - lastPollAt
-        lastPollAt = now
-        if let critical = criticalList {
-            criticalList = nil
+        let request = refreshRequests
+        switch stage {
+        case .critical(let sessionID):
+            // Whatever happens to this pass, the next poll asks for everything.
+            stage = .unverified
             do {
-                let list = try await client.fetchTorrents(completing: critical.torrents, fields: fields)
+                let list = try await client.fetchTorrents(completing: torrents, fields: fields)
                 perfLog("second pass in")
                 // Otherwise the daemon restarted, and the two passes may not name the same torrents.
-                if await client.currentSessionID == critical.sessionID { return list }
+                if await client.currentSessionID == sessionID { return list }
             } catch TransmissionError.decodingFailed {
                 // A torrent was added in between: fetch everything now.
             }
-        } else if let full = lastFullPoll, full.fields == fields, now - full.at < Self.fullPollInterval,
-                  sinceLastPoll < Self.longestGapForChanges {
+        case .full(var full) where full.fields == fields && full.request == request
+            && now - full.at < Self.fullPollInterval && now - full.lastPollAt < Self.longestGapForChanges:
+            full.lastPollAt = now
+            stage = .full(full)
             let known = torrents
             let changes = try await client.fetchRecentlyActive(fields: fields)
             if await client.currentSessionID == full.sessionID { return Self.merge(changes, into: known) }
+        case .none, .unverified, .full:
+            break
         }
         let list = try await client.fetchTorrents(fields: fields)
         let sessionID = await client.currentSessionID
         guard client === self.client else { return list }
-        lastFullPoll = FullPoll(at: now, fields: fields, sessionID: sessionID)
+        stage = .full(FullPoll(at: now, fields: fields, sessionID: sessionID, request: request, lastPollAt: now))
         perfLog("full list in")
         if !savedThisConnection, let listCache {
             savedThisConnection = true
@@ -697,31 +737,6 @@ final class RefreshController {
         return list
     }
 
-    /// The first poll after a fresh connect only waits for the list, which `connect`
-    /// already asked for. The loop follows it with the second pass straight away.
-    private func firstPoll(client: TransmissionClient) async -> Bool {
-        do {
-            let pending = firstList
-            firstList = nil
-            let torrents = if let pending {
-                try await pending.value
-            } else {
-                try await client.fetchTorrents(fields: Torrent.firstFetchFields)
-            }
-            let sessionID = await client.currentSessionID
-            guard client === self.client else { return true }
-            hasFetchedTorrentsOnce = true
-            criticalList = (torrents, sessionID)
-            perfLog("first list: \(torrents.count) torrents")
-            show(torrents)
-            DispatchQueue.main.async { perfLog("first list on screen") }
-            return true
-        } catch {
-            pollFailed(client: client, error: error)
-            return false
-        }
-    }
-
     private func show(_ torrents: [Torrent]) {
         self.torrents = torrents
         rateHistory.append(
@@ -733,14 +748,10 @@ final class RefreshController {
 
     /// The minimized-window poll: only what `observeCompletions` needs.
     private func pollCompletions(client: TransmissionClient) async -> Bool {
-        do {
+        await reportingFailure(of: client) {
             let samples = try await client.fetchTorrentCompletionSamples()
-            guard client === self.client else { return true }
+            guard client === self.client else { return }
             observeCompletions(samples)
-            return true
-        } catch {
-            pollFailed(client: client, error: error)
-            return false
         }
     }
 

@@ -18,7 +18,8 @@ import Testing
         static func row(_ id: Int) -> [String: any Sendable] {
             ["id": id, "name": "T\(id)", "status": 0, "percent_done": 1.0, "total_size": 10, "size_when_done": 10,
              "left_until_done": 0, "rate_download": 0, "rate_upload": 0, "eta": -1, "upload_ratio": 0.5,
-             "download_dir": "/d", "hash_string": "hash\(id)"]
+             "download_dir": "/d", "hash_string": "hash\(id)", "is_finished": true, "error": 2, "error_string": "e\(id)",
+             "added_date": 5, "queue_position": id, "bandwidth_priority": 1, "recheck_progress": 0.5]
         }
 
         func reply(_ body: String) -> StubURLProtocol.Reply {
@@ -43,30 +44,18 @@ import Testing
     private func connect(_ daemon: Daemon, cache: TorrentListCache? = nil, refreshSeconds: Double = 0.05) -> (RefreshController, String) {
         let host = StubURLProtocol.uniqueHost()
         StubURLProtocol.setByRequest(for: host) { daemon.reply($0) }
-        let server = ServerConfig(name: host, host: host, port: 9091, useHTTPS: false, rpcPath: "/r")
-        return (RefreshController(config: AppConfig(servers: [server], refreshSeconds: refreshSeconds, currentServer: host),
-                                  listCache: cache, sessionConfiguration: { StubURLProtocol.configuration() }), host)
-    }
-
-    private func finish(_ refresh: RefreshController) {
-        refresh.stop()
-        UserDefaults.standard.removeObject(forKey: LastGoodHostStore.key(for: refresh.activeServerConfig.id))
-    }
-
-    private func wait(until done: () -> Bool) async throws {
-        for _ in 0..<500 where !done() { try await Task.sleep(for: .milliseconds(10)) }
-        #expect(done())
+        return (StubbedRefresh.make(host: host, listCache: cache, refreshSeconds: refreshSeconds), host)
     }
 
     @Test func threePassesThenChangesOnly() async throws {
         let daemon = Daemon()
         let (refresh, _) = connect(daemon)
-        defer { finish(refresh) }
+        defer { StubbedRefresh.finish(refresh) }
         var lists: [[Torrent]] = []
         refresh.onTorrents = { lists.append($0) }
         refresh.connectEarly()
         refresh.start()
-        try await wait { lists.count >= 4 }
+        try await StubbedRefresh.wait { lists.count >= 4 }
         #expect(daemon.state.withLock { Array($0.log.prefix(4)) } == ["critical", "rest", "full", "changes"])
         #expect(lists[0].map(\.name) == ["T1", "T2"] && lists[0].allSatisfy { !$0.isIdentified })
         #expect(lists[1] == lists[2], "the second pass completes the first to what a full list says")
@@ -78,19 +67,37 @@ import Testing
             $0.active = [2, 3]
             $0.removed = [1]
         }
-        try await wait { lists.last?.map(\.name) == ["New name", "T3"] }
+        try await StubbedRefresh.wait { lists.last?.map(\.name) == ["New name", "T3"] }
         #expect(daemon.state.withLock { $0.log.filter { $0 == "full" }.count } == 1)
 
         // After an action, everything is asked for.
         refresh.refreshNow()
-        try await wait { daemon.state.withLock { $0.log.filter { $0 == "full" }.count } == 2 }
+        try await StubbedRefresh.wait { daemon.state.withLock { $0.log.filter { $0 == "full" }.count } == 2 }
+    }
+
+    /// Every critical field has a non-default value above, so none can be lost silently.
+    @Test func theStubCoversEveryCriticalField() {
+        #expect(Daemon.row(1).count == Torrent.firstFetchFields.count + 1, "and the hash")
+    }
+
+    /// An action during a running poll: that poll's answer may predate it.
+    @Test func aRefreshAskedForDuringAPollStillFetchesEverything() async throws {
+        let daemon = Daemon()
+        let (refresh, _) = connect(daemon)
+        defer { StubbedRefresh.finish(refresh) }
+        refresh.connectEarly()
+        refresh.start()
+        try await StubbedRefresh.wait { daemon.state.withLock { $0.log.last } == "changes" }
+        var asked = false
+        refresh.onFetchingChanged = { if $0, !asked { asked = true; Task { refresh.refreshNow() } } }
+        try await StubbedRefresh.wait { daemon.state.withLock { $0.log.filter { $0 == "full" }.count } >= 2 }
     }
 
     /// A torrent added since the first pass has no critical fields.
     @Test func aTorrentAddedBetweenPassesFetchesEverything() async throws {
         let daemon = Daemon()
         let (refresh, _) = connect(daemon, refreshSeconds: 60)
-        defer { finish(refresh) }
+        defer { StubbedRefresh.finish(refresh) }
         var lists: [[Torrent]] = []
         refresh.onTorrents = {
             if lists.isEmpty { daemon.state.withLock { $0.rows.append(Daemon.row(3)) } }
@@ -98,7 +105,7 @@ import Testing
         }
         refresh.connectEarly()
         refresh.start()
-        try await wait { lists.count == 2 }
+        try await StubbedRefresh.wait { lists.count == 2 }
         #expect(lists[1].map(\.name) == ["T1", "T2", "T3"])
         #expect(daemon.state.withLock { $0.log } == ["critical", "rest", "full"])
     }
@@ -106,7 +113,8 @@ import Testing
     /// A restarted daemon hands out ids afresh, so the passes can't be put together.
     @Test func aRestartBetweenPassesFetchesEverything() async throws {
         let daemon = Daemon()
-        let host = StubURLProtocol.uniqueHost()
+        let (refresh, host) = connect(daemon, refreshSeconds: 60)
+        defer { StubbedRefresh.finish(refresh) }
         let restarted = Mutex(false)
         StubURLProtocol.setByRequest(for: host) { body in
             let isRest = body.contains("hash_string") && !body.contains("\"name\"")
@@ -116,15 +124,11 @@ import Testing
             }
             return daemon.reply(body)
         }
-        let server = ServerConfig(name: host, host: host, port: 9091, useHTTPS: false, rpcPath: "/r")
-        let refresh = RefreshController(config: AppConfig(servers: [server], refreshSeconds: 60, currentServer: host),
-                                        sessionConfiguration: { StubURLProtocol.configuration() })
-        defer { finish(refresh) }
         var lists: [[Torrent]] = []
         refresh.onTorrents = { lists.append($0) }
         refresh.connectEarly()
         refresh.start()
-        try await wait { lists.count == 2 }
+        try await StubbedRefresh.wait { lists.count == 2 }
         #expect(lists[1].map(\.name) == ["T2", "T1"])
         #expect(lists[1].map(\.hashString) == ["hash2", "hash1"], "a name never gets another torrent's hash")
     }
@@ -156,7 +160,7 @@ import Testing
         defer { try? FileManager.default.removeItem(at: cache.directory) }
         let daemon = Daemon()
         let (refresh, host) = connect(daemon, cache: cache, refreshSeconds: 60)
-        defer { finish(refresh) }
+        defer { StubbedRefresh.finish(refresh) }
         cache.save([TorrentFactory.make(["name": "Old"])], for: refresh.activeServerConfig)
         let up = Mutex(false)
         StubURLProtocol.setByRequest(for: host) { body in
@@ -167,7 +171,7 @@ import Testing
         refresh.onTorrents = { _ in live += 1 }
         refresh.connectEarly()
         refresh.start()
-        try await wait { !saved.isEmpty }
+        try await StubbedRefresh.wait { !saved.isEmpty }
         #expect(saved.map(\.name) == ["Old"] && live == 0)
     }
 

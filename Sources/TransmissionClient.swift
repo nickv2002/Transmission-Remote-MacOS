@@ -360,11 +360,8 @@ actor TransmissionClient: ServerOptionsService, TorrentPropertiesService {
     /// JSON-RPC 2.0, so a daemon older than 4.1 rejects it and this throws; ask
     /// again with `fetchTorrents` once connected.
     func fetchTorrentsBeforeHandshake(fields: [String]) async throws -> [Torrent] {
-        let method = "torrent-get"
-        let packet = try await dispatchRequest(method: method, arguments: Self.tableArguments(Torrent.inDecodeOrder(fields)),
-                                               dialect: .modern, timeout: nil)
-        let response: RPCResponse<TorrentListArguments> = try TransmissionRPCWire.decode(
-            TorrentListArguments.self, from: packet.data, dialect: .modern, method: method, id: packet.id)
+        let response: RPCResponse<TorrentListArguments> = try await send(
+            method: "torrent-get", arguments: Self.tableArguments(Torrent.inDecodeOrder(fields)), assuming: .modern)
         guard let torrents = response.arguments?.torrents else {
             throw TransmissionError.decodingFailed("missing torrents")
         }
@@ -660,11 +657,12 @@ actor TransmissionClient: ServerOptionsService, TorrentPropertiesService {
         method: String,
         arguments: [String: Any],
         timeout: TimeInterval? = nil,
+        assuming assumedDialect: TransmissionRPCWire.Dialect? = nil,
         userInfo: [CodingUserInfoKey: any Sendable] = [:]
     ) async throws -> RPCResponse<Arguments> {
         let dialect: TransmissionRPCWire.Dialect
-        if let negotiatedDialect {
-            dialect = negotiatedDialect
+        if let known = assumedDialect ?? negotiatedDialect {
+            dialect = known
         } else {
             dialect = try await negotiateSession().dialect
         }

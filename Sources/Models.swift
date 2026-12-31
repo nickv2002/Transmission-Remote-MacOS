@@ -563,11 +563,11 @@ struct Torrent: Codable, Sendable, Identifiable, Equatable {
     /// cold list paints sooner — especially over high-latency LTE. Drops the two
     /// heaviest contributors (the per-torrent `trackers` array and `comment`) plus
     /// peer/ever/date extras not shown in the default columns. The sidebar tracker
-    /// grouping and Info-pane comment fill in on the next (full) poll. Decoding
+    /// grouping and Info-pane comment fill in with the second pass. Decoding
     /// tolerates the omitted fields via `init(from:)`.
     ///
     /// Hashes don't compress, so they'd be almost half of what is sent; without
-    /// them, `isIdentified` holds back what needs them until that poll.
+    /// them, `isIdentified` holds back what needs them until that pass.
     static let firstFetchFields = [
         "id", "name", "status", "isFinished", "percentDone", "totalSize", "sizeWhenDone",
         "leftUntilDone", "rateDownload", "rateUpload", "eta", "uploadRatio",
