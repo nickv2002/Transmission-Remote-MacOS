@@ -571,5 +571,17 @@
         length="7628891"
         type="application/octet-stream"/>
     </item>
+    <item>
+      <title>2026.12.30.1</title>
+      <sparkle:version>2026.12.30.1</sparkle:version>
+      <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+      <pubDate>Thu, 31 Dec 2026 03:37:41 +0000</pubDate>
+      <description><![CDATA[<p>The app connects faster at launch, shows your torrent list sooner even on slow servers, and refreshes everything after you act on a torrent.</p><ul><li>Connect while the window is being built, for a faster launch</li><li>Ask for the first torrent list alongside the handshake at launch</li><li>Ask for torrent lists as tables, and wait for slow daemons at launch</li><li>Leave torrent hashes out of the first list and fetch the rest right after</li><li>Load the list in three passes, then refresh only what changed</li><li>Refresh the whole list after an action even when a refresh was running</li></ul><h4>2026.12.27.2</h4><ul><li>Release scripts: notarize from a keychain profile, no 1Password needed over SSH</li><li>Add the missing 2026.12.27.1 update summary</li><li>Serve the update feed and README images from GitHub Pages</li></ul><h4>2026.12.27.1</h4><ul><li>Show the previous two releases' notes in the Sparkle update window</li><li>Fix the 2026.12.19.2 update summary, which wrongly described a docs-only change as an app change</li><li>Show the two previous releases' notes in the 2026.12.19.2 update window</li><li>Say the 2026.12.19.2 settings change was in the docs, not the app</li><li>Multi-select sidebar filters with Command-click and Shift-click (#59)</li><li>Show a status icon before each torrent's name</li><li>Make the labels sidebar test independent of the other sidebar tests</li><li>Make status icons a View menu option that matches the sidebar symbols</li><li>Redesign progress bar with tinted glass fill and seeding ratio</li><li>Make seed ratio progress a View menu option</li><li>Split the status bar at the sidebar divider</li><li>AGENTS.md: document the View menu options and split status bar</li><li>Record the decisions on the #58 UI changes</li><li>Docs: describe the status icons, progress bar options and split status bar</li><li>Screenshots: seed the current Kali release (2026.4)</li><li>Credit chyiz in the release thanks</li><li>Update the docs screenshots for status icons and the new progress bar</li><li>Thanks @chyiz for: Multi-select sidebar filters with Command-click and Shift-click (#59); Show a status icon before each torrent's name; Redesign progress bar with tinted glass fill and seeding ratio; Split the status bar at the sidebar divider.</li></ul><p><a href="https://nickv2002.github.io/Transmission-Remote-MacOS/">Documentation</a></p>]]></description>
+      <enclosure
+        url="https://github.com/nickv2002/Transmission-Remote-MacOS/releases/download/v2026.12.30.1/Transmission.Remote-2026.12.30.1.zip"
+        sparkle:edSignature="gi8L6v/r2quek34hx0nJI83yGq2lhNTUvvyo7bVr5LZSkVBHBjk0ywWGr6DXwixWK6wQDuubU+S0UjSpZEIjBw=="
+        length="6383336"
+        type="application/octet-stream"/>
+    </item>
   </channel>
 </rss>

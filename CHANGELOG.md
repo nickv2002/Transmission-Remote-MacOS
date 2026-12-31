@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026.12.30.1 — 2026-12-30
+
+- Connect while the window is being built, for a faster launch
+- Ask for the first torrent list alongside the handshake at launch
+- Ask for torrent lists as tables, and wait for slow daemons at launch
+- Leave torrent hashes out of the first list and fetch the rest right after
+- Load the list in three passes, then refresh only what changed
+- Refresh the whole list after an action even when a refresh was running
+
 ## 2026.12.27.2 — 2026-12-27
 
 - Release scripts: notarize from a keychain profile, no 1Password needed over SSH
