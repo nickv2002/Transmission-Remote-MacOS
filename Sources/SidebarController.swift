@@ -83,11 +83,13 @@ final class SidebarController: NSObject {
     private var facets: [(host: String?, dir: String)] = []
     /// Every row each section can show, in display order.
     private var trackerHosts: [String] = []
-    private var folderRows: [(dir: String, title: String)] = []
+    private var folderTree = FolderTree()
+    /// Folder rows the user has opened; they start closed, and stay open across reloads.
+    private var expandedFolders: Set<String> = []
     private var labelNames: [String] = []
     /// True while updating outline selection programmatically, so delegate callbacks don't loop.
     private var isSynchronizingSelection = false
-    /// True during structural `reloadData()`, so collapse/expand callbacks are ignored.
+    /// True while the outline is being rebuilt or reopened, so collapse/expand callbacks are ignored.
     private var isReloading = false
 
     private static let groupOrderKey = "SidebarGroupOrder"
@@ -173,15 +175,13 @@ final class SidebarController: NSObject {
         facets = torrents.map { ($0.trackerHost, $0.normalizedDownloadDir) }
         trackerHosts = Set(facets.compactMap(\.host)).sorted()
         let dirs = Set(facets.map(\.dir))
-        // Sort by the *displayed* label (the disambiguating suffix), not the full
-        // path, using a natural/localized order so "2024/9" precedes "2024/10".
-        let titles = disambiguatedFolderLabels(Array(dirs))
-        folderRows = dirs.map { (dir: $0, title: titles[$0] ?? $0) }
-            .sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
+        if dirs != folderTree.dirs {
+            folderTree = FolderTree(dirs: dirs)
+        }
         indexLabels()
         selectedFilter.prune(
             validTrackers: Set(trackerHosts),
-            validFolders: dirs,
+            folderTree: folderTree,
             validLabels: needsLabels ? Set(labelNames) : nil
         )
         rebuild()
@@ -231,9 +231,16 @@ final class SidebarController: NSObject {
         }
 
         let folderNode = Node(title: String(localized: "Folders"), group: .folders)
-        folderNode.children = folderRows.map { row in
-            Node(title: row.title, symbol: "folder", item: .folder(row.dir), count: folderCounts[row.dir] ?? 0)
+        // A folder's count includes everything below it.
+        func folderRows(_ folders: [FolderTree.Node]) -> [Node] {
+            folders.map { folder in
+                let children = folderRows(folder.children)
+                return Node(title: folder.title, symbol: "folder", item: .folder(folder.path),
+                            count: children.reduce(folderCounts[folder.path] ?? 0) { $0 + $1.count },
+                            children: children)
+            }
         }
+        folderNode.children = folderRows(folderTree.roots)
 
         var byGroup: [SidebarGroup: Node] = [
             .status: statusNode, .trackers: trackerNode, .folders: folderNode,
@@ -248,18 +255,13 @@ final class SidebarController: NSObject {
         let newGroups = groupOrder.compactMap { byGroup[$0] }
 
         let sameStructure = groups.elementsEqual(newGroups) {
-            $0.group == $1.group && $0.children.map(\.item) == $1.children.map(\.item)
+            $0.group == $1.group && Self.sameRows($0.children, $1.children)
         }
         if sameStructure && !groups.isEmpty {
             // Structure is identical — only counts may differ. Update in place
             // so scroll, expansion and selection hold.
-            for (gi, group) in groups.enumerated() where gi < newGroups.count {
-                let fresh = newGroups[gi].children
-                for (ci, child) in group.children.enumerated()
-                where ci < fresh.count && child.count != fresh[ci].count {
-                    child.count = fresh[ci].count
-                    outlineView.reloadItem(child)
-                }
+            for (group, fresh) in zip(groups, newGroups) {
+                updateCounts(group.children, from: fresh.children)
             }
         } else {
             // Structure changed (folders/trackers/labels added/removed, or reordered): full
@@ -271,13 +273,37 @@ final class SidebarController: NSObject {
             for group in groups {
                 if let kind = group.group, collapsedGroups.contains(kind) { continue }
                 outlineView.expandItem(group)
+                restoreExpandedFolders(below: group)
             }
             isReloading = false
             reselectFilterRows()
             scrollView.contentView.scroll(to: savedOrigin)
             scrollView.reflectScrolledClipView(scrollView.contentView)
         }
+    }
 
+    private static func sameRows(_ a: [Node], _ b: [Node]) -> Bool {
+        a.elementsEqual(b) { $0.item == $1.item && sameRows($0.children, $1.children) }
+    }
+
+    /// Take the counts of a structurally identical set of rows.
+    private func updateCounts(_ rows: [Node], from fresh: [Node]) {
+        for (row, new) in zip(rows, fresh) {
+            if row.count != new.count {
+                row.count = new.count
+                outlineView.reloadItem(row)
+            }
+            updateCounts(row.children, from: new.children)
+        }
+    }
+
+    /// A reload brings new nodes, all closed: reopen what the user had open.
+    private func restoreExpandedFolders(below node: Node) {
+        for child in node.children {
+            guard case .folder(let dir) = child.item, expandedFolders.contains(dir) else { continue }
+            outlineView.expandItem(child)
+            restoreExpandedFolders(below: child)
+        }
     }
 
     // MARK: - Filter mutations
@@ -299,12 +325,13 @@ final class SidebarController: NSObject {
     }
 
     /// Selects the rest of `item`'s section: the opposite of its selected rows,
-    /// or, for an unselected row, everything except that row.
+    /// or, for an unselected row, everything except that row. A folder row stands
+    /// for its whole subtree.
     func invertSelection(clicked item: Item) {
         switch item {
         case .status: return
         case .tracker(let host): invert(\.trackers, clicked: host, among: Set(trackerHosts))
-        case .folder(let dir): invert(\.folders, clicked: dir, among: Set(folderRows.map(\.dir)))
+        case .folder(let dir): updateFilter { $0.folders = foldersOutside(dir) }
         case .label(let label): invert(\.labels, clicked: label, among: Set(labelNames))
         }
     }
@@ -315,6 +342,11 @@ final class SidebarController: NSObject {
             let selected = filter[keyPath: section]
             filter[keyPath: section] = all.subtracting(selected.contains(clicked) ? selected : [clicked])
         }
+    }
+
+    private func foldersOutside(_ clicked: String) -> Set<String> {
+        let selected = selectedFilter.folders
+        return folderTree.outside(selected.contains(clicked) ? selected : [clicked])
     }
 
     @objc private func invertFromMenu(_ sender: NSMenuItem) {
@@ -381,48 +413,6 @@ final class SidebarController: NSObject {
               let idx = groupOrder.firstIndex(of: group), idx < groupOrder.count - 1 else { return }
         // +2: index of the row two below, so removing self lands us one slot down.
         moveGroup(group, toIndex: idx + 2)
-    }
-
-    /// Compute the shortest trailing-path suffix for each folder that makes it
-    /// distinguishable from every other folder. Folders with a unique leaf keep
-    /// just the leaf (e.g. "movies"); those that collide grow toward the root one
-    /// component at a time until unique (e.g. "2024/11" vs "2025/11"). A folder
-    /// that can't be extended further falls back to its full path.
-    private func disambiguatedFolderLabels(_ dirs: [String]) -> [String: String] {
-        // Split each distinct dir into its non-empty path components.
-        let components: [String: [String]] = Dictionary(uniqueKeysWithValues: Set(dirs).map { dir in
-            (dir, (dir as NSString).pathComponents.filter { $0 != "/" && !$0.isEmpty })
-        })
-
-        // Current suffix depth per dir (number of trailing components used).
-        var depth: [String: Int] = components.mapValues { min(1, $0.count) }
-
-        func label(for dir: String) -> String {
-            let parts = components[dir] ?? []
-            let d = max(depth[dir] ?? 1, 1)
-            let suffix = parts.suffix(d)
-            return suffix.isEmpty ? dir : suffix.joined(separator: "/")
-        }
-
-        // Repeatedly grow the depth of any label shared by more than one dir,
-        // but only for dirs that still have a deeper parent to include.
-        while true {
-            var labelToDirs: [String: [String]] = [:]
-            for dir in components.keys { labelToDirs[label(for: dir), default: []].append(dir) }
-            var grew = false
-            for (_, group) in labelToDirs where group.count > 1 {
-                for dir in group {
-                    let parts = components[dir] ?? []
-                    if (depth[dir] ?? 1) < parts.count {
-                        depth[dir, default: 1] += 1
-                        grew = true
-                    }
-                }
-            }
-            if !grew { break }
-        }
-
-        return Dictionary(uniqueKeysWithValues: components.keys.map { ($0, label(for: $0)) })
     }
 }
 
@@ -505,11 +495,11 @@ extension SidebarController: NSMenuDelegate {
             return
         }
 
-        let sectionSize: Int
+        let canInvert: Bool
         switch node.item {
-        case .tracker: sectionSize = trackerHosts.count
-        case .folder: sectionSize = folderRows.count
-        case .label: sectionSize = labelNames.count
+        case .tracker: canInvert = trackerHosts.count > 1
+        case .folder(let dir): canInvert = !foldersOutside(dir).isEmpty
+        case .label: canInvert = labelNames.count > 1
         case .status, .none: return
         }
         let invert = NSMenuItem(
@@ -520,7 +510,7 @@ extension SidebarController: NSMenuDelegate {
         )
         invert.target = self
         invert.representedObject = node.item
-        invert.isEnabled = sectionSize > 1
+        invert.isEnabled = canInvert
         menu.addItem(invert)
     }
 }
@@ -536,14 +526,35 @@ extension SidebarController: NSOutlineViewDelegate {
     func outlineViewItemDidCollapse(_ notification: Notification) { sectionToggled(notification, expanded: false) }
 
     private func sectionToggled(_ notification: Notification, expanded: Bool) {
-        guard !isReloading else { return }
-        if expanded { reselectFilterRows() }
-        guard let group = (notification.userInfo?["NSObject"] as? Node)?.group else { return }
+        guard !isReloading, let node = notification.userInfo?["NSObject"] as? Node else { return }
+        if case .folder(let dir) = node.item {
+            if expanded {
+                expandedFolders.insert(dir)
+            } else if !isInsideCollapsedRow(node) || NSApp?.currentEvent?.modifierFlags.contains(.option) == true {
+                // AppKit also reports the rows a closing parent takes with it: those
+                // stay open, unless ⌥ asked to close everything.
+                expandedFolders.remove(dir)
+            }
+        }
+        if expanded {
+            // This walks the whole subtree itself, so the rows it opens needn't report back.
+            isReloading = true
+            restoreExpandedFolders(below: node)
+            isReloading = false
+            reselectFilterRows()
+        }
+        guard let group = node.group else { return }
         let wasCollapsed = collapsedGroups.contains(group)
         if expanded { collapsedGroups.remove(group) } else { collapsedGroups.insert(group) }
         guard group == .labels, wasCollapsed == expanded else { return }
         UserDefaults.standard.set(expanded, forKey: Self.labelsExpandedKey)
         onLabelsExpansionChange?()
+    }
+
+    /// Whether any row above `node` is closed (the one being collapsed already reads as closed).
+    private func isInsideCollapsedRow(_ node: Node) -> Bool {
+        sequence(first: node as Any, next: outlineView.parent(forItem:)).dropFirst()
+            .contains { !outlineView.isItemExpanded($0) }
     }
 
     func outlineView(_ outlineView: NSOutlineView, shouldSelectItem item: Any) -> Bool {
@@ -594,8 +605,8 @@ extension SidebarController: NSOutlineViewDelegate {
         let cell = (outlineView.makeView(withIdentifier: id, owner: self) as? FilterCellView)
             ?? FilterCellView(identifier: id)
         cell.configure(symbol: node.symbol, title: node.title, count: node.count, tint: node.tint)
-        // For folders show the full path on hover; the visible label is only the
-        // minimal disambiguating suffix.
+        // For folders show the full path on hover; the visible label is relative
+        // to the row above.
         if case .folder(let dir) = node.item {
             cell.toolTip = dir
         } else {
@@ -610,14 +621,21 @@ extension SidebarController: NSOutlineViewDelegate {
         guard !isSynchronizingSelection, !isReloading,
               outlineView.selectedRowIndexes != rowsMatchingFilter() else { return }
         var items = selectedItems()
-        // ⌘/⇧-click only adds to or trims what's visible: keep what a collapsed section holds.
+        // ⌘/⇧-click only adds to or trims what's visible: keep what collapsed rows hold.
         let modifiers = NSApp?.currentEvent?.modifierFlags ?? []
         if !modifiers.isDisjoint(with: [.command, .shift]), items != [.status(.all)] {
-            for group in groups where !outlineView.isItemExpanded(group) {
-                items += group.children.compactMap { isInFilter($0.item) ? $0.item : nil }
-            }
+            items += hiddenFilterItems(in: groups)
         }
         updateFilter { $0 = SidebarFilter(items: items) }
+    }
+
+    /// The filtered rows at any depth that a collapsed row keeps off screen.
+    private func hiddenFilterItems(in nodes: [Node]) -> [Item] {
+        nodes.flatMap { node -> [Item] in
+            var items = hiddenFilterItems(in: node.children)
+            if let item = node.item, isInFilter(item), outlineView.row(forItem: node) < 0 { items.append(item) }
+            return items
+        }
     }
 }
 

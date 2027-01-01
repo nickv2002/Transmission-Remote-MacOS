@@ -263,13 +263,13 @@ final class MainWindowController: NSWindowController {
     // Column identifiers double as sort keys.
     private enum Column: String, CaseIterable {
         case queue, name, size, remaining, status, progress, down, up, eta, ratio, uploaded, ratioLimit
-        case added, addedRelative, completed, seedingTime, lastActivity, tracker, error, seeds, peers, priority, labels
+        case added, addedRelative, completed, seedingTime, lastActivity, tracker, location, error, seeds, peers, priority, labels
 
         /// The header menu, by topic. Every column but Name, which can't be hidden.
         static let menuGroups: [[Column]] = [
             [.size, .remaining, .progress, .down, .up, .eta],
             [.ratio, .ratioLimit, .uploaded, .seedingTime],
-            [.seeds, .peers, .tracker],
+            [.seeds, .peers, .tracker, .location],
             [.added, .addedRelative, .completed, .lastActivity],
             [.queue, .status, .priority, .error, .labels],
         ]
@@ -294,6 +294,7 @@ final class MainWindowController: NSWindowController {
             case .seedingTime: return String(localized: "Seeding Time")
             case .lastActivity: return String(localized: "Last Activity")
             case .tracker: return String(localized: "Tracker")
+            case .location: return String(localized: "Location")
             case .error: return String(localized: "Error")
             case .seeds: return String(localized: "Seeds")
             case .peers: return String(localized: "Peers")
@@ -319,6 +320,7 @@ final class MainWindowController: NSWindowController {
             case .addedRelative: return 110
             case .seedingTime: return 100
             case .tracker: return 150
+            case .location: return 200
             case .error: return 200
             case .seeds, .peers: return 70
             case .priority: return 70
@@ -330,7 +332,7 @@ final class MainWindowController: NSWindowController {
         var hiddenByDefault: Bool {
             switch self {
             case .size, .remaining, .uploaded, .ratioLimit, .added, .addedRelative, .completed, .seedingTime, .lastActivity,
-                 .tracker, .error, .seeds, .peers, .priority, .labels: return true
+                 .tracker, .location, .error, .seeds, .peers, .priority, .labels: return true
             default: return false
             }
         }
@@ -1110,6 +1112,9 @@ final class MainWindowController: NSWindowController {
         case .seedingTime: return { $0.secondsSeeding < $1.secondsSeeding }
         case .lastActivity: return { $0.activityDate < $1.activityDate }
         case .tracker: return { ($0.trackerHost ?? "").localizedCaseInsensitiveCompare($1.trackerHost ?? "") == .orderedAscending }
+        // Most rows share a folder, and equality is far cheaper than a localized compare.
+        case .location: return { $0.downloadDir != $1.downloadDir
+            && $0.downloadDir.localizedStandardCompare($1.downloadDir) == .orderedAscending }
         case .error: return { $0.sortsBeforeByError($1) }
         case .seeds: return { $0.seedsConnected < $1.seedsConnected }
         case .peers: return { $0.peersConnectedForUpload < $1.peersConnectedForUpload }
@@ -1284,6 +1289,7 @@ final class MainWindowController: NSWindowController {
         case .seedingTime: return t.secondsSeeding > 0 ? Formatters.duration(t.secondsSeeding) : "—"
         case .lastActivity: return Formatters.date(t.activityDate)
         case .tracker: return t.trackerHost ?? "—"
+        case .location: return t.downloadDir
         case .error: return t.errorString.components(separatedBy: .newlines).joined(separator: " ")
         case .seeds: return Formatters.peerCount(connected: t.seedsConnected, total: t.seedsTotal)
         case .peers: return Formatters.peerCount(connected: t.peersConnectedForUpload, total: t.leechersTotal)
@@ -1560,8 +1566,14 @@ extension MainWindowController: NSTableViewDataSource, NSTableViewDelegate {
 
         let rightAligned: Set<Column> = [.queue, .size, .remaining, .down, .up, .eta, .ratio, .uploaded, .ratioLimit, .seedingTime]
         cell.textField?.stringValue = cellText(for: column, torrent: t)
-        // The Error column clips long messages, so the full text (with the code, as the Info tab shows it) goes in the tooltip.
-        cell.toolTip = column == .error ? t.errorDescription : nil
+        // A path's two ends say the most; cells are shared between columns, so set it every time.
+        cell.textField?.lineBreakMode = column == .location ? .byTruncatingMiddle : .byTruncatingTail
+        // The Error and Location columns clip long values, so the full text (an error with its code, as the Info tab shows it) goes in the tooltip.
+        cell.toolTip = switch column {
+        case .error: t.errorDescription
+        case .location: t.downloadDir
+        default: nil
+        }
         cell.textField?.alignment = rightAligned.contains(column) ? .right : .left
         return cell
     }

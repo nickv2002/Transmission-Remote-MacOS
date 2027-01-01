@@ -126,7 +126,7 @@ struct SidebarFilter: Equatable, Sendable {
     }
 
     func matchesFolder(_ normalizedDir: String) -> Bool {
-        folders.isEmpty || folders.contains(normalizedDir)
+        folders.isEmpty || FolderTree.path(normalizedDir, isWithin: folders)
     }
 
     func matchesLabels(_ t: Torrent) -> Bool {
@@ -142,10 +142,10 @@ struct SidebarFilter: Equatable, Sendable {
 
     /// Drop any selected trackers, folders, or labels that no longer exist on the
     /// server, keeping the rest of the selection intact.
-    mutating func prune(validTrackers: Set<String>, validFolders: Set<String>,
+    mutating func prune(validTrackers: Set<String>, folderTree: FolderTree,
                         validLabels: Set<String>? = nil) {
         trackers.formIntersection(validTrackers)
-        folders.formIntersection(validFolders)
+        folders = folderTree.resolve(folders)
         if let validLabels { labels.formIntersection(validLabels) }
     }
 }

@@ -33,6 +33,18 @@ struct SidebarMultiSelectTests {
         ]
     }
 
+    private func folderTorrents(_ dirs: [String]) -> [Torrent] {
+        dirs.enumerated().map { index, dir in
+            TorrentFactory.make(["id": index + 1, "hashString": "f\(index)", "downloadDir": dir])
+        }
+    }
+
+    private let shows = [
+        "/data/movies",
+        "/data/tv/X-Files/Season 1", "/data/tv/X-Files/Season 2",
+        "/data/tv/Twin Peaks/Season 1",
+    ]
+
     private func node(in sidebar: SidebarController, matching item: SidebarController.Item) -> SidebarController.Node? {
         let outline = sidebar.outlineView
         for row in 0..<outline.numberOfRows {
@@ -174,5 +186,107 @@ struct SidebarMultiSelectTests {
         sidebar.invertSelection(clicked: .folder("/data/tv"))
         #expect(sidebar.selectedFilter == SidebarFilter(trackers: ["alpha.example"], folders: ["/data/movies"]))
         #expect(sidebar.selectedItems() == [.tracker("alpha.example"), .folder("/data/movies")])
+    }
+
+    @Test func foldersNestStartClosedAndCountDescendants() throws {
+        let sidebar = SidebarController()
+        sidebar.update(with: folderTorrents(shows))
+        let tv = try #require(node(in: sidebar, matching: .folder("/data/tv")))
+        #expect(tv.count == 3)
+        #expect(tv.children.map(\.title) == ["Twin Peaks/Season 1", "X-Files"])
+        #expect(tv.children.map(\.count) == [1, 2])
+        #expect(!sidebar.outlineView.isItemExpanded(tv))
+        #expect(node(in: sidebar, matching: .folder("/data/tv/X-Files")) == nil)
+    }
+
+    @Test func openFoldersSurvivePollsAndReloads() throws {
+        let sidebar = SidebarController()
+        let outline = sidebar.outlineView
+        sidebar.update(with: folderTorrents(shows))
+        func row(_ dir: String) -> SidebarController.Node? { node(in: sidebar, matching: .folder(dir)) }
+        outline.expandItem(row("/data/tv"))
+        outline.expandItem(row("/data/tv/X-Files"))
+
+        // Same structure: the rows stay, only counts change.
+        let tv = try #require(row("/data/tv"))
+        sidebar.update(with: folderTorrents(shows + ["/data/tv/X-Files/Season 2"]))
+        #expect(row("/data/tv") === tv)
+        #expect(tv.count == 4)
+        #expect(row("/data/tv/X-Files/Season 2")?.count == 2)
+
+        // A new folder reloads the outline.
+        sidebar.update(with: folderTorrents(shows + ["/data/music"]))
+        #expect(row("/data/tv/X-Files/Season 1") != nil)
+
+        // A closed parent remembers what was open inside it, through a reload too.
+        outline.collapseItem(row("/data/tv"))
+        sidebar.update(with: folderTorrents(shows))
+        outline.expandItem(row("/data/tv"))
+        #expect(row("/data/tv/X-Files/Season 1") != nil)
+
+        // So does a closed section header.
+        let folders = try #require(groupNode(in: sidebar, .folders))
+        outline.collapseItem(folders)
+        sidebar.update(with: folderTorrents(shows + ["/data/music"]))
+        outline.expandItem(groupNode(in: sidebar, .folders))
+        outline.expandItem(row("/data/tv"))
+        #expect(row("/data/tv/X-Files/Season 1") != nil)
+
+        outline.collapseItem(row("/data/tv/X-Files"))
+        sidebar.update(with: folderTorrents(shows + ["/data/music"]))
+        #expect(row("/data/tv/X-Files") != nil)
+        #expect(row("/data/tv/X-Files/Season 1") == nil)
+    }
+
+    @Test func aClosedFolderKeepsItsSelectedRowsThroughCommandClick() throws {
+        let sidebar = SidebarController()
+        sidebar.update(with: folderTorrents(shows))
+        sidebar.outlineView.expandItem(nil, expandChildren: true)
+        let season: SidebarController.Item = .folder("/data/tv/X-Files/Season 1")
+        try click(sidebar, season)
+        let tv = try #require(node(in: sidebar, matching: .folder("/data/tv")))
+        sidebar.outlineView.collapseItem(tv)
+        #expect(sidebar.selectedFilter == .folder("/data/tv/X-Files/Season 1"))
+
+        // The click's modifiers come from the current event.
+        let event = try #require(NSEvent.keyEvent(
+            with: .flagsChanged, location: .zero, modifierFlags: .command, timestamp: 0, windowNumber: 0,
+            context: nil, characters: "", charactersIgnoringModifiers: "", isARepeat: false, keyCode: 55))
+        NSApplication.shared.postEvent(event, atStart: true)
+        _ = NSApp.nextEvent(matching: .flagsChanged, until: .distantPast, inMode: .default, dequeue: true)
+        try #require(NSApp.currentEvent?.modifierFlags.contains(.command) == true)
+        defer {
+            if let clear = NSEvent.keyEvent(
+                with: .flagsChanged, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0,
+                context: nil, characters: "", charactersIgnoringModifiers: "", isARepeat: false, keyCode: 55) {
+                NSApp.postEvent(clear, atStart: true)
+                _ = NSApp.nextEvent(matching: .flagsChanged, until: .distantPast, inMode: .default, dequeue: true)
+            }
+        }
+
+        try click(sidebar, .folder("/data/movies"), extending: true)
+        #expect(sidebar.selectedFilter.folders == ["/data/movies", "/data/tv/X-Files/Season 1"])
+        sidebar.outlineView.expandItem(tv)
+        #expect(sidebar.selectedItems().count == 2)
+    }
+
+    @Test func aSelectedFolderFollowsChainCompression() {
+        let sidebar = SidebarController()
+        sidebar.update(with: folderTorrents(shows))
+        sidebar.select(.folder("/data/tv"))
+        sidebar.update(with: folderTorrents(shows.filter { !$0.contains("Twin Peaks") }))
+        #expect(sidebar.selectedFilter == .folder("/data/tv/X-Files"))
+    }
+
+    @Test func invertingAFolderSkipsItsSubtreeAndAncestors() {
+        let sidebar = SidebarController()
+        sidebar.update(with: folderTorrents(shows))
+        sidebar.invertSelection(clicked: .folder("/data/tv/X-Files/Season 1"))
+        #expect(sidebar.selectedFilter.folders == [
+            "/data/movies", "/data/tv/Twin Peaks/Season 1", "/data/tv/X-Files/Season 2",
+        ])
+        sidebar.select(.folder("/data/tv"))
+        sidebar.invertSelection(clicked: .folder("/data/tv"))
+        #expect(sidebar.selectedFilter.folders == ["/data/movies"])
     }
 }

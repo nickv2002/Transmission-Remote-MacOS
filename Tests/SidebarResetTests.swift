@@ -31,6 +31,19 @@ final class SidebarResetTests: XCTestCase {
         XCTAssertTrue(statusCounts(sidebar).allSatisfy { $0 == 0 })
     }
 
+    func testNestedFolderRowsDisappearWhenTorrentsAreCleared() {
+        let sidebar = SidebarController()
+        sidebar.update(with: [
+            TorrentFactory.make(["id": 1, "downloadDir": "/tv/a"]),
+            TorrentFactory.make(["id": 2, "downloadDir": "/tv"]),
+        ])
+        sidebar.outlineView.expandItem(nil, expandChildren: true)
+        let populated = statusCounts(sidebar).count
+        sidebar.update(with: [])
+        sidebar.outlineView.expandItem(nil, expandChildren: true)
+        XCTAssertEqual(statusCounts(sidebar).count, populated - 2)
+    }
+
     func testTrackerAndFolderRowsDisappearWhenTorrentsAreCleared() {
         let sidebar = SidebarController()
         sidebar.update(with: [TorrentFactory.make(["id": 1])])

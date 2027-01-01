@@ -92,6 +92,21 @@ final class FilteringTests: XCTestCase {
         XCTAssertFalse(SidebarFilter.folder("/data/tv").matches(t))
     }
 
+    func testSidebarFolderFilterIncludesSubfoldersOnly() {
+        let filter = SidebarFilter.folder("/tv")
+        XCTAssertTrue(filter.matches(TorrentFactory.make(["downloadDir": "/tv"])))
+        XCTAssertTrue(filter.matches(TorrentFactory.make(["downloadDir": "/tv/X-Files/Season 1/"])))
+        XCTAssertFalse(filter.matches(TorrentFactory.make(["downloadDir": "/tv2"])))
+        XCTAssertFalse(filter.matches(TorrentFactory.make(["downloadDir": "/tv2/show"])))
+        XCTAssertTrue(SidebarFilter.folder("/").matches(TorrentFactory.make(["downloadDir": "/tv2"])))
+    }
+
+    func testPruneKeepsAFolderThatHoldsOnlySubfolders() {
+        var filter = SidebarFilter.folder("/data/tv")
+        filter.prune(validTrackers: [], folderTree: FolderTree(dirs: ["/data/tv/a", "/data/tv/b", "/data/movies"]))
+        XCTAssertEqual(filter.singleFolder, "/data/tv")
+    }
+
     func testSidebarAllIsStatusAll() {
         XCTAssertEqual(SidebarFilter.all, .status(.all))
     }
@@ -166,7 +181,7 @@ final class FilteringTests: XCTestCase {
 
     func testPruneKeepsSurvivingSelections() {
         var filter = SidebarFilter(trackers: ["a.example", "b.example"], folders: ["/data/movies", "/data/tv"])
-        filter.prune(validTrackers: ["b.example"], validFolders: ["/data/tv"])
+        filter.prune(validTrackers: ["b.example"], folderTree: FolderTree(dirs: ["/data/tv", "/data/music"]))
         XCTAssertEqual(filter.trackers, ["b.example"])
         XCTAssertEqual(filter.singleFolder, "/data/tv")
     }
