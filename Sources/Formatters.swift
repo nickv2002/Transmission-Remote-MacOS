@@ -29,9 +29,15 @@ enum Formatters {
         return String(localized: "\(size)/s")
     }
 
+    /// Rounds down, so an unfinished torrent never reads "100%".
     static func percent(_ fraction: Double, precise: Bool = false) -> String {
-        let pct = min(max(fraction, 0), 1) * 100
-        return precise ? String(format: "%.1f%%", pct) : String(format: "%.0f%%", pct)
+        let clamped = min(max(fraction, 0), 1)
+        let scale: Double = precise ? 10 : 1
+        let full = 100 * scale
+        // The nudge keeps float error from dropping a step (0.29 * 100 is 28.999…).
+        var steps = (clamped * full + 1e-9).rounded(.down)
+        if clamped < 1 { steps = min(steps, full - 1) }
+        return String(format: precise ? "%.1f%%" : "%.0f%%", steps / scale)
     }
 
     static func ratio(_ value: Double) -> String {

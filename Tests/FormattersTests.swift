@@ -34,6 +34,17 @@ final class FormattersTests: XCTestCase {
         XCTAssertEqual(Formatters.percent(-1), "0%")
     }
 
+    func testPercentRoundsDown() {
+        XCTAssertEqual(Formatters.percent(0.997), "99%")
+        XCTAssertEqual(Formatters.percent(0.9996, precise: true), "99.9%")
+        XCTAssertEqual(Formatters.percent(0.29), "29%")
+        XCTAssertEqual(Formatters.percent(0.29, precise: true), "29.0%")
+        XCTAssertEqual(Formatters.percent(1.0.nextDown), "99%")
+        XCTAssertEqual(Formatters.percent(1.0.nextDown, precise: true), "99.9%")
+        XCTAssertEqual(Formatters.percent(1), "100%")
+        XCTAssertEqual(Formatters.percent(1, precise: true), "100.0%")
+    }
+
     func testRatio() {
         XCTAssertEqual(Formatters.ratio(1.5), "1.50")
         XCTAssertEqual(Formatters.ratio(0), "0.00")
