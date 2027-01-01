@@ -38,6 +38,7 @@ struct SettingsEditor: Equatable {
                                    smoothTorrentSpeeds: config.smoothTorrentSpeeds,
                                    notifyOnDownloadCompletion: config.notifyOnDownloadCompletion,
                                    showStatusIcons: config.showStatusIcons,
+                                   showFolderTree: config.showFolderTree,
                                    showSeedRatioProgress: config.showSeedRatioProgress,
                                    toolbarLayout: config.toolbarLayout)
         self.working = normalized
@@ -62,6 +63,7 @@ struct SettingsEditor: Equatable {
     var notifyOnDownloadCompletion: Bool { working.notifyOnDownloadCompletion }
     var toolbarLayout: ToolbarLayout { working.toolbarLayout }
     var showStatusIcons: Bool { working.showStatusIcons }
+    var showFolderTree: Bool { working.showFolderTree }
     var showSeedRatioProgress: Bool { working.showSeedRatioProgress }
 
     func server(at index: Int) -> ServerConfig? {
@@ -83,6 +85,7 @@ struct SettingsEditor: Equatable {
                   smoothTorrentSpeeds: working.smoothTorrentSpeeds,
                   notifyOnDownloadCompletion: working.notifyOnDownloadCompletion,
                   showStatusIcons: working.showStatusIcons,
+                  showFolderTree: working.showFolderTree,
                   showSeedRatioProgress: working.showSeedRatioProgress,
                   toolbarLayout: working.toolbarLayout)
     }
@@ -160,6 +163,7 @@ struct SettingsEditor: Equatable {
                   smoothTorrentSpeeds: c.smoothTorrentSpeeds,
                   notifyOnDownloadCompletion: c.notifyOnDownloadCompletion,
                   showStatusIcons: c.showStatusIcons,
+                  showFolderTree: c.showFolderTree,
                   showSeedRatioProgress: c.showSeedRatioProgress,
                   toolbarLayout: c.toolbarLayout)
     }
@@ -363,6 +367,11 @@ struct SettingsEditor: Equatable {
     @discardableResult
     mutating func setNotifyOnDownloadCompletion(_ enabled: Bool) -> AppConfig {
         applyImmediately(\.notifyOnDownloadCompletion, enabled)
+    }
+
+    @discardableResult
+    mutating func setShowFolderTree(_ enabled: Bool) -> AppConfig {
+        applyImmediately(\.showFolderTree, enabled)
     }
 
     @discardableResult

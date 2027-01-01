@@ -482,6 +482,11 @@ final class SettingsWindowController: NSWindowController {
         editor.setShowStatusIcons(enabled)
     }
 
+    /// Same for View ▸ Show Folder Tree.
+    func showFolderTree(_ enabled: Bool) {
+        editor.setShowFolderTree(enabled)
+    }
+
     /// Same for View ▸ Show Seed Ratio Progress.
     func showSeedRatioProgress(_ enabled: Bool) {
         editor.setShowSeedRatioProgress(enabled)

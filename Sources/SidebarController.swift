@@ -9,6 +9,11 @@ enum SidebarGroup: String, CaseIterable, Sendable {
     case labels
 }
 
+/// The action behind "Show Folder Tree", answered up the responder chain.
+@MainActor @objc protocol FolderTreeToggling {
+    func toggleFolderTree(_ sender: NSMenuItem)
+}
+
 /// A source-list sidebar (`NSOutlineView`) that filters torrents by status,
 /// trackers, and download folders.
 ///
@@ -83,7 +88,8 @@ final class SidebarController: NSObject {
     private var facets: [(host: String?, dir: String)] = []
     /// Every row each section can show, in display order.
     private var trackerHosts: [String] = []
-    private var folderTree = FolderTree()
+    private var folderTree: FolderTree
+    var showsFolderTree: Bool { folderTree.nested }
     /// Folder rows the user has opened; they start closed, and stay open across reloads.
     private var expandedFolders: Set<String> = []
     private var labelNames: [String] = []
@@ -96,7 +102,8 @@ final class SidebarController: NSObject {
     private static let dragType =
         NSPasteboard.PasteboardType("com.nickvance.transmission-remote-mac.sidebarGroup")
 
-    override init() {
+    init(showsFolderTree: Bool = true) {
+        folderTree = FolderTree(nested: showsFolderTree)
         groupOrder = Self.loadGroupOrder()
         collapsedGroups = UserDefaults.standard.bool(forKey: Self.labelsExpandedKey) ? [] : [.labels]
         super.init()
@@ -160,6 +167,21 @@ final class SidebarController: NSObject {
         rebuild()
     }
 
+    /// Switch between the folder hierarchy and the flat list.
+    /// Like `update(with:)`, changes the filter without reporting it.
+    func setShowsFolderTree(_ nested: Bool) {
+        guard nested != folderTree.nested else { return }
+        folderTree = FolderTree(dirs: folderTree.dirs, nested: nested)
+        selectedFilter.folders = folderTree.resolve(selectedFilter.folders)
+        applyFolderMode(&selectedFilter)
+        rebuild()
+    }
+
+    /// Run after any change to a filter's folders or to the folder mode.
+    private func applyFolderMode(_ filter: inout SidebarFilter) {
+        filter.exactFolders = !folderTree.nested && !filter.folders.isEmpty
+    }
+
     private func saveGroupOrder() {
         UserDefaults.standard.set(groupOrder.map(\.rawValue), forKey: Self.groupOrderKey)
     }
@@ -176,7 +198,7 @@ final class SidebarController: NSObject {
         trackerHosts = Set(facets.compactMap(\.host)).sorted()
         let dirs = Set(facets.map(\.dir))
         if dirs != folderTree.dirs {
-            folderTree = FolderTree(dirs: dirs)
+            folderTree = FolderTree(dirs: dirs, nested: folderTree.nested)
         }
         indexLabels()
         selectedFilter.prune(
@@ -184,6 +206,7 @@ final class SidebarController: NSObject {
             folderTree: folderTree,
             validLabels: needsLabels ? Set(labelNames) : nil
         )
+        applyFolderMode(&selectedFilter)
         rebuild()
     }
 
@@ -283,7 +306,7 @@ final class SidebarController: NSObject {
     }
 
     private static func sameRows(_ a: [Node], _ b: [Node]) -> Bool {
-        a.elementsEqual(b) { $0.item == $1.item && sameRows($0.children, $1.children) }
+        a.elementsEqual(b) { $0.item == $1.item && $0.title == $1.title && sameRows($0.children, $1.children) }
     }
 
     /// Take the counts of a structurally identical set of rows.
@@ -312,6 +335,7 @@ final class SidebarController: NSObject {
     private func updateFilter(_ mutate: (inout SidebarFilter) -> Void) {
         var next = selectedFilter
         mutate(&next)
+        applyFolderMode(&next)
         let changed = next != selectedFilter
         selectedFilter = next
         if changed && !groups.isEmpty { rebuild() }
@@ -492,6 +516,14 @@ extension SidebarController: NSMenuDelegate {
 
             menu.addItem(up)
             menu.addItem(down)
+            if group == .folders {
+                // No target: the app delegate owns the setting.
+                let tree = NSMenuItem(title: String(localized: "Show Folder Tree"),
+                                      action: #selector(FolderTreeToggling.toggleFolderTree(_:)), keyEquivalent: "")
+                tree.state = showsFolderTree ? .on : .off
+                menu.addItem(.separator())
+                menu.addItem(tree)
+            }
             return
         }
 

@@ -353,7 +353,7 @@ final class MainWindowController: NSWindowController {
         self.showSeedRatioProgress = config.showSeedRatioProgress
         self.speedHistory = TorrentSpeedHistory(isEnabled: config.smoothTorrentSpeeds)
         self.showPeerCountry = config.showPeerCountry
-        self.sidebar = SidebarController()
+        self.sidebar = SidebarController(showsFolderTree: config.showFolderTree)
         self.addLinksFromClipboard = config.addLinksFromClipboard
 
         let window = NSWindow(
@@ -417,6 +417,10 @@ final class MainWindowController: NSWindowController {
         if showStatusIcons != config.showStatusIcons {
             showStatusIcons = config.showStatusIcons
             reloadCells(of: .name)
+        }
+        if sidebar.showsFolderTree != config.showFolderTree {
+            sidebar.setShowsFolderTree(config.showFolderTree)
+            applyFilter()
         }
         if showSeedRatioProgress != config.showSeedRatioProgress {
             showSeedRatioProgress = config.showSeedRatioProgress

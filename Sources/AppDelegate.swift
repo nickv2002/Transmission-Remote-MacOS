@@ -3,7 +3,7 @@ import Sparkle
 import UserNotifications
 
 @MainActor
-final class AppDelegate: NSObject, NSApplicationDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, FolderTreeToggling {
     private(set) var windowController: MainWindowController?
     /// The Server menu's submenu, rebuilt on demand from the configured servers.
     private let serverMenu = NSMenu(title: String(localized: "Server"))
@@ -15,6 +15,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                                                action: #selector(toggleToolbarLabels(_:)), keyEquivalent: "")
     private let statusIconsItem = NSMenuItem(title: String(localized: "Show Status Icons"),
                                              action: #selector(toggleStatusIcons(_:)), keyEquivalent: "")
+    private let folderTreeItem = NSMenuItem(title: String(localized: "Show Folder Tree"),
+                                            action: #selector(toggleFolderTree(_:)), keyEquivalent: "")
     private let ratioProgressItem = NSMenuItem(title: String(localized: "Show Seed Ratio Progress"),
                                                action: #selector(toggleRatioProgress(_:)), keyEquivalent: "")
     /// The one Settings window (General + per-server settings), created lazily on first open.
@@ -490,6 +492,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let viewMenu = NSMenu(title: String(localized: "View"))
         statusIconsItem.target = self
         viewMenu.addItem(statusIconsItem)
+        folderTreeItem.target = self
+        viewMenu.addItem(folderTreeItem)
         ratioProgressItem.target = self
         viewMenu.addItem(ratioProgressItem)
         viewMenu.addItem(.separator())
@@ -736,6 +740,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         settingsController?.showStatusIcons(config.showStatusIcons)
     }
 
+    /// View ▸ Show Folder Tree, also on the sidebar's Folders heading.
+    @objc func toggleFolderTree(_ sender: NSMenuItem) {
+        config.showFolderTree.toggle()
+        persistConfigChange()
+        settingsController?.showFolderTree(config.showFolderTree)
+    }
+
     @objc private func toggleRatioProgress(_ sender: NSMenuItem) {
         config.showSeedRatioProgress.toggle()
         persistConfigChange()
@@ -797,6 +808,7 @@ extension AppDelegate: NSMenuItemValidation {
             }
             item.state = config.toolbarLayout.showsTitle ? .on : .off
         case statusIconsItem: item.state = config.showStatusIcons ? .on : .off
+        case folderTreeItem: item.state = config.showFolderTree ? .on : .off
         case ratioProgressItem: item.state = config.showSeedRatioProgress ? .on : .off
         case toolbarLabelsItem: item.state = config.toolbarLayout.showsLabels ? .on : .off
         case toolbarItem:

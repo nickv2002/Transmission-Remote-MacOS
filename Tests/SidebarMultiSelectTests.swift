@@ -289,4 +289,28 @@ struct SidebarMultiSelectTests {
         sidebar.invertSelection(clicked: .folder("/data/tv"))
         #expect(sidebar.selectedFilter.folders == ["/data/movies"])
     }
+
+    @Test func flatFolderListLabelsBySuffixAndMatchesExactly() {
+        let dirs = ["/d/Movies", "/d/Movies/4K", "/d/X/Season 1", "/d/Y/Season 1"]
+        let torrents = folderTorrents(dirs)
+        let sidebar = SidebarController()
+        sidebar.update(with: torrents)
+        sidebar.select(.folder("/d/Movies"))
+        #expect(torrents.filter { sidebar.selectedFilter.matches($0) }.count == 2)
+
+        sidebar.setShowsFolderTree(false)
+        let titles = (0..<sidebar.outlineView.numberOfRows).compactMap { row -> String? in
+            guard let node = sidebar.outlineView.item(atRow: row) as? SidebarController.Node,
+                  case .folder = node.item else { return nil }
+            return node.title
+        }
+        #expect(titles == ["4K", "Movies", "X/Season 1", "Y/Season 1"])
+        #expect(torrents.filter { sidebar.selectedFilter.matches($0) }.count == 1)
+        sidebar.invertSelection(clicked: .folder("/d/Movies"))
+        #expect(sidebar.selectedFilter.folders == Set(dirs).subtracting(["/d/Movies"]))
+
+        sidebar.select(.all)
+        #expect(sidebar.selectedFilter == .all)
+        #expect(AppConfig.default.showFolderTree)
+    }
 }

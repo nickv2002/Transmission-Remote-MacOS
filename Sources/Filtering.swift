@@ -82,6 +82,9 @@ struct SidebarFilter: Equatable, Sendable {
     /// (e.g. trailing slashes) deduplicate and match consistently.
     var folders: Set<String>
     var labels: Set<String>
+    /// Selected folders match only themselves (the flat folder list). Set only while
+    /// `folders` isn't empty, so an empty filter still equals `.all`.
+    var exactFolders = false
 
     init(statuses: Set<StatusFilter> = [], trackers: Set<String> = [], folders: Set<String> = [],
          labels: Set<String> = []) {
@@ -126,7 +129,8 @@ struct SidebarFilter: Equatable, Sendable {
     }
 
     func matchesFolder(_ normalizedDir: String) -> Bool {
-        folders.isEmpty || FolderTree.path(normalizedDir, isWithin: folders)
+        folders.isEmpty
+            || (exactFolders ? folders.contains(normalizedDir) : FolderTree.path(normalizedDir, isWithin: folders))
     }
 
     func matchesLabels(_ t: Torrent) -> Bool {
