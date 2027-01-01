@@ -1,5 +1,12 @@
 # Changelog
 
+## 2027.01.01.1 — 2027-01-01
+
+- Show launch times in the 2026.12.30.1 update window
+- Show unfinished torrents below 100% by rounding progress down
+- Show sidebar folders as a collapsible tree and add a Location column (#60)
+- Add View ▸ Show Folder Tree to switch back to the flat folder list
+
 ## 2026.12.30.1 — 2026-12-30
 
 - Connect while the window is being built, for a faster launch

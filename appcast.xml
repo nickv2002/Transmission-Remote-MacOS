@@ -583,5 +583,17 @@
         length="6383336"
         type="application/octet-stream"/>
     </item>
+    <item>
+      <title>2027.01.01.1</title>
+      <sparkle:version>2027.01.01.1</sparkle:version>
+      <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+      <pubDate>Fri, 01 Jan 2027 19:11:40 +0000</pubDate>
+      <description><![CDATA[<p>Sidebar folders form a collapsible tree with a Location column, and a View menu option restores the flat list; unfinished torrents no longer show 100%.</p><ul><li>Show launch times in the 2026.12.30.1 update window</li><li>Show unfinished torrents below 100% by rounding progress down</li><li>Show sidebar folders as a collapsible tree and add a Location column (#60)</li><li>Add View ▸ Show Folder Tree to switch back to the flat folder list</li></ul><h4>2026.12.30.1</h4><ul><li>Connect while the window is being built, for a faster launch</li><li>Ask for the first torrent list alongside the handshake at launch</li><li>Ask for torrent lists as tables, and wait for slow daemons at launch</li><li>Leave torrent hashes out of the first list and fetch the rest right after</li><li>Load the list in three passes, then refresh only what changed</li><li>Refresh the whole list after an action even when a refresh was running</li></ul><h4>2026.12.27.2</h4><ul><li>Release scripts: notarize from a keychain profile, no 1Password needed over SSH</li><li>Add the missing 2026.12.27.1 update summary</li><li>Serve the update feed and README images from GitHub Pages</li></ul><p><a href="https://nickv2002.github.io/Transmission-Remote-MacOS/">Documentation</a></p>]]></description>
+      <enclosure
+        url="https://github.com/nickv2002/Transmission-Remote-MacOS/releases/download/v2027.01.01.1/Transmission.Remote-2027.01.01.1.zip"
+        sparkle:edSignature="d4lkrr9u//k1El5Hn0r0LWMUjzPEqbkTKb5uC14MvA0DZX9Bg1wFbQTIeRYxcEHvr5F0FUc36eAy3jOwKAGEDA=="
+        length="6407266"
+        type="application/octet-stream"/>
+    </item>
   </channel>
 </rss>
